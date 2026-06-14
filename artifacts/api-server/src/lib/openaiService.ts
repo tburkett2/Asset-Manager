@@ -76,13 +76,13 @@ Respond with a JSON object:
 }`;
 
   const response = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
+    model: "gpt-5-mini",
     messages: [{ role: "user", content: prompt }],
     response_format: { type: "json_object" },
-    max_tokens: 800,
+    max_completion_tokens: 8192,
   });
 
-  const parsed = JSON.parse(response.choices[0]?.message?.content ?? "{}");
+  const parsed = JSON.parse(response.choices[0]?.message?.content || "{}");
 
   return {
     overallConfidence: parsed.overallConfidence ?? 50,
@@ -227,13 +227,13 @@ Respond with JSON:
 }`;
 
   const response = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
+    model: "gpt-5-mini",
     messages: [{ role: "user", content: prompt }],
     response_format: { type: "json_object" },
-    max_tokens: 700,
+    max_completion_tokens: 8192,
   });
 
-  const parsed = JSON.parse(response.choices[0]?.message?.content ?? "{}");
+  const parsed = JSON.parse(response.choices[0]?.message?.content || "{}");
 
   return {
     predictedWinner: parsed.predictedWinner ?? homeTeam,
@@ -332,13 +332,15 @@ JSON structure (follow exactly):
 Use only realistic statistics for the ${sport} sport. For NFL set null for stats that don't apply to the player's position (e.g. a WR has null passingYards). For MLB set null for stats that don't apply (e.g. a pitcher has null atBats). Every gameLog must have playerName matching exactly a name in players, and homeTeam+awayTeam+gameDate matching exactly a game.`;
 
   const response = await openai.chat.completions.create({
-    model: "gpt-4o",
+    model: "gpt-5.4",
     messages: [{ role: "user", content: prompt }],
     response_format: { type: "json_object" },
-    max_tokens: 6000,
+    max_completion_tokens: 8192,
   });
 
-  const raw = JSON.parse(response.choices[0]?.message?.content ?? "{}");
+  const content = response.choices[0]?.message?.content;
+  if (!content) throw new Error("OpenAI returned empty content — please try again");
+  const raw = JSON.parse(content);
   const { teams = [], players = [], games = [], gameLogs = [] } = raw as {
     teams: SeedTeam[];
     players: SeedPlayer[];
@@ -556,10 +558,10 @@ Respond with JSON:
 }`;
 
   const response = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
+    model: "gpt-5-mini",
     messages: [{ role: "user", content: prompt }],
     response_format: { type: "json_object" },
-    max_tokens: 600,
+    max_completion_tokens: 8192,
   });
 
   const parsed = JSON.parse(response.choices[0]?.message?.content ?? "{}");
