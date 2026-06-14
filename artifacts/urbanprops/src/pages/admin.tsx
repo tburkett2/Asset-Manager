@@ -5,7 +5,7 @@ import {
   useAdminListTeams, useAdminCreateTeam, useAdminDeleteTeam,
   useAdminCreatePlayer, useAdminDeletePlayer,
   useAdminImportPlayersCsv, useAdminImportBoxScoresCsv,
-  useAdminRecalcProps, useRefreshOdds,
+  useAdminRecalcProps, useRefreshOdds, useAdminAiSeed,
 } from "@workspace/api-client-react";
 import { useListPlayers } from "@workspace/api-client-react";
 import { useMyRole } from "@/hooks/useMyRole";
@@ -14,7 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Shield, Users, Building2, Trophy, Upload, RefreshCw,
-  Trash2, Plus, ChevronDown, Database, Activity,
+  Trash2, Plus, ChevronDown, Database, Activity, Sparkles, CheckCircle2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,9 +22,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 
-type AdminTab = "users" | "players" | "leagues" | "teams" | "import" | "tools";
+type AdminTab = "users" | "players" | "leagues" | "teams" | "import" | "tools" | "ai-seed";
 
 const TABS: { key: AdminTab; label: string; icon: any }[] = [
+  { key: "ai-seed", label: "AI Seed", icon: Sparkles },
   { key: "users", label: "Users", icon: Users },
   { key: "players", label: "Players", icon: Activity },
   { key: "leagues", label: "Leagues", icon: Trophy },
@@ -340,6 +341,110 @@ function ImportTab() {
   );
 }
 
+// ─── AI Seed Tab ──────────────────────────────────────────────────────────────
+function AiSeedTab() {
+  const { toast } = useToast();
+  const [sport, setSport] = useState<string>("NBA");
+  const [lastResult, setLastResult] = useState<null | {
+    teamsInserted: number; playersInserted: number;
+    gamesInserted: number; gameLogsInserted: number; message: string;
+  }>(null);
+  const { mutateAsync: aiSeed, isPending } = useAdminAiSeed();
+
+  const handleSeed = async () => {
+    try {
+      toast({ title: `Generating ${sport} data…`, description: "This may take 15–30 seconds while GPT-4o builds the dataset." });
+      const result = await aiSeed({ data: { sport: sport as any } }) as any;
+      setLastResult(result);
+      toast({ title: "Seed complete!", description: result.message });
+    } catch (e: any) {
+      toast({ title: "Seed failed", description: e?.message, variant: "destructive" });
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-card border border-border rounded-xl p-6 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-violet-500/20 flex items-center justify-center">
+            <Sparkles className="w-5 h-5 text-violet-400" />
+          </div>
+          <div>
+            <h3 className="text-base font-semibold text-foreground">AI Data Seeder</h3>
+            <p className="text-xs text-muted-foreground">Uses GPT-4o to generate real teams, rosters, schedules, and box scores</p>
+          </div>
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-4 text-sm text-muted-foreground bg-muted/20 rounded-lg p-4">
+          <div>✦ 5 real teams with correct abbreviations</div>
+          <div>✦ 25 players with realistic position stats</div>
+          <div>✦ 8 completed games with scores</div>
+          <div>✦ Full box scores per player per game</div>
+        </div>
+
+        <div className="flex items-end gap-3">
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Sport</label>
+            <Select value={sport} onValueChange={setSport}>
+              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {["NBA", "WNBA", "NFL", "MLB"].map((s) => (
+                  <SelectItem key={s} value={s}>{s}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <Button onClick={handleSeed} disabled={isPending} className="gap-2 bg-violet-600 hover:bg-violet-700 text-white">
+            <Sparkles className={`w-4 h-4 ${isPending ? "animate-pulse" : ""}`} />
+            {isPending ? "Generating…" : `Seed ${sport} Data`}
+          </Button>
+        </div>
+
+        {isPending && (
+          <div className="rounded-lg bg-violet-500/10 border border-violet-500/20 p-4">
+            <div className="flex items-center gap-3">
+              <div className="w-5 h-5 border-2 border-violet-400 border-t-transparent rounded-full animate-spin shrink-0" />
+              <div>
+                <p className="text-sm font-medium text-violet-300">GPT-4o is building your {sport} dataset…</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Generating teams → players → schedule → box scores. Please wait.</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {lastResult && !isPending && (
+          <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-4 space-y-3">
+            <div className="flex items-center gap-2 text-emerald-400 font-semibold text-sm">
+              <CheckCircle2 className="w-4 h-4" />
+              Seed successful
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {[
+                { label: "Teams", value: lastResult.teamsInserted },
+                { label: "Players", value: lastResult.playersInserted },
+                { label: "Games", value: lastResult.gamesInserted },
+                { label: "Box Score Rows", value: lastResult.gameLogsInserted },
+              ].map(({ label, value }) => (
+                <div key={label} className="bg-muted/30 rounded-lg p-3 text-center">
+                  <div className="text-2xl font-bold text-foreground">{value}</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">{label}</div>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">You can run it again to add more teams. Existing players/games won't be duplicated.</p>
+          </div>
+        )}
+      </div>
+
+      <div className="bg-muted/10 border border-border/50 rounded-xl p-4">
+        <p className="text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">Note:</span> The AI generates realistic but fictional players using real team names. Run "Recalculate Props" in the Tools tab after seeding to generate prop lines from the new game logs.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 // ─── Tools Tab ────────────────────────────────────────────────────────────────
 function ToolsTab() {
   const { toast } = useToast();
@@ -426,6 +531,7 @@ export default function AdminPanel() {
 
         {/* Content */}
         <div>
+          {activeTab === "ai-seed" && <AiSeedTab />}
           {activeTab === "users" && <UsersTab />}
           {activeTab === "players" && <PlayersTab />}
           {activeTab === "leagues" && <LeaguesTab />}

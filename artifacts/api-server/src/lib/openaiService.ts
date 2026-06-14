@@ -1,5 +1,5 @@
 import OpenAI from "openai";
-import { db, propLinesTable, playerGameLogsTable, playersTable, gamesTable } from "@workspace/db";
+import { db, propLinesTable, playerGameLogsTable, playersTable, gamesTable, teamsTable, leaguesTable } from "@workspace/db";
 import { eq, and, or } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { getStatValue } from "./probEngine";
@@ -248,6 +248,235 @@ Respond with JSON:
     recentFormAway,
     reasoning: parsed.reasoning ?? "",
     keyFactors: parsed.keyFactors ?? [],
+  };
+}
+
+export async function seedSportData(sport: string) {
+  const today = new Date();
+  const dates = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i - 1);
+    return d.toISOString().split("T")[0];
+  });
+  const startDate = dates[dates.length - 1];
+  const endDate = dates[0];
+
+  const sportMeta: Record<string, { playerStats: string; logStats: string; leagueName: string; oddsKey: string }> = {
+    NBA: {
+      leagueName: "NBA",
+      oddsKey: "basketball_nba",
+      playerStats: `"avgPoints": <number>, "avgRebounds": <number>, "avgAssists": <number>`,
+      logStats: `"minutesPlayed": <22-40>, "points": <int>, "rebounds": <int>, "assists": <int>, "steals": <0-4>, "blocks": <0-3>, "threePointersMade": <0-6>, "fieldGoalAttempts": <8-25>, "fieldGoalsMade": <3-15>, "turnovers": <0-5>`,
+    },
+    WNBA: {
+      leagueName: "WNBA",
+      oddsKey: "basketball_wnba",
+      playerStats: `"avgPoints": <number>, "avgRebounds": <number>, "avgAssists": <number>`,
+      logStats: `"minutesPlayed": <20-35>, "points": <int>, "rebounds": <int>, "assists": <int>, "steals": <0-3>, "blocks": <0-2>, "threePointersMade": <0-4>, "fieldGoalAttempts": <6-18>, "fieldGoalsMade": <2-10>, "turnovers": <0-4>`,
+    },
+    NFL: {
+      leagueName: "NFL",
+      oddsKey: "americanfootball_nfl",
+      playerStats: `"avgPassingYards": <number or null>, "avgRushingYards": <number or null>, "avgReceivingYards": <number or null>`,
+      logStats: `"passingYards": <int or null>, "passingTouchdowns": <int or null>, "rushingYards": <int or null>, "rushingTouchdowns": <int or null>, "receivingYards": <int or null>, "receptions": <int or null>, "receivingTouchdowns": <int or null>, "interceptions": <int or null>`,
+    },
+    MLB: {
+      leagueName: "MLB",
+      oddsKey: "baseball_mlb",
+      playerStats: `"avgStrikeouts": <number or null>, "avgHits": <number or null>`,
+      logStats: `"atBats": <int or null>, "hits": <int or null>, "homeRuns": <int or null>, "rbi": <int or null>, "strikeoutsAsHitter": <int or null>, "walks": <int or null>, "inningsPitched": <number or null>, "strikeoutsAsPitcher": <int or null>, "earnedRuns": <int or null>`,
+    },
+  };
+
+  const meta = sportMeta[sport] ?? sportMeta.NBA;
+
+  const prompt = `You are a sports data generator for the UrbanProps analytics platform. Generate realistic ${sport} data.
+
+Use REAL ${sport} team names and realistic player names. All games must have dates between ${startDate} and ${endDate}.
+
+Return a JSON object with EXACTLY these four keys: teams, players, games, gameLogs.
+
+REQUIREMENTS:
+- 5 real ${sport} teams
+- 5 players per team (realistic positions and stats)
+- 8 games (matchups between teams in the teams array only, all isCompleted: true)
+- Game logs: every player who appeared in each game (homeAway must match their team's role in that game)
+
+JSON structure (follow exactly):
+{
+  "teams": [
+    {"name": "Team Full Name", "city": "City", "abbreviation": "ABV", "conference": "East|West|NL|AL|etc", "division": "Division Name"}
+  ],
+  "players": [
+    {"name": "First Last", "team": "Team Full Name", "sport": "${sport}", "position": "POS", "jerseyNumber": "0", "gamesPlayed": 15, ${meta.playerStats}}
+  ],
+  "games": [
+    {"date": "YYYY-MM-DD", "homeTeam": "Team Full Name", "awayTeam": "Team Full Name", "homeScore": 110, "awayScore": 105, "isCompleted": true}
+  ],
+  "gameLogs": [
+    {"playerName": "First Last", "playerTeam": "Team Full Name", "gameDate": "YYYY-MM-DD", "homeTeam": "Team Full Name", "awayTeam": "Team Full Name", "homeAway": "home|away", ${meta.logStats}}
+  ]
+}
+
+Use only realistic statistics for the ${sport} sport. For NFL set null for stats that don't apply to the player's position (e.g. a WR has null passingYards). For MLB set null for stats that don't apply (e.g. a pitcher has null atBats). Every gameLog must have playerName matching exactly a name in players, and homeTeam+awayTeam+gameDate matching exactly a game.`;
+
+  const response = await openai.chat.completions.create({
+    model: "gpt-4o",
+    messages: [{ role: "user", content: prompt }],
+    response_format: { type: "json_object" },
+    max_tokens: 6000,
+  });
+
+  const raw = JSON.parse(response.choices[0]?.message?.content ?? "{}");
+  const { teams = [], players = [], games = [], gameLogs = [] } = raw as {
+    teams: any[];
+    players: any[];
+    games: any[];
+    gameLogs: any[];
+  };
+
+  // ── 1. Find or create league ──────────────────────────────────────────────
+  let [league] = await db.select().from(leaguesTable).where(eq(leaguesTable.sport, sport));
+  if (!league) {
+    [league] = await db
+      .insert(leaguesTable)
+      .values({ name: meta.leagueName, displayName: meta.leagueName, sport, oddsApiKey: meta.oddsKey })
+      .returning();
+  }
+
+  // ── 2. Insert teams ───────────────────────────────────────────────────────
+  let teamsInserted = 0;
+  for (const t of teams) {
+    if (!t.name) continue;
+    const existing = await db.select().from(teamsTable)
+      .where(and(eq(teamsTable.name, t.name), eq(teamsTable.leagueId, league.id)));
+    if (!existing.length) {
+      await db.insert(teamsTable).values({
+        leagueId: league.id,
+        name: t.name,
+        abbreviation: t.abbreviation ?? null,
+        city: t.city ?? null,
+        conference: t.conference ?? null,
+        division: t.division ?? null,
+      });
+      teamsInserted++;
+    }
+  }
+
+  // ── 3. Insert players (upsert by name+team) ───────────────────────────────
+  let playersInserted = 0;
+  const playerIdMap = new Map<string, number>(); // "name|team" -> id
+
+  for (const p of players) {
+    if (!p.name || !p.team) continue;
+    const key = `${p.name}|${p.team}`;
+    const existing = await db.select().from(playersTable)
+      .where(and(eq(playersTable.name, p.name), eq(playersTable.team, p.team)));
+    if (existing.length) {
+      playerIdMap.set(key, existing[0].id);
+    } else {
+      const [ins] = await db.insert(playersTable).values({
+        name: p.name,
+        team: p.team,
+        sport: p.sport ?? sport,
+        position: p.position ?? "N/A",
+        jerseyNumber: p.jerseyNumber ? String(p.jerseyNumber) : null,
+        gamesPlayed: p.gamesPlayed ?? 0,
+        activeStatus: true,
+        avgPoints: p.avgPoints ?? null,
+        avgRebounds: p.avgRebounds ?? null,
+        avgAssists: p.avgAssists ?? null,
+        avgPassingYards: p.avgPassingYards ?? null,
+        avgRushingYards: p.avgRushingYards ?? null,
+        avgReceivingYards: p.avgReceivingYards ?? null,
+        avgStrikeouts: p.avgStrikeouts ?? null,
+        avgHits: p.avgHits ?? null,
+      }).returning();
+      playerIdMap.set(key, ins.id);
+      playersInserted++;
+    }
+  }
+
+  // ── 4. Insert games ───────────────────────────────────────────────────────
+  let gamesInserted = 0;
+  const gameIdMap = new Map<string, number>(); // "home|away|date" -> id
+
+  for (const g of games) {
+    if (!g.homeTeam || !g.awayTeam || !g.date) continue;
+    const key = `${g.homeTeam}|${g.awayTeam}|${g.date}`;
+    const existing = await db.select().from(gamesTable).where(
+      and(eq(gamesTable.homeTeam, g.homeTeam), eq(gamesTable.awayTeam, g.awayTeam), eq(gamesTable.date, g.date))
+    );
+    if (existing.length) {
+      gameIdMap.set(key, existing[0].id);
+    } else {
+      const [ins] = await db.insert(gamesTable).values({
+        sport,
+        date: g.date,
+        homeTeam: g.homeTeam,
+        awayTeam: g.awayTeam,
+        homeScore: g.homeScore ?? null,
+        awayScore: g.awayScore ?? null,
+        isCompleted: g.isCompleted ?? true,
+      }).returning();
+      gameIdMap.set(key, ins.id);
+      gamesInserted++;
+    }
+  }
+
+  // ── 5. Insert game logs ───────────────────────────────────────────────────
+  let gameLogsInserted = 0;
+
+  for (const log of gameLogs) {
+    const playerId = playerIdMap.get(`${log.playerName}|${log.playerTeam}`);
+    const gameId = gameIdMap.get(`${log.homeTeam}|${log.awayTeam}|${log.gameDate}`);
+    if (!playerId || !gameId) continue;
+
+    const opponent = log.homeAway === "home" ? log.awayTeam : log.homeTeam;
+
+    await db.insert(playerGameLogsTable).values({
+      playerId,
+      gameId,
+      gameDate: log.gameDate,
+      opponent: opponent ?? "Unknown",
+      homeAway: log.homeAway ?? "home",
+      minutesPlayed: log.minutesPlayed ?? null,
+      points: log.points ?? null,
+      rebounds: log.rebounds ?? null,
+      assists: log.assists ?? null,
+      steals: log.steals ?? null,
+      blocks: log.blocks ?? null,
+      threePointersMade: log.threePointersMade ?? null,
+      fieldGoalAttempts: log.fieldGoalAttempts ?? null,
+      fieldGoalsMade: log.fieldGoalsMade ?? null,
+      turnovers: log.turnovers ?? null,
+      passingYards: log.passingYards ?? null,
+      passingTouchdowns: log.passingTouchdowns ?? null,
+      rushingYards: log.rushingYards ?? null,
+      rushingTouchdowns: log.rushingTouchdowns ?? null,
+      receivingYards: log.receivingYards ?? null,
+      receptions: log.receptions ?? null,
+      receivingTouchdowns: log.receivingTouchdowns ?? null,
+      interceptions: log.interceptions ?? null,
+      atBats: log.atBats ?? null,
+      hits: log.hits ?? null,
+      homeRuns: log.homeRuns ?? null,
+      rbi: log.rbi ?? null,
+      strikeoutsAsHitter: log.strikeoutsAsHitter ?? null,
+      walks: log.walks ?? null,
+      inningsPitched: log.inningsPitched ?? null,
+      strikeoutsAsPitcher: log.strikeoutsAsPitcher ?? null,
+      earnedRuns: log.earnedRuns ?? null,
+    });
+    gameLogsInserted++;
+  }
+
+  return {
+    teamsInserted,
+    playersInserted,
+    gamesInserted,
+    gameLogsInserted,
+    message: `Seeded ${sport}: ${teamsInserted} teams, ${playersInserted} players, ${gamesInserted} games, ${gameLogsInserted} game logs`,
   };
 }
 

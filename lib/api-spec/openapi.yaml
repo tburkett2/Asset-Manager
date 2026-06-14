@@ -431,6 +431,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/MatchupResult"
 
+  /admin/ai-seed:
+    post:
+      operationId: adminAiSeed
+      tags: [admin]
+      summary: AI-powered data seeding — generates teams, players, games, and box scores
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiSeedInput"
+      responses:
+        "200":
+          description: Seed results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiSeedResult"
+
   # Admin endpoints
   /admin/users:
     get:
@@ -1745,6 +1764,29 @@ components:
         betDate:
           type: string
         notes:
+          type: string
+
+    AiSeedInput:
+      type: object
+      required: [sport]
+      properties:
+        sport:
+          type: string
+          enum: [NBA, NFL, MLB, WNBA]
+
+    AiSeedResult:
+      type: object
+      required: [teamsInserted, playersInserted, gamesInserted, gameLogsInserted, message]
+      properties:
+        teamsInserted:
+          type: integer
+        playersInserted:
+          type: integer
+        gamesInserted:
+          type: integer
+        gameLogsInserted:
+          type: integer
+        message:
           type: string
 
     UpdateBetInput:

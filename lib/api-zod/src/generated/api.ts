@@ -518,6 +518,22 @@ export const PredictMatchupResponse = zod.object({
 
 
 /**
+ * @summary AI-powered data seeding — generates teams, players, games, and box scores
+ */
+export const AdminAiSeedBody = zod.object({
+  "sport": zod.enum(['NBA', 'NFL', 'MLB', 'WNBA'])
+})
+
+export const AdminAiSeedResponse = zod.object({
+  "teamsInserted": zod.number(),
+  "playersInserted": zod.number(),
+  "gamesInserted": zod.number(),
+  "gameLogsInserted": zod.number(),
+  "message": zod.string()
+})
+
+
+/**
  * @summary List all users with tiers (admin)
  */
 export const AdminListUsersQueryParams = zod.object({

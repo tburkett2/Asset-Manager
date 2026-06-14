@@ -22,6 +22,8 @@ import type {
 import type {
   AdminListTeamsParams,
   AdminListUsersParams,
+  AiSeedInput,
+  AiSeedResult,
   BetRecord,
   BetSummary,
   BoxScoreInput,
@@ -1640,6 +1642,77 @@ export const usePredictMatchup = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getPredictMatchupMutationOptions(options));
+    }
+
+export const getAdminAiSeedUrl = () => {
+
+
+
+
+  return `/api/admin/ai-seed`
+}
+
+/**
+ * @summary AI-powered data seeding — generates teams, players, games, and box scores
+ */
+export const adminAiSeed = async (aiSeedInput: AiSeedInput, options?: RequestInit): Promise<AiSeedResult> => {
+
+  return customFetch<AiSeedResult>(getAdminAiSeedUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      aiSeedInput,)
+  }
+);}
+
+
+
+
+export const getAdminAiSeedMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminAiSeed>>, TError,{data: BodyType<AiSeedInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminAiSeed>>, TError,{data: BodyType<AiSeedInput>}, TContext> => {
+
+const mutationKey = ['adminAiSeed'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminAiSeed>>, {data: BodyType<AiSeedInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminAiSeed(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminAiSeedMutationResult = NonNullable<Awaited<ReturnType<typeof adminAiSeed>>>
+    export type AdminAiSeedMutationBody = BodyType<AiSeedInput>
+    export type AdminAiSeedMutationError = ErrorType<unknown>
+
+    /**
+ * @summary AI-powered data seeding — generates teams, players, games, and box scores
+ */
+export const useAdminAiSeed = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminAiSeed>>, TError,{data: BodyType<AiSeedInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminAiSeed>>,
+        TError,
+        {data: BodyType<AiSeedInput>},
+        TContext
+      > => {
+      return useMutation(getAdminAiSeedMutationOptions(options));
     }
 
 export const getAdminListUsersUrl = (params?: AdminListUsersParams,) => {

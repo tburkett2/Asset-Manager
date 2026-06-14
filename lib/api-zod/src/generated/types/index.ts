@@ -8,6 +8,9 @@
 
 export * from './adminListTeamsParams';
 export * from './adminListUsersParams';
+export * from './aiSeedInput';
+export * from './aiSeedInputSport';
+export * from './aiSeedResult';
 export * from './betRecord';
 export * from './betSummary';
 export * from './betSummaryByDateItem';

@@ -474,6 +474,28 @@ export interface CreateBetInput {
   notes?: string;
 }
 
+export type AiSeedInputSport = typeof AiSeedInputSport[keyof typeof AiSeedInputSport];
+
+
+export const AiSeedInputSport = {
+  NBA: 'NBA',
+  NFL: 'NFL',
+  MLB: 'MLB',
+  WNBA: 'WNBA',
+} as const;
+
+export interface AiSeedInput {
+  sport: AiSeedInputSport;
+}
+
+export interface AiSeedResult {
+  teamsInserted: number;
+  playersInserted: number;
+  gamesInserted: number;
+  gameLogsInserted: number;
+  message: string;
+}
+
 export interface UpdateBetInput {
   result?: string;
   payout?: string;
