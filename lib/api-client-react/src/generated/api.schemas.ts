@@ -486,6 +486,11 @@ export const AiSeedInputSport = {
 
 export interface AiSeedInput {
   sport: AiSeedInputSport;
+  includeTeams?: boolean | null;
+  includePlayers?: boolean | null;
+  includeGames?: boolean | null;
+  includeBoxScores?: boolean | null;
+  customInstructions?: string | null;
 }
 
 export interface AiSeedTeam {
@@ -502,6 +507,7 @@ export interface AiSeedPlayer {
   position?: string | null;
   jerseyNumber?: string | null;
   gamesPlayed?: number | null;
+  activeStatus?: boolean | null;
   avgPoints?: number | null;
   avgRebounds?: number | null;
   avgAssists?: number | null;

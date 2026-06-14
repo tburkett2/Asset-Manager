@@ -521,7 +521,12 @@ export const PredictMatchupResponse = zod.object({
  * @summary Generate a preview of AI seed data without saving — returns editable teams/players/games/logs
  */
 export const AdminAiSeedPreviewBody = zod.object({
-  "sport": zod.enum(['NBA', 'NFL', 'MLB', 'WNBA'])
+  "sport": zod.enum(['NBA', 'NFL', 'MLB', 'WNBA']),
+  "includeTeams": zod.boolean().nullish(),
+  "includePlayers": zod.boolean().nullish(),
+  "includeGames": zod.boolean().nullish(),
+  "includeBoxScores": zod.boolean().nullish(),
+  "customInstructions": zod.string().nullish()
 })
 
 export const AdminAiSeedPreviewResponse = zod.object({
@@ -539,6 +544,7 @@ export const AdminAiSeedPreviewResponse = zod.object({
   "position": zod.string().nullish(),
   "jerseyNumber": zod.string().nullish(),
   "gamesPlayed": zod.number().nullish(),
+  "activeStatus": zod.boolean().nullish(),
   "avgPoints": zod.number().nullish(),
   "avgRebounds": zod.number().nullish(),
   "avgAssists": zod.number().nullish(),
@@ -611,6 +617,7 @@ export const AdminAiSeedCommitBody = zod.object({
   "position": zod.string().nullish(),
   "jerseyNumber": zod.string().nullish(),
   "gamesPlayed": zod.number().nullish(),
+  "activeStatus": zod.boolean().nullish(),
   "avgPoints": zod.number().nullish(),
   "avgRebounds": zod.number().nullish(),
   "avgAssists": zod.number().nullish(),

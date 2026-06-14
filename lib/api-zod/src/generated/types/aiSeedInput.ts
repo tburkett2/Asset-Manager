@@ -9,4 +9,9 @@ import type { AiSeedInputSport } from './aiSeedInputSport';
 
 export interface AiSeedInput {
   sport: AiSeedInputSport;
+  includeTeams?: boolean | null;
+  includePlayers?: boolean | null;
+  includeGames?: boolean | null;
+  includeBoxScores?: boolean | null;
+  customInstructions?: string | null;
 }

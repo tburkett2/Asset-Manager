@@ -367,13 +367,29 @@ function AiSeedTab() {
   const [games, setGames] = useState<AiSeedGame[]>([]);
   const [result, setResult] = useState<{ teamsInserted: number; playersInserted: number; gamesInserted: number; gameLogsInserted: number; message: string } | null>(null);
 
+  // Section toggles
+  const [includeTeams, setIncludeTeams] = useState(true);
+  const [includePlayers, setIncludePlayers] = useState(true);
+  const [includeGames, setIncludeGames] = useState(true);
+  const [includeBoxScores, setIncludeBoxScores] = useState(true);
+  const [customInstructions, setCustomInstructions] = useState("");
+
   const { mutateAsync: previewSeed } = useAdminAiSeedPreview();
   const { mutateAsync: commitSeed } = useAdminAiSeedCommit();
 
   const handleGenerate = async () => {
     setPhase("generating");
     try {
-      const data = await previewSeed({ data: { sport } }) as AiSeedPreviewData;
+      const data = await previewSeed({
+        data: {
+          sport,
+          includeTeams,
+          includePlayers,
+          includeGames,
+          includeBoxScores,
+          customInstructions: customInstructions.trim() || null,
+        },
+      }) as AiSeedPreviewData;
       setTeams(data.teams);
       setPlayers(data.players);
       setGames(data.games);
@@ -402,7 +418,7 @@ function AiSeedTab() {
 
   const updateTeam = (i: number, k: keyof AiSeedTeam, v: string) =>
     setTeams(ts => ts.map((t, idx) => idx === i ? { ...t, [k]: v } : t));
-  const updatePlayer = (i: number, k: keyof AiSeedPlayer, v: string | number | null) =>
+  const updatePlayer = (i: number, k: keyof AiSeedPlayer, v: string | number | boolean | null) =>
     setPlayers(ps => ps.map((p, idx) => idx === i ? { ...p, [k]: v } : p));
   const updateGame = (i: number, k: keyof AiSeedGame, v: string | number | null) =>
     setGames(gs => gs.map((g, idx) => idx === i ? { ...g, [k]: v } : g));
@@ -465,19 +481,58 @@ function AiSeedTab() {
           {phase === "editing" && (
             <>
               <Button onClick={handleCommit} className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white">
-                <CheckCircle2 className="w-4 h-4" />Save {teams.length} Teams, {players.length} Players, {games.length} Games
+                <CheckCircle2 className="w-4 h-4" />Save to Database
               </Button>
               <Button variant="outline" size="sm" onClick={reset} className="text-muted-foreground">Start Over</Button>
             </>
           )}
         </div>
 
+        {/* Section toggles + custom instructions — only shown while idle */}
+        {phase === "idle" && (
+          <div className="space-y-3 pt-1 border-t border-border/40">
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">What to generate</p>
+              <div className="flex flex-wrap gap-3">
+                {([
+                  { label: "Teams", value: includeTeams, set: setIncludeTeams },
+                  { label: "Players", value: includePlayers, set: setIncludePlayers },
+                  { label: "Schedule", value: includeGames, set: setIncludeGames },
+                  { label: "Box Scores", value: includeBoxScores, set: setIncludeBoxScores },
+                ] as const).map(({ label, value, set }) => (
+                  <label key={label} className="flex items-center gap-2 cursor-pointer select-none group">
+                    <div
+                      className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-colors ${value ? "bg-violet-600 border-violet-600" : "border-border bg-transparent group-hover:border-violet-500/50"}`}
+                      onClick={() => set(!value)}
+                    >
+                      {value && <svg className="w-2.5 h-2.5 text-white" viewBox="0 0 10 10" fill="none"><path d="M1.5 5L4 7.5L8.5 2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+                    </div>
+                    <span className="text-xs text-muted-foreground group-hover:text-foreground transition-colors">{label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Additional Instructions <span className="normal-case text-muted-foreground/60">(optional)</span></label>
+              <Textarea
+                value={customInstructions}
+                onChange={e => setCustomInstructions(e.target.value)}
+                placeholder={`e.g. "Include the Golden State Warriors and LeBron James" or "Only use East Coast teams"`}
+                className="text-xs min-h-[60px] resize-none bg-muted/20 border-border/50 focus:border-violet-500/50 placeholder:text-muted-foreground/40"
+              />
+            </div>
+          </div>
+        )}
+
         {phase === "generating" && (
           <div className="flex items-center gap-3 rounded-lg bg-violet-500/10 border border-violet-500/20 p-4">
             <div className="w-5 h-5 border-2 border-violet-400 border-t-transparent rounded-full animate-spin shrink-0" />
             <div>
-              <p className="text-sm font-medium text-violet-300">GPT-4o is building your {sport} dataset…</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Generating teams → players → schedule → box scores. Takes ~20 seconds.</p>
+              <p className="text-sm font-medium text-violet-300">AI is building your {sport} dataset…</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Generating {[includeTeams && "teams", includePlayers && "players", includeGames && "schedule", includeBoxScores && "box scores"].filter(Boolean).join(" → ")}. Takes ~20 seconds.
+              </p>
             </div>
           </div>
         )}
@@ -532,7 +587,7 @@ function AiSeedTab() {
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border/50 bg-muted/10">
-                  {["Name", "Team", "Pos", "#", ...statCols.map(s => s.label), ""].map(h => <th key={h} className="text-left px-3 py-2 text-muted-foreground font-medium whitespace-nowrap">{h}</th>)}
+                  {["Name", "Team", "Pos", "#", "Active", ...statCols.map(s => s.label), ""].map(h => <th key={h} className="text-left px-3 py-2 text-muted-foreground font-medium whitespace-nowrap">{h}</th>)}
                 </tr></thead>
                 <tbody>
                   {players.map((p, i) => (
@@ -546,6 +601,15 @@ function AiSeedTab() {
                       </td>
                       <td className="px-2 py-1.5 min-w-[60px]"><EditableCell value={p.position ?? ""} onChange={v => updatePlayer(i, "position", v)} placeholder="POS" /></td>
                       <td className="px-2 py-1.5 min-w-[50px]"><EditableCell value={p.jerseyNumber ?? ""} onChange={v => updatePlayer(i, "jerseyNumber", v)} placeholder="#" /></td>
+                      <td className="px-2 py-1.5 text-center">
+                        <button
+                          onClick={() => updatePlayer(i, "activeStatus", !(p.activeStatus ?? true))}
+                          className={`w-8 h-4 rounded-full transition-colors flex items-center px-0.5 ${(p.activeStatus ?? true) ? "bg-emerald-600" : "bg-muted/60"}`}
+                          title={(p.activeStatus ?? true) ? "Active" : "Inactive"}
+                        >
+                          <span className={`w-3 h-3 rounded-full bg-white shadow transition-transform ${(p.activeStatus ?? true) ? "translate-x-4" : "translate-x-0"}`} />
+                        </button>
+                      </td>
                       {statCols.map(({ key }) => (
                         <td key={key} className="px-2 py-1.5 min-w-[80px]">
                           <EditableCell value={String((p as any)[key] ?? "")} onChange={v => updatePlayer(i, key as keyof AiSeedPlayer, v === "" ? null : Number(v))} placeholder="—" />

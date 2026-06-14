@@ -1792,6 +1792,21 @@ components:
         sport:
           type: string
           enum: [NBA, NFL, MLB, WNBA]
+        includeTeams:
+          type: boolean
+          nullable: true
+        includePlayers:
+          type: boolean
+          nullable: true
+        includeGames:
+          type: boolean
+          nullable: true
+        includeBoxScores:
+          type: boolean
+          nullable: true
+        customInstructions:
+          type: string
+          nullable: true
 
     AiSeedTeam:
       type: object
@@ -1812,6 +1827,7 @@ components:
         position: { type: string, nullable: true }
         jerseyNumber: { type: string, nullable: true }
         gamesPlayed: { type: integer, nullable: true }
+        activeStatus: { type: boolean, nullable: true }
         avgPoints: { type: number, nullable: true }
         avgRebounds: { type: number, nullable: true }
         avgAssists: { type: number, nullable: true }

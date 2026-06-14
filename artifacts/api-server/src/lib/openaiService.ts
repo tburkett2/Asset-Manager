@@ -256,13 +256,31 @@ Respond with JSON:
 
 // ── Shared type for preview/commit data ──────────────────────────────────────
 export interface SeedTeam { name: string; city?: string | null; abbreviation?: string | null; conference?: string | null; division?: string | null; }
-export interface SeedPlayer { name: string; team: string; position?: string | null; jerseyNumber?: string | null; gamesPlayed?: number | null; avgPoints?: number | null; avgRebounds?: number | null; avgAssists?: number | null; avgPassingYards?: number | null; avgRushingYards?: number | null; avgReceivingYards?: number | null; avgStrikeouts?: number | null; avgHits?: number | null; }
+export interface SeedPlayer { name: string; team: string; position?: string | null; jerseyNumber?: string | null; gamesPlayed?: number | null; activeStatus?: boolean | null; avgPoints?: number | null; avgRebounds?: number | null; avgAssists?: number | null; avgPassingYards?: number | null; avgRushingYards?: number | null; avgReceivingYards?: number | null; avgStrikeouts?: number | null; avgHits?: number | null; }
 export interface SeedGame { date: string; homeTeam: string; awayTeam: string; homeScore?: number | null; awayScore?: number | null; }
 export interface SeedGameLog { playerName: string; playerTeam: string; gameDate: string; homeTeam: string; awayTeam: string; homeAway: string; minutesPlayed?: number | null; points?: number | null; rebounds?: number | null; assists?: number | null; steals?: number | null; blocks?: number | null; threePointersMade?: number | null; fieldGoalAttempts?: number | null; fieldGoalsMade?: number | null; turnovers?: number | null; passingYards?: number | null; passingTouchdowns?: number | null; rushingYards?: number | null; rushingTouchdowns?: number | null; receivingYards?: number | null; receptions?: number | null; receivingTouchdowns?: number | null; interceptions?: number | null; atBats?: number | null; hits?: number | null; homeRuns?: number | null; rbi?: number | null; strikeoutsAsHitter?: number | null; walks?: number | null; inningsPitched?: number | null; strikeoutsAsPitcher?: number | null; earnedRuns?: number | null; }
 export interface SeedPreviewData { sport: string; teams: SeedTeam[]; players: SeedPlayer[]; games: SeedGame[]; gameLogs: SeedGameLog[]; }
 
-// Calls GPT-4o and returns generated data — does NOT write to the DB
-export async function generateSportData(sport: string): Promise<SeedPreviewData> {
+export interface SeedOptions {
+  includeTeams?: boolean | null;
+  includePlayers?: boolean | null;
+  includeGames?: boolean | null;
+  includeBoxScores?: boolean | null;
+  customInstructions?: string | null;
+}
+
+// Calls GPT and returns generated data — does NOT write to the DB
+export async function generateSportData(sport: string, opts: SeedOptions = {}): Promise<SeedPreviewData> {
+  const withTeams    = opts.includeTeams    !== false;
+  const withPlayers  = opts.includePlayers  !== false;
+  const withGames    = opts.includeGames    !== false;
+  const withLogs     = opts.includeBoxScores !== false && withPlayers && withGames;
+
+  // If nothing to generate, return empty immediately
+  if (!withTeams && !withPlayers && !withGames && !withLogs) {
+    return { sport, teams: [], players: [], games: [], gameLogs: [] };
+  }
+
   const today = new Date();
   const dates = Array.from({ length: 14 }, (_, i) => {
     const d = new Date(today);
@@ -301,35 +319,57 @@ export async function generateSportData(sport: string): Promise<SeedPreviewData>
 
   const meta = sportMeta[sport] ?? sportMeta.NBA;
 
+  // Build requirements + JSON structure dynamically
+  const requirements: string[] = [];
+  const structureParts: string[] = [];
+
+  if (withTeams) {
+    requirements.push(`- 5 real ${sport} teams`);
+    structureParts.push(`  "teams": [\n    {"name": "Team Full Name", "city": "City", "abbreviation": "ABV", "conference": "East|West|NL|AL|etc", "division": "Division Name"}\n  ]`);
+  } else {
+    structureParts.push(`  "teams": []`);
+  }
+
+  if (withPlayers) {
+    requirements.push(`- 5 players per team (realistic positions and stats, activeStatus: true by default)`);
+    structureParts.push(`  "players": [\n    {"name": "First Last", "team": "Team Full Name", "position": "POS", "jerseyNumber": "0", "gamesPlayed": 15, "activeStatus": true, ${meta.playerStats}}\n  ]`);
+  } else {
+    structureParts.push(`  "players": []`);
+  }
+
+  if (withGames) {
+    requirements.push(`- 8 games (matchups between teams in the teams list only, dates between ${startDate} and ${endDate}, all isCompleted: true)`);
+    structureParts.push(`  "games": [\n    {"date": "YYYY-MM-DD", "homeTeam": "Team Full Name", "awayTeam": "Team Full Name", "homeScore": 110, "awayScore": 105, "isCompleted": true}\n  ]`);
+  } else {
+    structureParts.push(`  "games": []`);
+  }
+
+  if (withLogs) {
+    requirements.push(`- Box score logs for every player who appeared in each game (homeAway must match their team's role)`);
+    structureParts.push(`  "gameLogs": [\n    {"playerName": "First Last", "playerTeam": "Team Full Name", "gameDate": "YYYY-MM-DD", "homeTeam": "Team Full Name", "awayTeam": "Team Full Name", "homeAway": "home|away", ${meta.logStats}}\n  ]`);
+  } else {
+    structureParts.push(`  "gameLogs": []`);
+  }
+
+  const customNote = opts.customInstructions?.trim()
+    ? `\n\nADDITIONAL INSTRUCTIONS (follow exactly):\n${opts.customInstructions.trim()}`
+    : "";
+
   const prompt = `You are a sports data generator for the UrbanProps analytics platform. Generate realistic ${sport} data.
 
-Use REAL ${sport} team names and realistic player names. All games must have dates between ${startDate} and ${endDate}.
+Use REAL ${sport} team names and realistic player names.
 
 Return a JSON object with EXACTLY these four keys: teams, players, games, gameLogs.
 
 REQUIREMENTS:
-- 5 real ${sport} teams
-- 5 players per team (realistic positions and stats)
-- 8 games (matchups between teams in the teams array only, all isCompleted: true)
-- Game logs: every player who appeared in each game (homeAway must match their team's role in that game)
+${requirements.join("\n")}
 
 JSON structure (follow exactly):
 {
-  "teams": [
-    {"name": "Team Full Name", "city": "City", "abbreviation": "ABV", "conference": "East|West|NL|AL|etc", "division": "Division Name"}
-  ],
-  "players": [
-    {"name": "First Last", "team": "Team Full Name", "sport": "${sport}", "position": "POS", "jerseyNumber": "0", "gamesPlayed": 15, ${meta.playerStats}}
-  ],
-  "games": [
-    {"date": "YYYY-MM-DD", "homeTeam": "Team Full Name", "awayTeam": "Team Full Name", "homeScore": 110, "awayScore": 105, "isCompleted": true}
-  ],
-  "gameLogs": [
-    {"playerName": "First Last", "playerTeam": "Team Full Name", "gameDate": "YYYY-MM-DD", "homeTeam": "Team Full Name", "awayTeam": "Team Full Name", "homeAway": "home|away", ${meta.logStats}}
-  ]
+${structureParts.join(",\n")}
 }
 
-Use only realistic statistics for the ${sport} sport. For NFL set null for stats that don't apply to the player's position (e.g. a WR has null passingYards). For MLB set null for stats that don't apply (e.g. a pitcher has null atBats). Every gameLog must have playerName matching exactly a name in players, and homeTeam+awayTeam+gameDate matching exactly a game.`;
+Use only realistic statistics for ${sport}. For NFL set null for stats that don't apply to the player's position. For MLB set null for stats that don't apply to the player's role. Every gameLog must have playerName matching exactly a name in players, and homeTeam+awayTeam+gameDate matching exactly a game.${customNote}`;
 
   const response = await openai.chat.completions.create({
     model: "gpt-5.4",
@@ -410,7 +450,7 @@ export async function commitSeedData(data: SeedPreviewData) {
         position: p.position ?? "N/A",
         jerseyNumber: p.jerseyNumber ? String(p.jerseyNumber) : null,
         gamesPlayed: p.gamesPlayed ?? 0,
-        activeStatus: true,
+        activeStatus: p.activeStatus ?? true,
         avgPoints: p.avgPoints ?? null,
         avgRebounds: p.avgRebounds ?? null,
         avgAssists: p.avgAssists ?? null,

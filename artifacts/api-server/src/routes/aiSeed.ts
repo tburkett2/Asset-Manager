@@ -12,7 +12,8 @@ router.post("/admin/ai-seed/preview", requireAdmin, async (req, res): Promise<vo
     return;
   }
   try {
-    const data = await generateSportData(parsed.data.sport);
+    const { sport, includeTeams, includePlayers, includeGames, includeBoxScores, customInstructions } = parsed.data;
+    const data = await generateSportData(sport, { includeTeams, includePlayers, includeGames, includeBoxScores, customInstructions });
     res.json(data);
   } catch (err: any) {
     req.log.error(err, "ai-seed/preview failed");

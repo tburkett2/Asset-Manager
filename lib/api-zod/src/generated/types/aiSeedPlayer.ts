@@ -12,6 +12,7 @@ export interface AiSeedPlayer {
   position?: string | null;
   jerseyNumber?: string | null;
   gamesPlayed?: number | null;
+  activeStatus?: boolean | null;
   avgPoints?: number | null;
   avgRebounds?: number | null;
   avgAssists?: number | null;
