@@ -260,7 +260,7 @@ function TeamsTab() {
           <Select value={form.leagueId} onValueChange={(v) => setForm({ ...form, leagueId: v })}>
             <SelectTrigger><SelectValue placeholder="League (opt)" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="">None</SelectItem>
+              <SelectItem value="none">None</SelectItem>
               {(leagues as any[]).map((l: any) => <SelectItem key={l.id} value={String(l.id)}>{l.name}</SelectItem>)}
             </SelectContent>
           </Select>

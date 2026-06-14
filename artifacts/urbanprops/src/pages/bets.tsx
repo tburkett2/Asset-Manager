@@ -61,14 +61,14 @@ function computePayout(stake: string, odds: string): string {
 export default function BetTracker() {
   const { tier } = useMyRole();
   const { toast } = useToast();
-  const [sportFilter, setSportFilter] = useState("");
-  const [resultFilter, setResultFilter] = useState("");
+  const [sportFilter, setSportFilter] = useState("all");
+  const [resultFilter, setResultFilter] = useState("all");
   const [open, setOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [form, setForm] = useState<BetForm>(emptyForm);
 
   const { data: bets = [], refetch: refetchBets } = useListBets(
-    { sport: sportFilter || undefined, result: resultFilter || undefined },
+    { sport: sportFilter === "all" ? undefined : sportFilter, result: resultFilter === "all" ? undefined : resultFilter },
     { query: { queryKey: ["/api/bets", sportFilter, resultFilter] } }
   );
   const { data: summary } = useGetBetSummary({ query: { queryKey: ["/api/bets/summary"] } });
@@ -270,14 +270,14 @@ export default function BetTracker() {
         <Select value={sportFilter} onValueChange={setSportFilter}>
           <SelectTrigger className="w-36"><SelectValue placeholder="All Sports" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="">All Sports</SelectItem>
+            <SelectItem value="all">All Sports</SelectItem>
             {SPORTS.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={resultFilter} onValueChange={setResultFilter}>
           <SelectTrigger className="w-36"><SelectValue placeholder="All Results" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="">All Results</SelectItem>
+            <SelectItem value="all">All Results</SelectItem>
             {RESULTS.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
           </SelectContent>
         </Select>
