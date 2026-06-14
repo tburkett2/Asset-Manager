@@ -836,3 +836,37 @@ export const AdminRecalcPropsResponse = zod.object({
 })
 
 
+/**
+ * @summary Create a PayPal order for premium upgrade
+ */
+export const CreatePaypalOrderResponse = zod.object({
+  "orderId": zod.string()
+})
+
+
+/**
+ * @summary Capture a PayPal order and upgrade tier
+ */
+export const CapturePaypalOrderBody = zod.object({
+  "orderId": zod.string()
+})
+
+export const CapturePaypalOrderResponse = zod.object({
+  "status": zod.string(),
+  "tier": zod.string(),
+  "message": zod.string().optional()
+})
+
+
+/**
+ * @summary Get current user payment/tier status
+ */
+export const GetPaymentStatusResponse = zod.object({
+  "tier": zod.string(),
+  "hasPremium": zod.boolean(),
+  "payments": zod.array(zod.object({
+
+}).passthrough()).optional()
+})
+
+

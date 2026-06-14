@@ -36,10 +36,10 @@ export function TierGate({ required, currentTier, children }: TierGateProps) {
       </div>
       {required === "premium" && (
         <div className="flex flex-col sm:flex-row gap-3">
-          <Button asChild className="gap-2 bg-amber-500 hover:bg-amber-400 text-black font-semibold">
+          <Button asChild className="gap-2 bg-amber-500 hover:bg-amber-400 text-black font-semibold px-6">
             <Link href="/upgrade">
-              <Zap className="w-4 h-4" />
-              Upgrade to Premium
+              <Crown className="w-4 h-4" />
+              Upgrade — $9.99/mo
             </Link>
           </Button>
           <Button asChild variant="outline">

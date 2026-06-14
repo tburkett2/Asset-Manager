@@ -18,6 +18,7 @@ import OddsPage from "@/pages/odds";
 import ParlayBuilder from "@/pages/parlay";
 import MatchupPredictor from "@/pages/predictor";
 import AdminPanel from "@/pages/admin";
+import UpgradePage from "@/pages/upgrade";
 import NotFound from "@/pages/not-found";
 import { Layout } from "@/components/layout";
 
@@ -185,6 +186,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/parlay"><ProtectedRoute component={ParlayBuilder} /></Route>
           <Route path="/predictor"><ProtectedRoute component={MatchupPredictor} /></Route>
           <Route path="/admin"><ProtectedRoute component={AdminPanel} /></Route>
+          <Route path="/upgrade"><ProtectedRoute component={UpgradePage} /></Route>
 
           <Route component={NotFound} />
         </Switch>

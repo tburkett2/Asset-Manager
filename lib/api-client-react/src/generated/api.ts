@@ -23,10 +23,13 @@ import type {
   AdminListTeamsParams,
   AdminListUsersParams,
   BoxScoreInput,
+  CapturePaypalOrder200,
+  CreatePaypalOrder200,
   CsvImportInput,
   DashboardSummary,
   Game,
   GetHotPlayersParams,
+  GetPaymentStatus200,
   GetTopPropsParams,
   HealthStatus,
   ImportResult,
@@ -42,6 +45,7 @@ import type {
   OddsRefreshResult,
   ParlayInput,
   ParlayResult,
+  PaypalCaptureInput,
   Player,
   PlayerGameLog,
   PlayerTrend,
@@ -2867,4 +2871,222 @@ export const useAdminRecalcProps = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getAdminRecalcPropsMutationOptions(options));
     }
+
+export const getCreatePaypalOrderUrl = () => {
+
+
+
+
+  return `/api/payments/paypal/create-order`
+}
+
+/**
+ * @summary Create a PayPal order for premium upgrade
+ */
+export const createPaypalOrder = async ( options?: RequestInit): Promise<CreatePaypalOrder200> => {
+
+  return customFetch<CreatePaypalOrder200>(getCreatePaypalOrderUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCreatePaypalOrderMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPaypalOrder>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPaypalOrder>>, TError,void, TContext> => {
+
+const mutationKey = ['createPaypalOrder'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPaypalOrder>>, void> = () => {
+
+
+          return  createPaypalOrder(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePaypalOrderMutationResult = NonNullable<Awaited<ReturnType<typeof createPaypalOrder>>>
+
+    export type CreatePaypalOrderMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a PayPal order for premium upgrade
+ */
+export const useCreatePaypalOrder = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPaypalOrder>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPaypalOrder>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCreatePaypalOrderMutationOptions(options));
+    }
+
+export const getCapturePaypalOrderUrl = () => {
+
+
+
+
+  return `/api/payments/paypal/capture-order`
+}
+
+/**
+ * @summary Capture a PayPal order and upgrade tier
+ */
+export const capturePaypalOrder = async (paypalCaptureInput: PaypalCaptureInput, options?: RequestInit): Promise<CapturePaypalOrder200> => {
+
+  return customFetch<CapturePaypalOrder200>(getCapturePaypalOrderUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      paypalCaptureInput,)
+  }
+);}
+
+
+
+
+export const getCapturePaypalOrderMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof capturePaypalOrder>>, TError,{data: BodyType<PaypalCaptureInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof capturePaypalOrder>>, TError,{data: BodyType<PaypalCaptureInput>}, TContext> => {
+
+const mutationKey = ['capturePaypalOrder'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof capturePaypalOrder>>, {data: BodyType<PaypalCaptureInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  capturePaypalOrder(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CapturePaypalOrderMutationResult = NonNullable<Awaited<ReturnType<typeof capturePaypalOrder>>>
+    export type CapturePaypalOrderMutationBody = BodyType<PaypalCaptureInput>
+    export type CapturePaypalOrderMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Capture a PayPal order and upgrade tier
+ */
+export const useCapturePaypalOrder = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof capturePaypalOrder>>, TError,{data: BodyType<PaypalCaptureInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof capturePaypalOrder>>,
+        TError,
+        {data: BodyType<PaypalCaptureInput>},
+        TContext
+      > => {
+      return useMutation(getCapturePaypalOrderMutationOptions(options));
+    }
+
+export const getGetPaymentStatusUrl = () => {
+
+
+
+
+  return `/api/payments/status`
+}
+
+/**
+ * @summary Get current user payment/tier status
+ */
+export const getPaymentStatus = async ( options?: RequestInit): Promise<GetPaymentStatus200> => {
+
+  return customFetch<GetPaymentStatus200>(getGetPaymentStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPaymentStatusQueryKey = () => {
+    return [
+    `/api/payments/status`
+    ] as const;
+    }
+
+
+export const getGetPaymentStatusQueryOptions = <TData = Awaited<ReturnType<typeof getPaymentStatus>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPaymentStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPaymentStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPaymentStatus>>> = ({ signal }) => getPaymentStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPaymentStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPaymentStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getPaymentStatus>>>
+export type GetPaymentStatusQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get current user payment/tier status
+ */
+
+export function useGetPaymentStatus<TData = Awaited<ReturnType<typeof getPaymentStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPaymentStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPaymentStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 

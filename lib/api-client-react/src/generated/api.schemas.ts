@@ -405,6 +405,10 @@ export interface ImportResult {
   messages?: string[];
 }
 
+export interface PaypalCaptureInput {
+  orderId: string;
+}
+
 export type ListPlayersParams = {
 sport?: string;
 team?: string;
@@ -454,5 +458,23 @@ tier?: string;
 
 export type AdminListTeamsParams = {
 leagueId?: number;
+};
+
+export type CreatePaypalOrder200 = {
+  orderId: string;
+};
+
+export type CapturePaypalOrder200 = {
+  status: string;
+  tier: string;
+  message?: string;
+};
+
+export type GetPaymentStatus200PaymentsItem = { [key: string]: unknown };
+
+export type GetPaymentStatus200 = {
+  tier: string;
+  hasPremium: boolean;
+  payments?: GetPaymentStatus200PaymentsItem[];
 };
 

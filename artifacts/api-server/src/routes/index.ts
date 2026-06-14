@@ -11,6 +11,7 @@ import playerAdminRouter from "./playerAdmin";
 import leaderboardsRouter from "./leaderboards";
 import oddsRouter from "./odds";
 import aiRouter from "./ai";
+import paymentsRouter from "./payments";
 
 const router: IRouter = Router();
 
@@ -26,5 +27,6 @@ router.use(playerAdminRouter);
 router.use(leaderboardsRouter);
 router.use(oddsRouter);
 router.use(aiRouter);
+router.use(paymentsRouter);
 
 export default router;
