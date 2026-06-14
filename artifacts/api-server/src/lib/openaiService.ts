@@ -4,7 +4,10 @@ import { eq, and, or } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { getStatValue } from "./probEngine";
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const openai = new OpenAI({
+  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY ?? process.env.OPENAI_API_KEY,
+  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+});
 
 export async function buildParlayAnalysis(legs: Array<{
   playerId: number;
