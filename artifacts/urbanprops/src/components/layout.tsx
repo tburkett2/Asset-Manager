@@ -3,6 +3,7 @@ import { useClerk, useUser } from "@clerk/react";
 import {
   LayoutDashboard, Users, Activity, Bookmark, LogOut,
   TrendingUp, Trophy, Zap, Brain, Shield, Crown, Menu, X,
+  DollarSign, CalendarDays, Swords,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMyRole } from "@/hooks/useMyRole";
@@ -14,12 +15,15 @@ const FREE_NAV = [
   { href: "/props", label: "Prop Lines", icon: Activity },
   { href: "/leaderboards", label: "Leaderboards", icon: Trophy },
   { href: "/saved", label: "Saved", icon: Bookmark },
+  { href: "/bets", label: "Bet Tracker", icon: DollarSign },
+  { href: "/pnl", label: "P&L Calendar", icon: CalendarDays },
 ];
 
 const PREMIUM_NAV = [
   { href: "/odds", label: "Live Odds", icon: TrendingUp, badge: "PRO" },
   { href: "/parlay", label: "Parlay Builder", icon: Zap, badge: "PRO" },
   { href: "/predictor", label: "AI Predictor", icon: Brain, badge: "PRO" },
+  { href: "/team-matchup", label: "Team Matchup", icon: Swords, badge: "PRO" },
 ];
 
 const TIER_BADGE: Record<string, { label: string; className: string }> = {

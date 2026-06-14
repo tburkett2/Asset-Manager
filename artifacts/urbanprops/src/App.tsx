@@ -19,6 +19,10 @@ import ParlayBuilder from "@/pages/parlay";
 import MatchupPredictor from "@/pages/predictor";
 import AdminPanel from "@/pages/admin";
 import UpgradePage from "@/pages/upgrade";
+import BetTracker from "@/pages/bets";
+import PnlCalendar from "@/pages/pnl";
+import TeamMatchup from "@/pages/team-matchup";
+import SharedStats from "@/pages/share";
 import NotFound from "@/pages/not-found";
 import { Layout } from "@/components/layout";
 
@@ -187,6 +191,10 @@ function ClerkProviderWithRoutes() {
           <Route path="/predictor"><ProtectedRoute component={MatchupPredictor} /></Route>
           <Route path="/admin"><ProtectedRoute component={AdminPanel} /></Route>
           <Route path="/upgrade"><ProtectedRoute component={UpgradePage} /></Route>
+          <Route path="/bets"><ProtectedRoute component={BetTracker} /></Route>
+          <Route path="/pnl"><ProtectedRoute component={PnlCalendar} /></Route>
+          <Route path="/team-matchup"><ProtectedRoute component={TeamMatchup} /></Route>
+          <Route path="/share/:token" component={SharedStats} />
 
           <Route component={NotFound} />
         </Switch>

@@ -837,6 +837,195 @@ export const AdminRecalcPropsResponse = zod.object({
 
 
 /**
+ * @summary Predict team matchup winner (premium)
+ */
+export const PredictTeamMatchupBody = zod.object({
+  "sport": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string()
+})
+
+export const PredictTeamMatchupResponse = zod.object({
+  "predictedWinner": zod.string(),
+  "confidence": zod.number(),
+  "homeTeam": zod.string().optional(),
+  "awayTeam": zod.string().optional(),
+  "homeOdds": zod.string().optional(),
+  "awayOdds": zod.string().optional(),
+  "offensiveRatingHome": zod.number().optional(),
+  "defensiveRatingHome": zod.number().optional(),
+  "offensiveRatingAway": zod.number().optional(),
+  "defensiveRatingAway": zod.number().optional(),
+  "headToHead": zod.object({
+
+}).passthrough().optional(),
+  "recentFormHome": zod.array(zod.object({
+
+}).passthrough()).optional(),
+  "recentFormAway": zod.array(zod.object({
+
+}).passthrough()).optional(),
+  "reasoning": zod.string(),
+  "keyFactors": zod.array(zod.string()).optional()
+})
+
+
+/**
+ * @summary List user bets
+ */
+export const ListBetsQueryParams = zod.object({
+  "sport": zod.coerce.string().optional(),
+  "result": zod.coerce.string().optional(),
+  "from": zod.date().optional(),
+  "to": zod.date().optional()
+})
+
+export const ListBetsResponseItem = zod.object({
+  "id": zod.number(),
+  "userId": zod.string(),
+  "sport": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "betType": zod.string(),
+  "description": zod.string(),
+  "line": zod.string().optional(),
+  "odds": zod.string(),
+  "stake": zod.string(),
+  "result": zod.string(),
+  "payout": zod.string().optional(),
+  "betDate": zod.string(),
+  "notes": zod.string().optional(),
+  "shareToken": zod.string().optional(),
+  "createdAt": zod.string().optional(),
+  "updatedAt": zod.string().optional()
+})
+export const ListBetsResponse = zod.array(ListBetsResponseItem)
+
+
+/**
+ * @summary Create a new bet
+ */
+export const CreateBetBody = zod.object({
+  "sport": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "betType": zod.string(),
+  "description": zod.string(),
+  "line": zod.string().optional(),
+  "odds": zod.string(),
+  "stake": zod.string(),
+  "result": zod.string().optional(),
+  "payout": zod.string().optional(),
+  "betDate": zod.string(),
+  "notes": zod.string().optional()
+})
+
+
+/**
+ * @summary Get aggregated bet stats for current user
+ */
+export const GetBetSummaryResponse = zod.object({
+  "totalBets": zod.number(),
+  "wins": zod.number(),
+  "losses": zod.number(),
+  "pushes": zod.number(),
+  "pending": zod.number(),
+  "totalStaked": zod.number(),
+  "totalPayout": zod.number(),
+  "netProfit": zod.number(),
+  "roi": zod.number(),
+  "winRate": zod.number(),
+  "currentStreak": zod.number().optional(),
+  "longestWinStreak": zod.number().optional(),
+  "byDate": zod.array(zod.object({
+
+}).passthrough()),
+  "bySport": zod.array(zod.object({
+
+}).passthrough())
+})
+
+
+/**
+ * @summary Generate or retrieve a public share token for bet stats
+ */
+export const CreateShareTokenResponse = zod.object({
+  "token": zod.string(),
+  "url": zod.string()
+})
+
+
+/**
+ * @summary Get public shared bet stats by token
+ */
+export const GetSharedStatsParams = zod.object({
+  "token": zod.coerce.string()
+})
+
+export const GetSharedStatsResponse = zod.object({
+  "totalBets": zod.number(),
+  "wins": zod.number(),
+  "losses": zod.number(),
+  "pushes": zod.number().optional(),
+  "netProfit": zod.number(),
+  "roi": zod.number(),
+  "winRate": zod.number(),
+  "sport": zod.string(),
+  "byDate": zod.array(zod.object({
+
+}).passthrough()).optional(),
+  "bySport": zod.array(zod.object({
+
+}).passthrough()).optional()
+})
+
+
+/**
+ * @summary Update a bet (result, payout, notes)
+ */
+export const UpdateBetParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdateBetBody = zod.object({
+  "result": zod.string().optional(),
+  "payout": zod.string().optional(),
+  "notes": zod.string().optional(),
+  "odds": zod.string().optional(),
+  "stake": zod.string().optional(),
+  "description": zod.string().optional()
+})
+
+export const UpdateBetResponse = zod.object({
+  "id": zod.number(),
+  "userId": zod.string(),
+  "sport": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "betType": zod.string(),
+  "description": zod.string(),
+  "line": zod.string().optional(),
+  "odds": zod.string(),
+  "stake": zod.string(),
+  "result": zod.string(),
+  "payout": zod.string().optional(),
+  "betDate": zod.string(),
+  "notes": zod.string().optional(),
+  "shareToken": zod.string().optional(),
+  "createdAt": zod.string().optional(),
+  "updatedAt": zod.string().optional()
+})
+
+
+/**
+ * @summary Delete a bet
+ */
+export const DeleteBetParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+/**
  * @summary Create a PayPal order for premium upgrade
  */
 export const CreatePaypalOrderResponse = zod.object({

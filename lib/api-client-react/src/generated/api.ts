@@ -22,9 +22,13 @@ import type {
 import type {
   AdminListTeamsParams,
   AdminListUsersParams,
+  BetRecord,
+  BetSummary,
   BoxScoreInput,
   CapturePaypalOrder200,
+  CreateBetInput,
   CreatePaypalOrder200,
+  CreateShareToken200,
   CsvImportInput,
   DashboardSummary,
   Game,
@@ -35,6 +39,7 @@ import type {
   ImportResult,
   LeaderboardEntry,
   League,
+  ListBetsParams,
   ListGamesParams,
   ListOddsParams,
   ListPlayersParams,
@@ -53,7 +58,11 @@ import type {
   PropLineWithPlayer,
   SavePlayerInput,
   SavedPlayer,
+  SharedBetStats,
   Team,
+  TeamMatchupInput,
+  TeamMatchupResult,
+  UpdateBetInput,
   UpdateUserTierInput,
   UpsertLeagueInput,
   UpsertPlayerInput,
@@ -2870,6 +2879,598 @@ export const useAdminRecalcProps = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAdminRecalcPropsMutationOptions(options));
+    }
+
+export const getPredictTeamMatchupUrl = () => {
+
+
+
+
+  return `/api/ai/team-matchup`
+}
+
+/**
+ * @summary Predict team matchup winner (premium)
+ */
+export const predictTeamMatchup = async (teamMatchupInput: TeamMatchupInput, options?: RequestInit): Promise<TeamMatchupResult> => {
+
+  return customFetch<TeamMatchupResult>(getPredictTeamMatchupUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      teamMatchupInput,)
+  }
+);}
+
+
+
+
+export const getPredictTeamMatchupMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof predictTeamMatchup>>, TError,{data: BodyType<TeamMatchupInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof predictTeamMatchup>>, TError,{data: BodyType<TeamMatchupInput>}, TContext> => {
+
+const mutationKey = ['predictTeamMatchup'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof predictTeamMatchup>>, {data: BodyType<TeamMatchupInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  predictTeamMatchup(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PredictTeamMatchupMutationResult = NonNullable<Awaited<ReturnType<typeof predictTeamMatchup>>>
+    export type PredictTeamMatchupMutationBody = BodyType<TeamMatchupInput>
+    export type PredictTeamMatchupMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Predict team matchup winner (premium)
+ */
+export const usePredictTeamMatchup = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof predictTeamMatchup>>, TError,{data: BodyType<TeamMatchupInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof predictTeamMatchup>>,
+        TError,
+        {data: BodyType<TeamMatchupInput>},
+        TContext
+      > => {
+      return useMutation(getPredictTeamMatchupMutationOptions(options));
+    }
+
+export const getListBetsUrl = (params?: ListBetsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/bets?${stringifiedParams}` : `/api/bets`
+}
+
+/**
+ * @summary List user bets
+ */
+export const listBets = async (params?: ListBetsParams, options?: RequestInit): Promise<BetRecord[]> => {
+
+  return customFetch<BetRecord[]>(getListBetsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListBetsQueryKey = (params?: ListBetsParams,) => {
+    return [
+    `/api/bets`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListBetsQueryOptions = <TData = Awaited<ReturnType<typeof listBets>>, TError = ErrorType<unknown>>(params?: ListBetsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListBetsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBets>>> = ({ signal }) => listBets(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBets>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListBetsQueryResult = NonNullable<Awaited<ReturnType<typeof listBets>>>
+export type ListBetsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List user bets
+ */
+
+export function useListBets<TData = Awaited<ReturnType<typeof listBets>>, TError = ErrorType<unknown>>(
+ params?: ListBetsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListBetsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateBetUrl = () => {
+
+
+
+
+  return `/api/bets`
+}
+
+/**
+ * @summary Create a new bet
+ */
+export const createBet = async (createBetInput: CreateBetInput, options?: RequestInit): Promise<BetRecord> => {
+
+  return customFetch<BetRecord>(getCreateBetUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      createBetInput,)
+  }
+);}
+
+
+
+
+export const getCreateBetMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBet>>, TError,{data: BodyType<CreateBetInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createBet>>, TError,{data: BodyType<CreateBetInput>}, TContext> => {
+
+const mutationKey = ['createBet'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createBet>>, {data: BodyType<CreateBetInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createBet(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateBetMutationResult = NonNullable<Awaited<ReturnType<typeof createBet>>>
+    export type CreateBetMutationBody = BodyType<CreateBetInput>
+    export type CreateBetMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a new bet
+ */
+export const useCreateBet = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBet>>, TError,{data: BodyType<CreateBetInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createBet>>,
+        TError,
+        {data: BodyType<CreateBetInput>},
+        TContext
+      > => {
+      return useMutation(getCreateBetMutationOptions(options));
+    }
+
+export const getGetBetSummaryUrl = () => {
+
+
+
+
+  return `/api/bets/summary`
+}
+
+/**
+ * @summary Get aggregated bet stats for current user
+ */
+export const getBetSummary = async ( options?: RequestInit): Promise<BetSummary> => {
+
+  return customFetch<BetSummary>(getGetBetSummaryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBetSummaryQueryKey = () => {
+    return [
+    `/api/bets/summary`
+    ] as const;
+    }
+
+
+export const getGetBetSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getBetSummary>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBetSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBetSummaryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBetSummary>>> = ({ signal }) => getBetSummary({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBetSummary>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetBetSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getBetSummary>>>
+export type GetBetSummaryQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get aggregated bet stats for current user
+ */
+
+export function useGetBetSummary<TData = Awaited<ReturnType<typeof getBetSummary>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBetSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetBetSummaryQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateShareTokenUrl = () => {
+
+
+
+
+  return `/api/bets/share`
+}
+
+/**
+ * @summary Generate or retrieve a public share token for bet stats
+ */
+export const createShareToken = async ( options?: RequestInit): Promise<CreateShareToken200> => {
+
+  return customFetch<CreateShareToken200>(getCreateShareTokenUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCreateShareTokenMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShareToken>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createShareToken>>, TError,void, TContext> => {
+
+const mutationKey = ['createShareToken'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createShareToken>>, void> = () => {
+
+
+          return  createShareToken(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateShareTokenMutationResult = NonNullable<Awaited<ReturnType<typeof createShareToken>>>
+
+    export type CreateShareTokenMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Generate or retrieve a public share token for bet stats
+ */
+export const useCreateShareToken = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShareToken>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createShareToken>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCreateShareTokenMutationOptions(options));
+    }
+
+export const getGetSharedStatsUrl = (token: string,) => {
+
+
+
+
+  return `/api/bets/share/${token}`
+}
+
+/**
+ * @summary Get public shared bet stats by token
+ */
+export const getSharedStats = async (token: string, options?: RequestInit): Promise<SharedBetStats> => {
+
+  return customFetch<SharedBetStats>(getGetSharedStatsUrl(token),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSharedStatsQueryKey = (token: string,) => {
+    return [
+    `/api/bets/share/${token}`
+    ] as const;
+    }
+
+
+export const getGetSharedStatsQueryOptions = <TData = Awaited<ReturnType<typeof getSharedStats>>, TError = ErrorType<unknown>>(token: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSharedStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSharedStatsQueryKey(token);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSharedStats>>> = ({ signal }) => getSharedStats(token, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(token), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSharedStats>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSharedStatsQueryResult = NonNullable<Awaited<ReturnType<typeof getSharedStats>>>
+export type GetSharedStatsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get public shared bet stats by token
+ */
+
+export function useGetSharedStats<TData = Awaited<ReturnType<typeof getSharedStats>>, TError = ErrorType<unknown>>(
+ token: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSharedStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSharedStatsQueryOptions(token,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateBetUrl = (id: number,) => {
+
+
+
+
+  return `/api/bets/${id}`
+}
+
+/**
+ * @summary Update a bet (result, payout, notes)
+ */
+export const updateBet = async (id: number,
+    updateBetInput: UpdateBetInput, options?: RequestInit): Promise<BetRecord> => {
+
+  return customFetch<BetRecord>(getUpdateBetUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      updateBetInput,)
+  }
+);}
+
+
+
+
+export const getUpdateBetMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBet>>, TError,{id: number;data: BodyType<UpdateBetInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateBet>>, TError,{id: number;data: BodyType<UpdateBetInput>}, TContext> => {
+
+const mutationKey = ['updateBet'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateBet>>, {id: number;data: BodyType<UpdateBetInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateBet(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateBetMutationResult = NonNullable<Awaited<ReturnType<typeof updateBet>>>
+    export type UpdateBetMutationBody = BodyType<UpdateBetInput>
+    export type UpdateBetMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update a bet (result, payout, notes)
+ */
+export const useUpdateBet = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBet>>, TError,{id: number;data: BodyType<UpdateBetInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateBet>>,
+        TError,
+        {id: number;data: BodyType<UpdateBetInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateBetMutationOptions(options));
+    }
+
+export const getDeleteBetUrl = (id: number,) => {
+
+
+
+
+  return `/api/bets/${id}`
+}
+
+/**
+ * @summary Delete a bet
+ */
+export const deleteBet = async (id: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteBetUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteBetMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBet>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteBet>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteBet'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteBet>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteBet(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteBetMutationResult = NonNullable<Awaited<ReturnType<typeof deleteBet>>>
+
+    export type DeleteBetMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Delete a bet
+ */
+export const useDeleteBet = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBet>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteBet>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteBetMutationOptions(options));
     }
 
 export const getCreatePaypalOrderUrl = () => {

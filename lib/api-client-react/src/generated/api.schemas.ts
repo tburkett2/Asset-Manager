@@ -409,6 +409,118 @@ export interface PaypalCaptureInput {
   orderId: string;
 }
 
+export interface TeamMatchupInput {
+  sport: string;
+  homeTeam: string;
+  awayTeam: string;
+}
+
+export type TeamMatchupResultHeadToHead = { [key: string]: unknown };
+
+export type TeamMatchupResultRecentFormHomeItem = { [key: string]: unknown };
+
+export type TeamMatchupResultRecentFormAwayItem = { [key: string]: unknown };
+
+export interface TeamMatchupResult {
+  predictedWinner: string;
+  confidence: number;
+  homeTeam?: string;
+  awayTeam?: string;
+  homeOdds?: string;
+  awayOdds?: string;
+  offensiveRatingHome?: number;
+  defensiveRatingHome?: number;
+  offensiveRatingAway?: number;
+  defensiveRatingAway?: number;
+  headToHead?: TeamMatchupResultHeadToHead;
+  recentFormHome?: TeamMatchupResultRecentFormHomeItem[];
+  recentFormAway?: TeamMatchupResultRecentFormAwayItem[];
+  reasoning: string;
+  keyFactors?: string[];
+}
+
+export interface BetRecord {
+  id: number;
+  userId: string;
+  sport: string;
+  homeTeam: string;
+  awayTeam: string;
+  betType: string;
+  description: string;
+  line?: string;
+  odds: string;
+  stake: string;
+  result: string;
+  payout?: string;
+  betDate: string;
+  notes?: string;
+  shareToken?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CreateBetInput {
+  sport: string;
+  homeTeam: string;
+  awayTeam: string;
+  betType: string;
+  description: string;
+  line?: string;
+  odds: string;
+  stake: string;
+  result?: string;
+  payout?: string;
+  betDate: string;
+  notes?: string;
+}
+
+export interface UpdateBetInput {
+  result?: string;
+  payout?: string;
+  notes?: string;
+  odds?: string;
+  stake?: string;
+  description?: string;
+}
+
+export type BetSummaryByDateItem = { [key: string]: unknown };
+
+export type BetSummaryBySportItem = { [key: string]: unknown };
+
+export interface BetSummary {
+  totalBets: number;
+  wins: number;
+  losses: number;
+  pushes: number;
+  pending: number;
+  totalStaked: number;
+  totalPayout: number;
+  netProfit: number;
+  roi: number;
+  winRate: number;
+  currentStreak?: number;
+  longestWinStreak?: number;
+  byDate: BetSummaryByDateItem[];
+  bySport: BetSummaryBySportItem[];
+}
+
+export type SharedBetStatsByDateItem = { [key: string]: unknown };
+
+export type SharedBetStatsBySportItem = { [key: string]: unknown };
+
+export interface SharedBetStats {
+  totalBets: number;
+  wins: number;
+  losses: number;
+  pushes?: number;
+  netProfit: number;
+  roi: number;
+  winRate: number;
+  sport: string;
+  byDate?: SharedBetStatsByDateItem[];
+  bySport?: SharedBetStatsBySportItem[];
+}
+
 export type ListPlayersParams = {
 sport?: string;
 team?: string;
@@ -458,6 +570,18 @@ tier?: string;
 
 export type AdminListTeamsParams = {
 leagueId?: number;
+};
+
+export type ListBetsParams = {
+sport?: string;
+result?: string;
+from?: string;
+to?: string;
+};
+
+export type CreateShareToken200 = {
+  token: string;
+  url: string;
 };
 
 export type CreatePaypalOrder200 = {

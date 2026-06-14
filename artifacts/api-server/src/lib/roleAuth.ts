@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { getAuth } from "@clerk/express";
+import { getAuth, clerkClient } from "@clerk/express";
 import { db, userRolesTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
@@ -7,21 +7,38 @@ export type Tier = "free" | "premium" | "admin";
 
 const ADMIN_EMAIL = "sauceduplegend@gmail.com";
 
+async function resolveEmail(userId: string, claimsEmail: string): Promise<string> {
+  if (claimsEmail) return claimsEmail;
+  // Fallback: fetch from Clerk backend API
+  try {
+    const user = await clerkClient.users.getUser(userId);
+    return user.emailAddresses?.[0]?.emailAddress ?? "";
+  } catch {
+    return "";
+  }
+}
+
 export async function getUserRole(req: Request): Promise<{ userId: string; email: string; tier: Tier } | null> {
   const auth = getAuth(req);
   const userId = auth?.userId;
   if (!userId) return null;
 
-  const email = (auth?.sessionClaims?.email as string) || "";
+  const claimsEmail = (auth?.sessionClaims?.email as string) || "";
+  const email = await resolveEmail(userId, claimsEmail);
 
-  // Check DB for role
   const [existing] = await db.select().from(userRolesTable).where(eq(userRolesTable.userId, userId));
 
   if (existing) {
     // Auto-elevate admin email if not already admin
     if (email === ADMIN_EMAIL && existing.tier !== "admin") {
-      await db.update(userRolesTable).set({ tier: "admin" }).where(eq(userRolesTable.userId, userId));
+      await db.update(userRolesTable)
+        .set({ tier: "admin", email })
+        .where(eq(userRolesTable.userId, userId));
       return { userId, email, tier: "admin" };
+    }
+    // Update email if it was blank
+    if (!existing.email && email) {
+      await db.update(userRolesTable).set({ email }).where(eq(userRolesTable.userId, userId));
     }
     return { userId, email, tier: existing.tier as Tier };
   }

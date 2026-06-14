@@ -743,6 +743,156 @@ paths:
               schema:
                 $ref: "#/components/schemas/ImportResult"
 
+  /ai/team-matchup:
+    post:
+      operationId: predictTeamMatchup
+      tags: [ai]
+      summary: Predict team matchup winner (premium)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamMatchupInput"
+      responses:
+        "200":
+          description: Team matchup prediction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamMatchupResult"
+
+  /bets:
+    get:
+      operationId: listBets
+      tags: [bets]
+      summary: List user bets
+      parameters:
+        - name: sport
+          in: query
+          schema: { type: string }
+        - name: result
+          in: query
+          schema: { type: string }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Bets list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BetRecord"
+    post:
+      operationId: createBet
+      tags: [bets]
+      summary: Create a new bet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBetInput"
+      responses:
+        "201":
+          description: Created bet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BetRecord"
+
+  /bets/summary:
+    get:
+      operationId: getBetSummary
+      tags: [bets]
+      summary: Get aggregated bet stats for current user
+      responses:
+        "200":
+          description: Bet summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BetSummary"
+
+  /bets/share:
+    post:
+      operationId: createShareToken
+      tags: [bets]
+      summary: Generate or retrieve a public share token for bet stats
+      responses:
+        "200":
+          description: Share token
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, url]
+                properties:
+                  token:
+                    type: string
+                  url:
+                    type: string
+
+  /bets/share/{token}:
+    get:
+      operationId: getSharedStats
+      tags: [bets]
+      summary: Get public shared bet stats by token
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Public shared stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SharedBetStats"
+
+  /bets/{id}:
+    put:
+      operationId: updateBet
+      tags: [bets]
+      summary: Update a bet (result, payout, notes)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBetInput"
+      responses:
+        "200":
+          description: Updated bet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BetRecord"
+    delete:
+      operationId: deleteBet
+      tags: [bets]
+      summary: Delete a bet
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+
   /payments/paypal/create-order:
     post:
       operationId: createPaypalOrder
@@ -1476,4 +1626,206 @@ components:
       properties:
         orderId:
           type: string
+
+    TeamMatchupInput:
+      type: object
+      required: [sport, homeTeam, awayTeam]
+      properties:
+        sport:
+          type: string
+        homeTeam:
+          type: string
+        awayTeam:
+          type: string
+
+    TeamMatchupResult:
+      type: object
+      required: [predictedWinner, confidence, reasoning]
+      properties:
+        predictedWinner:
+          type: string
+        confidence:
+          type: number
+        homeTeam:
+          type: string
+        awayTeam:
+          type: string
+        homeOdds:
+          type: string
+        awayOdds:
+          type: string
+        offensiveRatingHome:
+          type: number
+        defensiveRatingHome:
+          type: number
+        offensiveRatingAway:
+          type: number
+        defensiveRatingAway:
+          type: number
+        headToHead:
+          type: object
+        recentFormHome:
+          type: array
+          items:
+            type: object
+        recentFormAway:
+          type: array
+          items:
+            type: object
+        reasoning:
+          type: string
+        keyFactors:
+          type: array
+          items:
+            type: string
+
+    BetRecord:
+      type: object
+      required: [id, userId, sport, homeTeam, awayTeam, betType, description, odds, stake, result, betDate]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+        sport:
+          type: string
+        homeTeam:
+          type: string
+        awayTeam:
+          type: string
+        betType:
+          type: string
+        description:
+          type: string
+        line:
+          type: string
+        odds:
+          type: string
+        stake:
+          type: string
+        result:
+          type: string
+        payout:
+          type: string
+        betDate:
+          type: string
+        notes:
+          type: string
+        shareToken:
+          type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    CreateBetInput:
+      type: object
+      required: [sport, homeTeam, awayTeam, betType, description, odds, stake, betDate]
+      properties:
+        sport:
+          type: string
+        homeTeam:
+          type: string
+        awayTeam:
+          type: string
+        betType:
+          type: string
+        description:
+          type: string
+        line:
+          type: string
+        odds:
+          type: string
+        stake:
+          type: string
+        result:
+          type: string
+        payout:
+          type: string
+        betDate:
+          type: string
+        notes:
+          type: string
+
+    UpdateBetInput:
+      type: object
+      properties:
+        result:
+          type: string
+        payout:
+          type: string
+        notes:
+          type: string
+        odds:
+          type: string
+        stake:
+          type: string
+        description:
+          type: string
+
+    BetSummary:
+      type: object
+      required: [totalBets, wins, losses, pushes, pending, totalStaked, totalPayout, netProfit, roi, winRate, byDate, bySport]
+      properties:
+        totalBets:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+        pushes:
+          type: integer
+        pending:
+          type: integer
+        totalStaked:
+          type: number
+        totalPayout:
+          type: number
+        netProfit:
+          type: number
+        roi:
+          type: number
+        winRate:
+          type: number
+        currentStreak:
+          type: integer
+        longestWinStreak:
+          type: integer
+        byDate:
+          type: array
+          items:
+            type: object
+        bySport:
+          type: array
+          items:
+            type: object
+
+    SharedBetStats:
+      type: object
+      required: [totalBets, wins, losses, netProfit, roi, winRate, sport]
+      properties:
+        totalBets:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+        pushes:
+          type: integer
+        netProfit:
+          type: number
+        roi:
+          type: number
+        winRate:
+          type: number
+        sport:
+          type: string
+        byDate:
+          type: array
+          items:
+            type: object
+        bySport:
+          type: array
+          items:
+            type: object
 

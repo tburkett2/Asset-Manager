@@ -2,3 +2,5 @@
 - [Admin route param access](admin-route-params.md) — Express 5 route params must use `req.params["id"] as string` not `req.params.id` to avoid TS2345 string|string[] errors.
 - [Orval inline request body collision](orval-inline-body.md) — inline request body schemas generate `{OperationId}Body` in BOTH api.ts and types/, causing TS2308; fix: use a named $ref schema with a non-operationId-derived name.
 - [PayPal client ID exposure](paypal-client-id.md) — PAYPAL_CLIENT_ID is a secret; expose it to the frontend via a public `/api/payments/config` endpoint rather than VITE_PAYPAL_CLIENT_ID.
+- [Blank email in Clerk session claims](clerk-email-claims.md) — sessionClaims.email can be empty; use clerkClient.users.getUser(userId) as fallback to get reliable email for role checks.
+- [POST with no body → void not {}](orval-void-body.md) — Orval types POST mutations with no requestBody as void; call mutateAsync() with no args, not mutateAsync({}).
