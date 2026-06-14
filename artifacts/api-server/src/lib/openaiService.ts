@@ -324,28 +324,28 @@ export async function generateSportData(sport: string, opts: SeedOptions = {}): 
   const structureParts: string[] = [];
 
   if (withTeams) {
-    requirements.push(`- 5 real ${sport} teams`);
+    requirements.push(`- 4 real ${sport} teams`);
     structureParts.push(`  "teams": [\n    {"name": "Team Full Name", "city": "City", "abbreviation": "ABV", "conference": "East|West|NL|AL|etc", "division": "Division Name"}\n  ]`);
   } else {
     structureParts.push(`  "teams": []`);
   }
 
   if (withPlayers) {
-    requirements.push(`- 5 players per team (realistic positions and stats, activeStatus: true by default)`);
+    requirements.push(`- 3 players per team (realistic positions and stats, activeStatus: true by default)`);
     structureParts.push(`  "players": [\n    {"name": "First Last", "team": "Team Full Name", "position": "POS", "jerseyNumber": "0", "gamesPlayed": 15, "activeStatus": true, ${meta.playerStats}}\n  ]`);
   } else {
     structureParts.push(`  "players": []`);
   }
 
   if (withGames) {
-    requirements.push(`- 8 games (matchups between teams in the teams list only, dates between ${startDate} and ${endDate}, all isCompleted: true)`);
+    requirements.push(`- 5 games (matchups between teams in the teams list only, dates between ${startDate} and ${endDate}, all isCompleted: true)`);
     structureParts.push(`  "games": [\n    {"date": "YYYY-MM-DD", "homeTeam": "Team Full Name", "awayTeam": "Team Full Name", "homeScore": 110, "awayScore": 105, "isCompleted": true}\n  ]`);
   } else {
     structureParts.push(`  "games": []`);
   }
 
   if (withLogs) {
-    requirements.push(`- Box score logs for every player who appeared in each game (homeAway must match their team's role)`);
+    requirements.push(`- Box score logs: 2-3 key players per team per game (do NOT log every player — keep the array concise). homeAway must match their team's role in that game.`);
     structureParts.push(`  "gameLogs": [\n    {"playerName": "First Last", "playerTeam": "Team Full Name", "gameDate": "YYYY-MM-DD", "homeTeam": "Team Full Name", "awayTeam": "Team Full Name", "homeAway": "home|away", ${meta.logStats}}\n  ]`);
   } else {
     structureParts.push(`  "gameLogs": []`);
@@ -375,11 +375,16 @@ Use only realistic statistics for ${sport}. For NFL set null for stats that don'
     model: "gpt-5.4",
     messages: [{ role: "user", content: prompt }],
     response_format: { type: "json_object" },
-    max_completion_tokens: 8192,
+    max_completion_tokens: 16384,
   });
 
   const content = response.choices[0]?.message?.content;
   if (!content) throw new Error("OpenAI returned empty content — please try again");
+  // Detect truncated JSON before attempting parse
+  const trimmed = content.trimEnd();
+  if (!trimmed.endsWith("}")) {
+    throw new Error("OpenAI response was truncated — try unchecking Box Scores or reducing the data size in custom instructions");
+  }
   const raw = JSON.parse(content);
   const { teams = [], players = [], games = [], gameLogs = [] } = raw as {
     teams: SeedTeam[];
