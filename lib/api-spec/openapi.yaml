@@ -431,17 +431,36 @@ paths:
               schema:
                 $ref: "#/components/schemas/MatchupResult"
 
-  /admin/ai-seed:
+  /admin/ai-seed/preview:
     post:
-      operationId: adminAiSeed
+      operationId: adminAiSeedPreview
       tags: [admin]
-      summary: AI-powered data seeding — generates teams, players, games, and box scores
+      summary: Generate a preview of AI seed data without saving — returns editable teams/players/games/logs
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/AiSeedInput"
+      responses:
+        "200":
+          description: Generated preview data (not saved)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiSeedPreviewData"
+
+  /admin/ai-seed/commit:
+    post:
+      operationId: adminAiSeedCommit
+      tags: [admin]
+      summary: Commit (save) AI seed preview data to the database after editing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiSeedPreviewData"
       responses:
         "200":
           description: Seed results
@@ -1773,6 +1792,102 @@ components:
         sport:
           type: string
           enum: [NBA, NFL, MLB, WNBA]
+
+    AiSeedTeam:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        city: { type: string, nullable: true }
+        abbreviation: { type: string, nullable: true }
+        conference: { type: string, nullable: true }
+        division: { type: string, nullable: true }
+
+    AiSeedPlayer:
+      type: object
+      required: [name, team]
+      properties:
+        name: { type: string }
+        team: { type: string }
+        position: { type: string, nullable: true }
+        jerseyNumber: { type: string, nullable: true }
+        gamesPlayed: { type: integer, nullable: true }
+        avgPoints: { type: number, nullable: true }
+        avgRebounds: { type: number, nullable: true }
+        avgAssists: { type: number, nullable: true }
+        avgPassingYards: { type: number, nullable: true }
+        avgRushingYards: { type: number, nullable: true }
+        avgReceivingYards: { type: number, nullable: true }
+        avgStrikeouts: { type: number, nullable: true }
+        avgHits: { type: number, nullable: true }
+
+    AiSeedGame:
+      type: object
+      required: [date, homeTeam, awayTeam]
+      properties:
+        date: { type: string }
+        homeTeam: { type: string }
+        awayTeam: { type: string }
+        homeScore: { type: integer, nullable: true }
+        awayScore: { type: integer, nullable: true }
+
+    AiSeedGameLog:
+      type: object
+      required: [playerName, playerTeam, gameDate, homeTeam, awayTeam, homeAway]
+      properties:
+        playerName: { type: string }
+        playerTeam: { type: string }
+        gameDate: { type: string }
+        homeTeam: { type: string }
+        awayTeam: { type: string }
+        homeAway: { type: string }
+        minutesPlayed: { type: number, nullable: true }
+        points: { type: integer, nullable: true }
+        rebounds: { type: integer, nullable: true }
+        assists: { type: integer, nullable: true }
+        steals: { type: integer, nullable: true }
+        blocks: { type: integer, nullable: true }
+        threePointersMade: { type: integer, nullable: true }
+        fieldGoalAttempts: { type: integer, nullable: true }
+        fieldGoalsMade: { type: integer, nullable: true }
+        turnovers: { type: integer, nullable: true }
+        passingYards: { type: integer, nullable: true }
+        passingTouchdowns: { type: integer, nullable: true }
+        rushingYards: { type: integer, nullable: true }
+        rushingTouchdowns: { type: integer, nullable: true }
+        receivingYards: { type: integer, nullable: true }
+        receptions: { type: integer, nullable: true }
+        receivingTouchdowns: { type: integer, nullable: true }
+        interceptions: { type: integer, nullable: true }
+        atBats: { type: integer, nullable: true }
+        hits: { type: integer, nullable: true }
+        homeRuns: { type: integer, nullable: true }
+        rbi: { type: integer, nullable: true }
+        strikeoutsAsHitter: { type: integer, nullable: true }
+        walks: { type: integer, nullable: true }
+        inningsPitched: { type: number, nullable: true }
+        strikeoutsAsPitcher: { type: integer, nullable: true }
+        earnedRuns: { type: integer, nullable: true }
+
+    AiSeedPreviewData:
+      type: object
+      required: [sport, teams, players, games, gameLogs]
+      properties:
+        sport:
+          type: string
+          enum: [NBA, NFL, MLB, WNBA]
+        teams:
+          type: array
+          items: { $ref: "#/components/schemas/AiSeedTeam" }
+        players:
+          type: array
+          items: { $ref: "#/components/schemas/AiSeedPlayer" }
+        games:
+          type: array
+          items: { $ref: "#/components/schemas/AiSeedGame" }
+        gameLogs:
+          type: array
+          items: { $ref: "#/components/schemas/AiSeedGameLog" }
 
     AiSeedResult:
       type: object

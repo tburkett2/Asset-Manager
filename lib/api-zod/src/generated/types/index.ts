@@ -8,9 +8,15 @@
 
 export * from './adminListTeamsParams';
 export * from './adminListUsersParams';
+export * from './aiSeedGame';
+export * from './aiSeedGameLog';
 export * from './aiSeedInput';
 export * from './aiSeedInputSport';
+export * from './aiSeedPlayer';
+export * from './aiSeedPreviewData';
+export * from './aiSeedPreviewDataSport';
 export * from './aiSeedResult';
+export * from './aiSeedTeam';
 export * from './betRecord';
 export * from './betSummary';
 export * from './betSummaryByDateItem';

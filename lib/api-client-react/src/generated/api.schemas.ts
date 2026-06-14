@@ -488,6 +488,92 @@ export interface AiSeedInput {
   sport: AiSeedInputSport;
 }
 
+export interface AiSeedTeam {
+  name: string;
+  city?: string | null;
+  abbreviation?: string | null;
+  conference?: string | null;
+  division?: string | null;
+}
+
+export interface AiSeedPlayer {
+  name: string;
+  team: string;
+  position?: string | null;
+  jerseyNumber?: string | null;
+  gamesPlayed?: number | null;
+  avgPoints?: number | null;
+  avgRebounds?: number | null;
+  avgAssists?: number | null;
+  avgPassingYards?: number | null;
+  avgRushingYards?: number | null;
+  avgReceivingYards?: number | null;
+  avgStrikeouts?: number | null;
+  avgHits?: number | null;
+}
+
+export interface AiSeedGame {
+  date: string;
+  homeTeam: string;
+  awayTeam: string;
+  homeScore?: number | null;
+  awayScore?: number | null;
+}
+
+export interface AiSeedGameLog {
+  playerName: string;
+  playerTeam: string;
+  gameDate: string;
+  homeTeam: string;
+  awayTeam: string;
+  homeAway: string;
+  minutesPlayed?: number | null;
+  points?: number | null;
+  rebounds?: number | null;
+  assists?: number | null;
+  steals?: number | null;
+  blocks?: number | null;
+  threePointersMade?: number | null;
+  fieldGoalAttempts?: number | null;
+  fieldGoalsMade?: number | null;
+  turnovers?: number | null;
+  passingYards?: number | null;
+  passingTouchdowns?: number | null;
+  rushingYards?: number | null;
+  rushingTouchdowns?: number | null;
+  receivingYards?: number | null;
+  receptions?: number | null;
+  receivingTouchdowns?: number | null;
+  interceptions?: number | null;
+  atBats?: number | null;
+  hits?: number | null;
+  homeRuns?: number | null;
+  rbi?: number | null;
+  strikeoutsAsHitter?: number | null;
+  walks?: number | null;
+  inningsPitched?: number | null;
+  strikeoutsAsPitcher?: number | null;
+  earnedRuns?: number | null;
+}
+
+export type AiSeedPreviewDataSport = typeof AiSeedPreviewDataSport[keyof typeof AiSeedPreviewDataSport];
+
+
+export const AiSeedPreviewDataSport = {
+  NBA: 'NBA',
+  NFL: 'NFL',
+  MLB: 'MLB',
+  WNBA: 'WNBA',
+} as const;
+
+export interface AiSeedPreviewData {
+  sport: AiSeedPreviewDataSport;
+  teams: AiSeedTeam[];
+  players: AiSeedPlayer[];
+  games: AiSeedGame[];
+  gameLogs: AiSeedGameLog[];
+}
+
 export interface AiSeedResult {
   teamsInserted: number;
   playersInserted: number;

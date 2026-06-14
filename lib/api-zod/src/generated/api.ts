@@ -518,13 +518,153 @@ export const PredictMatchupResponse = zod.object({
 
 
 /**
- * @summary AI-powered data seeding — generates teams, players, games, and box scores
+ * @summary Generate a preview of AI seed data without saving — returns editable teams/players/games/logs
  */
-export const AdminAiSeedBody = zod.object({
+export const AdminAiSeedPreviewBody = zod.object({
   "sport": zod.enum(['NBA', 'NFL', 'MLB', 'WNBA'])
 })
 
-export const AdminAiSeedResponse = zod.object({
+export const AdminAiSeedPreviewResponse = zod.object({
+  "sport": zod.enum(['NBA', 'NFL', 'MLB', 'WNBA']),
+  "teams": zod.array(zod.object({
+  "name": zod.string(),
+  "city": zod.string().nullish(),
+  "abbreviation": zod.string().nullish(),
+  "conference": zod.string().nullish(),
+  "division": zod.string().nullish()
+})),
+  "players": zod.array(zod.object({
+  "name": zod.string(),
+  "team": zod.string(),
+  "position": zod.string().nullish(),
+  "jerseyNumber": zod.string().nullish(),
+  "gamesPlayed": zod.number().nullish(),
+  "avgPoints": zod.number().nullish(),
+  "avgRebounds": zod.number().nullish(),
+  "avgAssists": zod.number().nullish(),
+  "avgPassingYards": zod.number().nullish(),
+  "avgRushingYards": zod.number().nullish(),
+  "avgReceivingYards": zod.number().nullish(),
+  "avgStrikeouts": zod.number().nullish(),
+  "avgHits": zod.number().nullish()
+})),
+  "games": zod.array(zod.object({
+  "date": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "homeScore": zod.number().nullish(),
+  "awayScore": zod.number().nullish()
+})),
+  "gameLogs": zod.array(zod.object({
+  "playerName": zod.string(),
+  "playerTeam": zod.string(),
+  "gameDate": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "homeAway": zod.string(),
+  "minutesPlayed": zod.number().nullish(),
+  "points": zod.number().nullish(),
+  "rebounds": zod.number().nullish(),
+  "assists": zod.number().nullish(),
+  "steals": zod.number().nullish(),
+  "blocks": zod.number().nullish(),
+  "threePointersMade": zod.number().nullish(),
+  "fieldGoalAttempts": zod.number().nullish(),
+  "fieldGoalsMade": zod.number().nullish(),
+  "turnovers": zod.number().nullish(),
+  "passingYards": zod.number().nullish(),
+  "passingTouchdowns": zod.number().nullish(),
+  "rushingYards": zod.number().nullish(),
+  "rushingTouchdowns": zod.number().nullish(),
+  "receivingYards": zod.number().nullish(),
+  "receptions": zod.number().nullish(),
+  "receivingTouchdowns": zod.number().nullish(),
+  "interceptions": zod.number().nullish(),
+  "atBats": zod.number().nullish(),
+  "hits": zod.number().nullish(),
+  "homeRuns": zod.number().nullish(),
+  "rbi": zod.number().nullish(),
+  "strikeoutsAsHitter": zod.number().nullish(),
+  "walks": zod.number().nullish(),
+  "inningsPitched": zod.number().nullish(),
+  "strikeoutsAsPitcher": zod.number().nullish(),
+  "earnedRuns": zod.number().nullish()
+}))
+})
+
+
+/**
+ * @summary Commit (save) AI seed preview data to the database after editing
+ */
+export const AdminAiSeedCommitBody = zod.object({
+  "sport": zod.enum(['NBA', 'NFL', 'MLB', 'WNBA']),
+  "teams": zod.array(zod.object({
+  "name": zod.string(),
+  "city": zod.string().nullish(),
+  "abbreviation": zod.string().nullish(),
+  "conference": zod.string().nullish(),
+  "division": zod.string().nullish()
+})),
+  "players": zod.array(zod.object({
+  "name": zod.string(),
+  "team": zod.string(),
+  "position": zod.string().nullish(),
+  "jerseyNumber": zod.string().nullish(),
+  "gamesPlayed": zod.number().nullish(),
+  "avgPoints": zod.number().nullish(),
+  "avgRebounds": zod.number().nullish(),
+  "avgAssists": zod.number().nullish(),
+  "avgPassingYards": zod.number().nullish(),
+  "avgRushingYards": zod.number().nullish(),
+  "avgReceivingYards": zod.number().nullish(),
+  "avgStrikeouts": zod.number().nullish(),
+  "avgHits": zod.number().nullish()
+})),
+  "games": zod.array(zod.object({
+  "date": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "homeScore": zod.number().nullish(),
+  "awayScore": zod.number().nullish()
+})),
+  "gameLogs": zod.array(zod.object({
+  "playerName": zod.string(),
+  "playerTeam": zod.string(),
+  "gameDate": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "homeAway": zod.string(),
+  "minutesPlayed": zod.number().nullish(),
+  "points": zod.number().nullish(),
+  "rebounds": zod.number().nullish(),
+  "assists": zod.number().nullish(),
+  "steals": zod.number().nullish(),
+  "blocks": zod.number().nullish(),
+  "threePointersMade": zod.number().nullish(),
+  "fieldGoalAttempts": zod.number().nullish(),
+  "fieldGoalsMade": zod.number().nullish(),
+  "turnovers": zod.number().nullish(),
+  "passingYards": zod.number().nullish(),
+  "passingTouchdowns": zod.number().nullish(),
+  "rushingYards": zod.number().nullish(),
+  "rushingTouchdowns": zod.number().nullish(),
+  "receivingYards": zod.number().nullish(),
+  "receptions": zod.number().nullish(),
+  "receivingTouchdowns": zod.number().nullish(),
+  "interceptions": zod.number().nullish(),
+  "atBats": zod.number().nullish(),
+  "hits": zod.number().nullish(),
+  "homeRuns": zod.number().nullish(),
+  "rbi": zod.number().nullish(),
+  "strikeoutsAsHitter": zod.number().nullish(),
+  "walks": zod.number().nullish(),
+  "inningsPitched": zod.number().nullish(),
+  "strikeoutsAsPitcher": zod.number().nullish(),
+  "earnedRuns": zod.number().nullish()
+}))
+})
+
+export const AdminAiSeedCommitResponse = zod.object({
   "teamsInserted": zod.number(),
   "playersInserted": zod.number(),
   "gamesInserted": zod.number(),

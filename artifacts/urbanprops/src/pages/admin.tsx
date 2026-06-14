@@ -5,7 +5,9 @@ import {
   useAdminListTeams, useAdminCreateTeam, useAdminDeleteTeam,
   useAdminCreatePlayer, useAdminDeletePlayer,
   useAdminImportPlayersCsv, useAdminImportBoxScoresCsv,
-  useAdminRecalcProps, useRefreshOdds, useAdminAiSeed,
+  useAdminRecalcProps, useRefreshOdds,
+  useAdminAiSeedPreview, useAdminAiSeedCommit,
+  type AiSeedPreviewData, type AiSeedTeam, type AiSeedPlayer, type AiSeedGame,
 } from "@workspace/api-client-react";
 import { useListPlayers } from "@workspace/api-client-react";
 import { useMyRole } from "@/hooks/useMyRole";
@@ -342,105 +344,263 @@ function ImportTab() {
 }
 
 // ─── AI Seed Tab ──────────────────────────────────────────────────────────────
+type SeedPhase = "idle" | "generating" | "editing" | "saving" | "done";
+
+function EditableCell({ value, onChange, placeholder, className }: { value: string; onChange: (v: string) => void; placeholder?: string; className?: string }) {
+  return (
+    <Input
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className={`h-7 text-xs bg-transparent border-border/40 focus:border-primary/50 px-2 ${className ?? ""}`}
+    />
+  );
+}
+
 function AiSeedTab() {
   const { toast } = useToast();
-  const [sport, setSport] = useState<string>("NBA");
-  const [lastResult, setLastResult] = useState<null | {
-    teamsInserted: number; playersInserted: number;
-    gamesInserted: number; gameLogsInserted: number; message: string;
-  }>(null);
-  const { mutateAsync: aiSeed, isPending } = useAdminAiSeed();
+  const [sport, setSport] = useState<"NBA" | "NFL" | "MLB" | "WNBA">("NBA");
+  const [phase, setPhase] = useState<SeedPhase>("idle");
+  const [gameLogs, setGameLogs] = useState<AiSeedPreviewData["gameLogs"]>([]);
+  const [teams, setTeams] = useState<AiSeedTeam[]>([]);
+  const [players, setPlayers] = useState<AiSeedPlayer[]>([]);
+  const [games, setGames] = useState<AiSeedGame[]>([]);
+  const [result, setResult] = useState<{ teamsInserted: number; playersInserted: number; gamesInserted: number; gameLogsInserted: number; message: string } | null>(null);
 
-  const handleSeed = async () => {
+  const { mutateAsync: previewSeed } = useAdminAiSeedPreview();
+  const { mutateAsync: commitSeed } = useAdminAiSeedCommit();
+
+  const handleGenerate = async () => {
+    setPhase("generating");
     try {
-      toast({ title: `Generating ${sport} data…`, description: "This may take 15–30 seconds while GPT-4o builds the dataset." });
-      const result = await aiSeed({ data: { sport: sport as any } }) as any;
-      setLastResult(result);
-      toast({ title: "Seed complete!", description: result.message });
+      const data = await previewSeed({ data: { sport } }) as AiSeedPreviewData;
+      setTeams(data.teams);
+      setPlayers(data.players);
+      setGames(data.games);
+      setGameLogs(data.gameLogs);
+      setPhase("editing");
     } catch (e: any) {
-      toast({ title: "Seed failed", description: e?.message, variant: "destructive" });
+      toast({ title: "Generation failed", description: e?.message, variant: "destructive" });
+      setPhase("idle");
     }
   };
 
+  const handleCommit = async () => {
+    setPhase("saving");
+    try {
+      const res = await commitSeed({ data: { sport, teams, players, games, gameLogs } }) as any;
+      setResult(res);
+      setPhase("done");
+      toast({ title: "Saved!", description: res.message });
+    } catch (e: any) {
+      toast({ title: "Save failed", description: e?.message, variant: "destructive" });
+      setPhase("editing");
+    }
+  };
+
+  const reset = () => { setPhase("idle"); setTeams([]); setPlayers([]); setGames([]); setGameLogs([]); setResult(null); };
+
+  const updateTeam = (i: number, k: keyof AiSeedTeam, v: string) =>
+    setTeams(ts => ts.map((t, idx) => idx === i ? { ...t, [k]: v } : t));
+  const updatePlayer = (i: number, k: keyof AiSeedPlayer, v: string | number | null) =>
+    setPlayers(ps => ps.map((p, idx) => idx === i ? { ...p, [k]: v } : p));
+  const updateGame = (i: number, k: keyof AiSeedGame, v: string | number | null) =>
+    setGames(gs => gs.map((g, idx) => idx === i ? { ...g, [k]: v } : g));
+
+  const teamNames = teams.map(t => t.name).filter(Boolean);
+
+  const statCols = sport === "NFL"
+    ? [{ key: "avgPassingYards", label: "Pass Yds" }, { key: "avgRushingYards", label: "Rush Yds" }, { key: "avgReceivingYards", label: "Rec Yds" }]
+    : sport === "MLB"
+    ? [{ key: "avgHits", label: "Avg Hits" }, { key: "avgStrikeouts", label: "Avg K" }]
+    : [{ key: "avgPoints", label: "Avg Pts" }, { key: "avgRebounds", label: "Avg Reb" }, { key: "avgAssists", label: "Avg Ast" }];
+
+  if (phase === "done" && result) return (
+    <div className="space-y-4">
+      <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-6 space-y-4">
+        <div className="flex items-center gap-2 text-emerald-400 font-semibold"><CheckCircle2 className="w-5 h-5" />Seed saved to database</div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {[["Teams", result.teamsInserted], ["Players", result.playersInserted], ["Games", result.gamesInserted], ["Box Score Rows", result.gameLogsInserted]].map(([label, val]) => (
+            <div key={label as string} className="bg-muted/30 rounded-lg p-3 text-center">
+              <div className="text-2xl font-bold text-foreground">{val}</div>
+              <div className="text-xs text-muted-foreground mt-0.5">{label}</div>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">Run "Recalculate Props" in the Tools tab to generate prop lines from the new game logs.</p>
+      </div>
+      <Button variant="outline" size="sm" onClick={reset} className="gap-2"><RefreshCw className="w-4 h-4" />Seed another sport</Button>
+    </div>
+  );
+
   return (
-    <div className="space-y-6">
-      <div className="bg-card border border-border rounded-xl p-6 space-y-4">
+    <div className="space-y-4">
+      {/* Header card */}
+      <div className="bg-card border border-border rounded-xl p-5 space-y-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-violet-500/20 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-lg bg-violet-500/20 flex items-center justify-center shrink-0">
             <Sparkles className="w-5 h-5 text-violet-400" />
           </div>
           <div>
             <h3 className="text-base font-semibold text-foreground">AI Data Seeder</h3>
-            <p className="text-xs text-muted-foreground">Uses GPT-4o to generate real teams, rosters, schedules, and box scores</p>
+            <p className="text-xs text-muted-foreground">GPT-4o generates teams, rosters, schedules, and box scores — you review and edit before saving</p>
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4 text-sm text-muted-foreground bg-muted/20 rounded-lg p-4">
-          <div>✦ 5 real teams with correct abbreviations</div>
-          <div>✦ 25 players with realistic position stats</div>
-          <div>✦ 8 completed games with scores</div>
-          <div>✦ Full box scores per player per game</div>
-        </div>
-
-        <div className="flex items-end gap-3">
+        <div className="flex items-end gap-3 flex-wrap">
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Sport</label>
-            <Select value={sport} onValueChange={setSport}>
-              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+            <Select value={sport} onValueChange={(v) => setSport(v as any)} disabled={phase !== "idle"}>
+              <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
               <SelectContent>
-                {["NBA", "WNBA", "NFL", "MLB"].map((s) => (
-                  <SelectItem key={s} value={s}>{s}</SelectItem>
-                ))}
+                {(["NBA", "WNBA", "NFL", "MLB"] as const).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
-          <Button onClick={handleSeed} disabled={isPending} className="gap-2 bg-violet-600 hover:bg-violet-700 text-white">
-            <Sparkles className={`w-4 h-4 ${isPending ? "animate-pulse" : ""}`} />
-            {isPending ? "Generating…" : `Seed ${sport} Data`}
-          </Button>
+          {phase === "idle" && (
+            <Button onClick={handleGenerate} className="gap-2 bg-violet-600 hover:bg-violet-700 text-white">
+              <Sparkles className="w-4 h-4" />Generate {sport} Preview
+            </Button>
+          )}
+          {phase === "editing" && (
+            <>
+              <Button onClick={handleCommit} className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white">
+                <CheckCircle2 className="w-4 h-4" />Save {teams.length} Teams, {players.length} Players, {games.length} Games
+              </Button>
+              <Button variant="outline" size="sm" onClick={reset} className="text-muted-foreground">Start Over</Button>
+            </>
+          )}
         </div>
 
-        {isPending && (
-          <div className="rounded-lg bg-violet-500/10 border border-violet-500/20 p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-5 h-5 border-2 border-violet-400 border-t-transparent rounded-full animate-spin shrink-0" />
-              <div>
-                <p className="text-sm font-medium text-violet-300">GPT-4o is building your {sport} dataset…</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Generating teams → players → schedule → box scores. Please wait.</p>
-              </div>
+        {phase === "generating" && (
+          <div className="flex items-center gap-3 rounded-lg bg-violet-500/10 border border-violet-500/20 p-4">
+            <div className="w-5 h-5 border-2 border-violet-400 border-t-transparent rounded-full animate-spin shrink-0" />
+            <div>
+              <p className="text-sm font-medium text-violet-300">GPT-4o is building your {sport} dataset…</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Generating teams → players → schedule → box scores. Takes ~20 seconds.</p>
             </div>
           </div>
         )}
-
-        {lastResult && !isPending && (
-          <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-4 space-y-3">
-            <div className="flex items-center gap-2 text-emerald-400 font-semibold text-sm">
-              <CheckCircle2 className="w-4 h-4" />
-              Seed successful
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[
-                { label: "Teams", value: lastResult.teamsInserted },
-                { label: "Players", value: lastResult.playersInserted },
-                { label: "Games", value: lastResult.gamesInserted },
-                { label: "Box Score Rows", value: lastResult.gameLogsInserted },
-              ].map(({ label, value }) => (
-                <div key={label} className="bg-muted/30 rounded-lg p-3 text-center">
-                  <div className="text-2xl font-bold text-foreground">{value}</div>
-                  <div className="text-xs text-muted-foreground mt-0.5">{label}</div>
-                </div>
-              ))}
-            </div>
-            <p className="text-xs text-muted-foreground">You can run it again to add more teams. Existing players/games won't be duplicated.</p>
+        {phase === "saving" && (
+          <div className="flex items-center gap-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-4">
+            <div className="w-5 h-5 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin shrink-0" />
+            <p className="text-sm font-medium text-emerald-300">Saving to database…</p>
           </div>
         )}
       </div>
 
-      <div className="bg-muted/10 border border-border/50 rounded-xl p-4">
-        <p className="text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">Note:</span> The AI generates realistic but fictional players using real team names. Run "Recalculate Props" in the Tools tab after seeding to generate prop lines from the new game logs.
-        </p>
-      </div>
+      {/* Editable sections */}
+      {phase === "editing" && (
+        <div className="space-y-4">
+          {/* Teams */}
+          <div className="bg-card border border-border rounded-xl overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/20">
+              <h4 className="text-sm font-semibold text-foreground flex items-center gap-2"><Trophy className="w-4 h-4 text-violet-400" />Teams ({teams.length})</h4>
+              <Button size="sm" variant="ghost" className="h-7 text-xs gap-1" onClick={() => setTeams(ts => [...ts, { name: "", city: "", abbreviation: "", conference: "", division: "" }])}>
+                <Plus className="w-3 h-3" />Add
+              </Button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead><tr className="border-b border-border/50 bg-muted/10">
+                  {["Name", "City", "Abbr", "Conference", "Division", ""].map(h => <th key={h} className="text-left px-3 py-2 text-muted-foreground font-medium">{h}</th>)}
+                </tr></thead>
+                <tbody>
+                  {teams.map((t, i) => (
+                    <tr key={i} className="border-b border-border/30 hover:bg-muted/10">
+                      <td className="px-2 py-1.5 min-w-[160px]"><EditableCell value={t.name ?? ""} onChange={v => updateTeam(i, "name", v)} placeholder="Team name" /></td>
+                      <td className="px-2 py-1.5 min-w-[120px]"><EditableCell value={t.city ?? ""} onChange={v => updateTeam(i, "city", v)} placeholder="City" /></td>
+                      <td className="px-2 py-1.5 min-w-[70px]"><EditableCell value={t.abbreviation ?? ""} onChange={v => updateTeam(i, "abbreviation", v)} placeholder="ABV" /></td>
+                      <td className="px-2 py-1.5 min-w-[100px]"><EditableCell value={t.conference ?? ""} onChange={v => updateTeam(i, "conference", v)} placeholder="Conf" /></td>
+                      <td className="px-2 py-1.5 min-w-[120px]"><EditableCell value={t.division ?? ""} onChange={v => updateTeam(i, "division", v)} placeholder="Division" /></td>
+                      <td className="px-2 py-1.5"><button onClick={() => setTeams(ts => ts.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-red-400 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Players */}
+          <div className="bg-card border border-border rounded-xl overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/20">
+              <h4 className="text-sm font-semibold text-foreground flex items-center gap-2"><Users className="w-4 h-4 text-violet-400" />Players ({players.length})</h4>
+              <Button size="sm" variant="ghost" className="h-7 text-xs gap-1" onClick={() => setPlayers(ps => [...ps, { name: "", team: teamNames[0] ?? "", position: "", jerseyNumber: "" }])}>
+                <Plus className="w-3 h-3" />Add
+              </Button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead><tr className="border-b border-border/50 bg-muted/10">
+                  {["Name", "Team", "Pos", "#", ...statCols.map(s => s.label), ""].map(h => <th key={h} className="text-left px-3 py-2 text-muted-foreground font-medium whitespace-nowrap">{h}</th>)}
+                </tr></thead>
+                <tbody>
+                  {players.map((p, i) => (
+                    <tr key={i} className="border-b border-border/30 hover:bg-muted/10">
+                      <td className="px-2 py-1.5 min-w-[150px]"><EditableCell value={p.name ?? ""} onChange={v => updatePlayer(i, "name", v)} placeholder="Player name" /></td>
+                      <td className="px-2 py-1.5 min-w-[150px]">
+                        <Select value={p.team ?? ""} onValueChange={v => updatePlayer(i, "team", v)}>
+                          <SelectTrigger className="h-7 text-xs"><SelectValue placeholder="Team" /></SelectTrigger>
+                          <SelectContent>{teamNames.map(n => <SelectItem key={n} value={n} className="text-xs">{n}</SelectItem>)}</SelectContent>
+                        </Select>
+                      </td>
+                      <td className="px-2 py-1.5 min-w-[60px]"><EditableCell value={p.position ?? ""} onChange={v => updatePlayer(i, "position", v)} placeholder="POS" /></td>
+                      <td className="px-2 py-1.5 min-w-[50px]"><EditableCell value={p.jerseyNumber ?? ""} onChange={v => updatePlayer(i, "jerseyNumber", v)} placeholder="#" /></td>
+                      {statCols.map(({ key }) => (
+                        <td key={key} className="px-2 py-1.5 min-w-[80px]">
+                          <EditableCell value={String((p as any)[key] ?? "")} onChange={v => updatePlayer(i, key as keyof AiSeedPlayer, v === "" ? null : Number(v))} placeholder="—" />
+                        </td>
+                      ))}
+                      <td className="px-2 py-1.5"><button onClick={() => setPlayers(ps => ps.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-red-400 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Games */}
+          <div className="bg-card border border-border rounded-xl overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/20">
+              <h4 className="text-sm font-semibold text-foreground flex items-center gap-2"><Activity className="w-4 h-4 text-violet-400" />Games ({games.length})</h4>
+              <Button size="sm" variant="ghost" className="h-7 text-xs gap-1" onClick={() => setGames(gs => [...gs, { date: new Date().toISOString().split("T")[0], homeTeam: teamNames[0] ?? "", awayTeam: teamNames[1] ?? "" }])}>
+                <Plus className="w-3 h-3" />Add
+              </Button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead><tr className="border-b border-border/50 bg-muted/10">
+                  {["Date", "Home Team", "Away Team", "Home Score", "Away Score", ""].map(h => <th key={h} className="text-left px-3 py-2 text-muted-foreground font-medium whitespace-nowrap">{h}</th>)}
+                </tr></thead>
+                <tbody>
+                  {games.map((g, i) => (
+                    <tr key={i} className="border-b border-border/30 hover:bg-muted/10">
+                      <td className="px-2 py-1.5 min-w-[120px]"><EditableCell value={g.date ?? ""} onChange={v => updateGame(i, "date", v)} placeholder="YYYY-MM-DD" /></td>
+                      <td className="px-2 py-1.5 min-w-[160px]">
+                        <Select value={g.homeTeam ?? ""} onValueChange={v => updateGame(i, "homeTeam", v)}>
+                          <SelectTrigger className="h-7 text-xs"><SelectValue placeholder="Home" /></SelectTrigger>
+                          <SelectContent>{teamNames.map(n => <SelectItem key={n} value={n} className="text-xs">{n}</SelectItem>)}</SelectContent>
+                        </Select>
+                      </td>
+                      <td className="px-2 py-1.5 min-w-[160px]">
+                        <Select value={g.awayTeam ?? ""} onValueChange={v => updateGame(i, "awayTeam", v)}>
+                          <SelectTrigger className="h-7 text-xs"><SelectValue placeholder="Away" /></SelectTrigger>
+                          <SelectContent>{teamNames.map(n => <SelectItem key={n} value={n} className="text-xs">{n}</SelectItem>)}</SelectContent>
+                        </Select>
+                      </td>
+                      <td className="px-2 py-1.5 min-w-[90px]"><EditableCell value={String(g.homeScore ?? "")} onChange={v => updateGame(i, "homeScore", v === "" ? null : Number(v))} placeholder="0" /></td>
+                      <td className="px-2 py-1.5 min-w-[90px]"><EditableCell value={String(g.awayScore ?? "")} onChange={v => updateGame(i, "awayScore", v === "" ? null : Number(v))} placeholder="0" /></td>
+                      <td className="px-2 py-1.5"><button onClick={() => setGames(gs => gs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-red-400 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <p className="text-xs text-muted-foreground px-1">Box score rows ({gameLogs.length} entries) are generated automatically and will be saved along with the data above.</p>
+        </div>
+      )}
     </div>
   );
 }

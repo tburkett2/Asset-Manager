@@ -251,7 +251,15 @@ Respond with JSON:
   };
 }
 
-export async function seedSportData(sport: string) {
+// ── Shared type for preview/commit data ──────────────────────────────────────
+export interface SeedTeam { name: string; city?: string | null; abbreviation?: string | null; conference?: string | null; division?: string | null; }
+export interface SeedPlayer { name: string; team: string; position?: string | null; jerseyNumber?: string | null; gamesPlayed?: number | null; avgPoints?: number | null; avgRebounds?: number | null; avgAssists?: number | null; avgPassingYards?: number | null; avgRushingYards?: number | null; avgReceivingYards?: number | null; avgStrikeouts?: number | null; avgHits?: number | null; }
+export interface SeedGame { date: string; homeTeam: string; awayTeam: string; homeScore?: number | null; awayScore?: number | null; }
+export interface SeedGameLog { playerName: string; playerTeam: string; gameDate: string; homeTeam: string; awayTeam: string; homeAway: string; minutesPlayed?: number | null; points?: number | null; rebounds?: number | null; assists?: number | null; steals?: number | null; blocks?: number | null; threePointersMade?: number | null; fieldGoalAttempts?: number | null; fieldGoalsMade?: number | null; turnovers?: number | null; passingYards?: number | null; passingTouchdowns?: number | null; rushingYards?: number | null; rushingTouchdowns?: number | null; receivingYards?: number | null; receptions?: number | null; receivingTouchdowns?: number | null; interceptions?: number | null; atBats?: number | null; hits?: number | null; homeRuns?: number | null; rbi?: number | null; strikeoutsAsHitter?: number | null; walks?: number | null; inningsPitched?: number | null; strikeoutsAsPitcher?: number | null; earnedRuns?: number | null; }
+export interface SeedPreviewData { sport: string; teams: SeedTeam[]; players: SeedPlayer[]; games: SeedGame[]; gameLogs: SeedGameLog[]; }
+
+// Calls GPT-4o and returns generated data — does NOT write to the DB
+export async function generateSportData(sport: string): Promise<SeedPreviewData> {
   const today = new Date();
   const dates = Array.from({ length: 14 }, (_, i) => {
     const d = new Date(today);
@@ -329,11 +337,26 @@ Use only realistic statistics for the ${sport} sport. For NFL set null for stats
 
   const raw = JSON.parse(response.choices[0]?.message?.content ?? "{}");
   const { teams = [], players = [], games = [], gameLogs = [] } = raw as {
-    teams: any[];
-    players: any[];
-    games: any[];
-    gameLogs: any[];
+    teams: SeedTeam[];
+    players: SeedPlayer[];
+    games: SeedGame[];
+    gameLogs: SeedGameLog[];
   };
+
+  return { sport, teams, players, games, gameLogs };
+}
+
+// Writes SeedPreviewData (possibly edited) to the DB
+export async function commitSeedData(data: SeedPreviewData) {
+  const { sport, teams, players, games, gameLogs } = data;
+
+  const sportMeta: Record<string, { leagueName: string; oddsKey: string }> = {
+    NBA: { leagueName: "NBA", oddsKey: "basketball_nba" },
+    WNBA: { leagueName: "WNBA", oddsKey: "basketball_wnba" },
+    NFL: { leagueName: "NFL", oddsKey: "americanfootball_nfl" },
+    MLB: { leagueName: "MLB", oddsKey: "baseball_mlb" },
+  };
+  const meta = sportMeta[sport] ?? sportMeta.NBA;
 
   // ── 1. Find or create league ──────────────────────────────────────────────
   let [league] = await db.select().from(leaguesTable).where(eq(leaguesTable.sport, sport));
@@ -363,9 +386,9 @@ Use only realistic statistics for the ${sport} sport. For NFL set null for stats
     }
   }
 
-  // ── 3. Insert players (upsert by name+team) ───────────────────────────────
+  // ── 3. Insert players ─────────────────────────────────────────────────────
   let playersInserted = 0;
-  const playerIdMap = new Map<string, number>(); // "name|team" -> id
+  const playerIdMap = new Map<string, number>();
 
   for (const p of players) {
     if (!p.name || !p.team) continue;
@@ -378,7 +401,7 @@ Use only realistic statistics for the ${sport} sport. For NFL set null for stats
       const [ins] = await db.insert(playersTable).values({
         name: p.name,
         team: p.team,
-        sport: p.sport ?? sport,
+        sport,
         position: p.position ?? "N/A",
         jerseyNumber: p.jerseyNumber ? String(p.jerseyNumber) : null,
         gamesPlayed: p.gamesPlayed ?? 0,
@@ -399,7 +422,7 @@ Use only realistic statistics for the ${sport} sport. For NFL set null for stats
 
   // ── 4. Insert games ───────────────────────────────────────────────────────
   let gamesInserted = 0;
-  const gameIdMap = new Map<string, number>(); // "home|away|date" -> id
+  const gameIdMap = new Map<string, number>();
 
   for (const g of games) {
     if (!g.homeTeam || !g.awayTeam || !g.date) continue;
@@ -417,7 +440,7 @@ Use only realistic statistics for the ${sport} sport. For NFL set null for stats
         awayTeam: g.awayTeam,
         homeScore: g.homeScore ?? null,
         awayScore: g.awayScore ?? null,
-        isCompleted: g.isCompleted ?? true,
+        isCompleted: true,
       }).returning();
       gameIdMap.set(key, ins.id);
       gamesInserted++;
@@ -426,14 +449,11 @@ Use only realistic statistics for the ${sport} sport. For NFL set null for stats
 
   // ── 5. Insert game logs ───────────────────────────────────────────────────
   let gameLogsInserted = 0;
-
   for (const log of gameLogs) {
     const playerId = playerIdMap.get(`${log.playerName}|${log.playerTeam}`);
     const gameId = gameIdMap.get(`${log.homeTeam}|${log.awayTeam}|${log.gameDate}`);
     if (!playerId || !gameId) continue;
-
     const opponent = log.homeAway === "home" ? log.awayTeam : log.homeTeam;
-
     await db.insert(playerGameLogsTable).values({
       playerId,
       gameId,

@@ -23,6 +23,7 @@ import type {
   AdminListTeamsParams,
   AdminListUsersParams,
   AiSeedInput,
+  AiSeedPreviewData,
   AiSeedResult,
   BetRecord,
   BetSummary,
@@ -1644,20 +1645,20 @@ export const usePredictMatchup = <TError = ErrorType<unknown>,
       return useMutation(getPredictMatchupMutationOptions(options));
     }
 
-export const getAdminAiSeedUrl = () => {
+export const getAdminAiSeedPreviewUrl = () => {
 
 
 
 
-  return `/api/admin/ai-seed`
+  return `/api/admin/ai-seed/preview`
 }
 
 /**
- * @summary AI-powered data seeding — generates teams, players, games, and box scores
+ * @summary Generate a preview of AI seed data without saving — returns editable teams/players/games/logs
  */
-export const adminAiSeed = async (aiSeedInput: AiSeedInput, options?: RequestInit): Promise<AiSeedResult> => {
+export const adminAiSeedPreview = async (aiSeedInput: AiSeedInput, options?: RequestInit): Promise<AiSeedPreviewData> => {
 
-  return customFetch<AiSeedResult>(getAdminAiSeedUrl(),
+  return customFetch<AiSeedPreviewData>(getAdminAiSeedPreviewUrl(),
   {
     ...options,
     method: 'POST',
@@ -1670,11 +1671,11 @@ export const adminAiSeed = async (aiSeedInput: AiSeedInput, options?: RequestIni
 
 
 
-export const getAdminAiSeedMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminAiSeed>>, TError,{data: BodyType<AiSeedInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof adminAiSeed>>, TError,{data: BodyType<AiSeedInput>}, TContext> => {
+export const getAdminAiSeedPreviewMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminAiSeedPreview>>, TError,{data: BodyType<AiSeedInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminAiSeedPreview>>, TError,{data: BodyType<AiSeedInput>}, TContext> => {
 
-const mutationKey = ['adminAiSeed'];
+const mutationKey = ['adminAiSeedPreview'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -1684,10 +1685,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminAiSeed>>, {data: BodyType<AiSeedInput>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminAiSeedPreview>>, {data: BodyType<AiSeedInput>}> = (props) => {
           const {data} = props ?? {};
 
-          return  adminAiSeed(data,requestOptions)
+          return  adminAiSeedPreview(data,requestOptions)
         }
 
 
@@ -1697,22 +1698,93 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type AdminAiSeedMutationResult = NonNullable<Awaited<ReturnType<typeof adminAiSeed>>>
-    export type AdminAiSeedMutationBody = BodyType<AiSeedInput>
-    export type AdminAiSeedMutationError = ErrorType<unknown>
+    export type AdminAiSeedPreviewMutationResult = NonNullable<Awaited<ReturnType<typeof adminAiSeedPreview>>>
+    export type AdminAiSeedPreviewMutationBody = BodyType<AiSeedInput>
+    export type AdminAiSeedPreviewMutationError = ErrorType<unknown>
 
     /**
- * @summary AI-powered data seeding — generates teams, players, games, and box scores
+ * @summary Generate a preview of AI seed data without saving — returns editable teams/players/games/logs
  */
-export const useAdminAiSeed = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminAiSeed>>, TError,{data: BodyType<AiSeedInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+export const useAdminAiSeedPreview = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminAiSeedPreview>>, TError,{data: BodyType<AiSeedInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
-        Awaited<ReturnType<typeof adminAiSeed>>,
+        Awaited<ReturnType<typeof adminAiSeedPreview>>,
         TError,
         {data: BodyType<AiSeedInput>},
         TContext
       > => {
-      return useMutation(getAdminAiSeedMutationOptions(options));
+      return useMutation(getAdminAiSeedPreviewMutationOptions(options));
+    }
+
+export const getAdminAiSeedCommitUrl = () => {
+
+
+
+
+  return `/api/admin/ai-seed/commit`
+}
+
+/**
+ * @summary Commit (save) AI seed preview data to the database after editing
+ */
+export const adminAiSeedCommit = async (aiSeedPreviewData: AiSeedPreviewData, options?: RequestInit): Promise<AiSeedResult> => {
+
+  return customFetch<AiSeedResult>(getAdminAiSeedCommitUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      aiSeedPreviewData,)
+  }
+);}
+
+
+
+
+export const getAdminAiSeedCommitMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminAiSeedCommit>>, TError,{data: BodyType<AiSeedPreviewData>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminAiSeedCommit>>, TError,{data: BodyType<AiSeedPreviewData>}, TContext> => {
+
+const mutationKey = ['adminAiSeedCommit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminAiSeedCommit>>, {data: BodyType<AiSeedPreviewData>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminAiSeedCommit(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminAiSeedCommitMutationResult = NonNullable<Awaited<ReturnType<typeof adminAiSeedCommit>>>
+    export type AdminAiSeedCommitMutationBody = BodyType<AiSeedPreviewData>
+    export type AdminAiSeedCommitMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Commit (save) AI seed preview data to the database after editing
+ */
+export const useAdminAiSeedCommit = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminAiSeedCommit>>, TError,{data: BodyType<AiSeedPreviewData>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminAiSeedCommit>>,
+        TError,
+        {data: BodyType<AiSeedPreviewData>},
+        TContext
+      > => {
+      return useMutation(getAdminAiSeedCommitMutationOptions(options));
     }
 
 export const getAdminListUsersUrl = (params?: AdminListUsersParams,) => {
