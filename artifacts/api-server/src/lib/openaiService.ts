@@ -267,131 +267,163 @@ export interface SeedOptions {
   includeGames?: boolean | null;
   includeBoxScores?: boolean | null;
   customInstructions?: string | null;
+  teamCount?: number | null;
+  playersPerTeam?: number | null;
 }
 
-// Calls GPT and returns generated data — does NOT write to the DB
-export async function generateSportData(sport: string, opts: SeedOptions = {}): Promise<SeedPreviewData> {
-  const withTeams    = opts.includeTeams    !== false;
-  const withPlayers  = opts.includePlayers  !== false;
-  const withGames    = opts.includeGames    !== false;
-  const withLogs     = opts.includeBoxScores !== false && withPlayers && withGames;
+// ── Sport metadata ────────────────────────────────────────────────────────────
+const SPORT_META: Record<string, { playerStats: string; logStats: string }> = {
+  NBA:  { playerStats: `"avgPoints": <number>, "avgRebounds": <number>, "avgAssists": <number>`, logStats: `"minutesPlayed": <22-40>, "points": <int>, "rebounds": <int>, "assists": <int>, "steals": <0-4>, "blocks": <0-3>, "threePointersMade": <0-6>, "fieldGoalAttempts": <8-25>, "fieldGoalsMade": <3-15>, "turnovers": <0-5>` },
+  WNBA: { playerStats: `"avgPoints": <number>, "avgRebounds": <number>, "avgAssists": <number>`, logStats: `"minutesPlayed": <20-35>, "points": <int>, "rebounds": <int>, "assists": <int>, "steals": <0-3>, "blocks": <0-2>, "threePointersMade": <0-4>, "fieldGoalAttempts": <6-18>, "fieldGoalsMade": <2-10>, "turnovers": <0-4>` },
+  NFL:  { playerStats: `"avgPassingYards": <number or null>, "avgRushingYards": <number or null>, "avgReceivingYards": <number or null>`, logStats: `"passingYards": <int or null>, "passingTouchdowns": <int or null>, "rushingYards": <int or null>, "rushingTouchdowns": <int or null>, "receivingYards": <int or null>, "receptions": <int or null>, "receivingTouchdowns": <int or null>, "interceptions": <int or null>` },
+  MLB:  { playerStats: `"avgStrikeouts": <number or null>, "avgHits": <number or null>`, logStats: `"atBats": <int or null>, "hits": <int or null>, "homeRuns": <int or null>, "rbi": <int or null>, "strikeoutsAsHitter": <int or null>, "walks": <int or null>, "inningsPitched": <number or null>, "strikeoutsAsPitcher": <int or null>, "earnedRuns": <int or null>` },
+};
 
-  // If nothing to generate, return empty immediately
-  if (!withTeams && !withPlayers && !withGames && !withLogs) {
+// ── Shared GPT JSON wrapper ───────────────────────────────────────────────────
+async function gptJson<T>(prompt: string, maxTokens = 8192): Promise<T> {
+  const response = await openai.chat.completions.create({
+    model: "gpt-5.4",
+    messages: [{ role: "user", content: prompt }],
+    response_format: { type: "json_object" },
+    max_completion_tokens: maxTokens,
+  });
+  const content = response.choices[0]?.message?.content;
+  if (!content) throw new Error("OpenAI returned empty content — please try again");
+  if (!content.trimEnd().endsWith("}")) throw new Error("OpenAI response was truncated — try fewer teams/players or uncheck Box Scores");
+  return JSON.parse(content) as T;
+}
+
+// ── Phase helpers ─────────────────────────────────────────────────────────────
+
+async function gptGenerateTeams(sport: string, count: number, customNote: string): Promise<SeedTeam[]> {
+  const data = await gptJson<{ teams: SeedTeam[] }>(
+    `You are a sports data generator. Return JSON with key "teams" containing exactly ${count} real, currently active ${sport} teams. No duplicates.
+
+Each team object: {"name": "Full Team Name", "city": "City", "abbreviation": "ABV", "conference": "East|West|NL|AL|etc", "division": "Division Name"}${customNote}`,
+    4096,
+  );
+  return data.teams ?? [];
+}
+
+async function gptGeneratePlayersForTeam(sport: string, teamName: string, count: number, meta: { playerStats: string }): Promise<SeedPlayer[]> {
+  const data = await gptJson<{ players: SeedPlayer[] }>(
+    `You are a sports data generator. Return JSON with key "players" containing exactly ${count} real active ${sport} players currently on the ${teamName} roster.
+
+Each player: {"name": "First Last", "team": "${teamName}", "position": "POS", "jerseyNumber": "00", "gamesPlayed": <int>, "activeStatus": true, ${meta.playerStats}}
+
+Use real player names with realistic positions and stats for ${sport}. All players must be from the current ${teamName} active roster.`,
+    4096,
+  );
+  return (data.players ?? []).map(p => ({ ...p, team: teamName }));
+}
+
+async function gptGenerateSchedule(sport: string, teamNames: string[], startDate: string, endDate: string): Promise<SeedGame[]> {
+  const gameCount = Math.min(Math.max(teamNames.length * 2, 5), 30);
+  const data = await gptJson<{ games: SeedGame[] }>(
+    `You are a sports data generator. Return JSON with key "games" containing ${gameCount} completed ${sport} games.
+
+Available teams: ${teamNames.join(", ")}
+
+Each game: {"date": "YYYY-MM-DD", "homeTeam": "Full Team Name", "awayTeam": "Full Team Name", "homeScore": <int>, "awayScore": <int>, "isCompleted": true}
+
+Rules: dates between ${startDate} and ${endDate} · both teams from the list above · no team plays itself · each team appears in multiple games`,
+    4096,
+  );
+  return data.games ?? [];
+}
+
+async function gptGenerateBoxScores(sport: string, players: SeedPlayer[], games: SeedGame[], meta: { logStats: string }): Promise<SeedGameLog[]> {
+  const teamPlayers: Record<string, string[]> = {};
+  for (const p of players) {
+    if (!teamPlayers[p.team]) teamPlayers[p.team] = [];
+    teamPlayers[p.team].push(p.name);
+  }
+
+  const allLogs: SeedGameLog[] = [];
+  const BATCH = 5;
+  for (let i = 0; i < games.length; i += BATCH) {
+    const batch = games.slice(i, i + BATCH);
+    const gamesList = batch.map(g => {
+      const homePl = (teamPlayers[g.homeTeam] ?? []).slice(0, 6).join(", ") || "no players found";
+      const awayPl = (teamPlayers[g.awayTeam] ?? []).slice(0, 6).join(", ") || "no players found";
+      return `${g.date} | ${g.homeTeam} (home: ${homePl}) vs ${g.awayTeam} (away: ${awayPl})`;
+    }).join("\n");
+
+    const data = await gptJson<{ gameLogs: SeedGameLog[] }>(
+      `You are a sports data generator. Return JSON with key "gameLogs" containing realistic ${sport} box scores for these games:
+
+${gamesList}
+
+Generate one log entry per listed player per game. Use exact player names and team names as given above.
+
+Each log: {"playerName": "First Last", "playerTeam": "Full Team Name", "gameDate": "YYYY-MM-DD", "homeTeam": "Full Team Name", "awayTeam": "Full Team Name", "homeAway": "home|away", ${meta.logStats}}
+
+Rules: homeAway matches the player's team role · for NFL/MLB set null for inapplicable stats`,
+      8192,
+    );
+    allLogs.push(...(data.gameLogs ?? []));
+  }
+  return allLogs;
+}
+
+// ── Main orchestrator ─────────────────────────────────────────────────────────
+export async function generateSportData(sport: string, opts: SeedOptions = {}): Promise<SeedPreviewData> {
+  const withTeams   = opts.includeTeams    !== false;
+  const withPlayers = opts.includePlayers  !== false;
+  const withGames   = opts.includeGames    !== false;
+  const withLogs    = opts.includeBoxScores !== false && withPlayers && withGames;
+
+  if (!withTeams && !withPlayers && !withGames) {
     return { sport, teams: [], players: [], games: [], gameLogs: [] };
   }
 
+  const teamCount      = Math.min(Math.max(opts.teamCount      ?? 4,  1), 32);
+  const playersPerTeam = Math.min(Math.max(opts.playersPerTeam ?? 5,  1), 15);
+  const meta           = SPORT_META[sport] ?? SPORT_META.NBA!;
+
   const today = new Date();
-  const dates = Array.from({ length: 14 }, (_, i) => {
+  const dates = Array.from({ length: 21 }, (_, i) => {
     const d = new Date(today);
     d.setDate(d.getDate() - i - 1);
-    return d.toISOString().split("T")[0];
+    return d.toISOString().split("T")[0]!;
   });
-  const startDate = dates[dates.length - 1];
-  const endDate = dates[0];
-
-  const sportMeta: Record<string, { playerStats: string; logStats: string; leagueName: string; oddsKey: string }> = {
-    NBA: {
-      leagueName: "NBA",
-      oddsKey: "basketball_nba",
-      playerStats: `"avgPoints": <number>, "avgRebounds": <number>, "avgAssists": <number>`,
-      logStats: `"minutesPlayed": <22-40>, "points": <int>, "rebounds": <int>, "assists": <int>, "steals": <0-4>, "blocks": <0-3>, "threePointersMade": <0-6>, "fieldGoalAttempts": <8-25>, "fieldGoalsMade": <3-15>, "turnovers": <0-5>`,
-    },
-    WNBA: {
-      leagueName: "WNBA",
-      oddsKey: "basketball_wnba",
-      playerStats: `"avgPoints": <number>, "avgRebounds": <number>, "avgAssists": <number>`,
-      logStats: `"minutesPlayed": <20-35>, "points": <int>, "rebounds": <int>, "assists": <int>, "steals": <0-3>, "blocks": <0-2>, "threePointersMade": <0-4>, "fieldGoalAttempts": <6-18>, "fieldGoalsMade": <2-10>, "turnovers": <0-4>`,
-    },
-    NFL: {
-      leagueName: "NFL",
-      oddsKey: "americanfootball_nfl",
-      playerStats: `"avgPassingYards": <number or null>, "avgRushingYards": <number or null>, "avgReceivingYards": <number or null>`,
-      logStats: `"passingYards": <int or null>, "passingTouchdowns": <int or null>, "rushingYards": <int or null>, "rushingTouchdowns": <int or null>, "receivingYards": <int or null>, "receptions": <int or null>, "receivingTouchdowns": <int or null>, "interceptions": <int or null>`,
-    },
-    MLB: {
-      leagueName: "MLB",
-      oddsKey: "baseball_mlb",
-      playerStats: `"avgStrikeouts": <number or null>, "avgHits": <number or null>`,
-      logStats: `"atBats": <int or null>, "hits": <int or null>, "homeRuns": <int or null>, "rbi": <int or null>, "strikeoutsAsHitter": <int or null>, "walks": <int or null>, "inningsPitched": <number or null>, "strikeoutsAsPitcher": <int or null>, "earnedRuns": <int or null>`,
-    },
-  };
-
-  const meta = sportMeta[sport] ?? sportMeta.NBA;
-
-  // Build requirements + JSON structure dynamically
-  const requirements: string[] = [];
-  const structureParts: string[] = [];
-
-  if (withTeams) {
-    requirements.push(`- 4 real ${sport} teams`);
-    structureParts.push(`  "teams": [\n    {"name": "Team Full Name", "city": "City", "abbreviation": "ABV", "conference": "East|West|NL|AL|etc", "division": "Division Name"}\n  ]`);
-  } else {
-    structureParts.push(`  "teams": []`);
-  }
-
-  if (withPlayers) {
-    requirements.push(`- 3 players per team (realistic positions and stats, activeStatus: true by default)`);
-    structureParts.push(`  "players": [\n    {"name": "First Last", "team": "Team Full Name", "position": "POS", "jerseyNumber": "0", "gamesPlayed": 15, "activeStatus": true, ${meta.playerStats}}\n  ]`);
-  } else {
-    structureParts.push(`  "players": []`);
-  }
-
-  if (withGames) {
-    requirements.push(`- 5 games (matchups between teams in the teams list only, dates between ${startDate} and ${endDate}, all isCompleted: true)`);
-    structureParts.push(`  "games": [\n    {"date": "YYYY-MM-DD", "homeTeam": "Team Full Name", "awayTeam": "Team Full Name", "homeScore": 110, "awayScore": 105, "isCompleted": true}\n  ]`);
-  } else {
-    structureParts.push(`  "games": []`);
-  }
-
-  if (withLogs) {
-    requirements.push(`- Box score logs: 2-3 key players per team per game (do NOT log every player — keep the array concise). homeAway must match their team's role in that game.`);
-    structureParts.push(`  "gameLogs": [\n    {"playerName": "First Last", "playerTeam": "Team Full Name", "gameDate": "YYYY-MM-DD", "homeTeam": "Team Full Name", "awayTeam": "Team Full Name", "homeAway": "home|away", ${meta.logStats}}\n  ]`);
-  } else {
-    structureParts.push(`  "gameLogs": []`);
-  }
+  const startDate = dates[dates.length - 1]!;
+  const endDate   = dates[0]!;
 
   const customNote = opts.customInstructions?.trim()
     ? `\n\nADDITIONAL INSTRUCTIONS (follow exactly):\n${opts.customInstructions.trim()}`
     : "";
 
-  const prompt = `You are a sports data generator for the UrbanProps analytics platform. Generate realistic ${sport} data.
-
-Use REAL ${sport} team names and realistic player names.
-
-Return a JSON object with EXACTLY these four keys: teams, players, games, gameLogs.
-
-REQUIREMENTS:
-${requirements.join("\n")}
-
-JSON structure (follow exactly):
-{
-${structureParts.join(",\n")}
-}
-
-Use only realistic statistics for ${sport}. For NFL set null for stats that don't apply to the player's position. For MLB set null for stats that don't apply to the player's role. Every gameLog must have playerName matching exactly a name in players, and homeTeam+awayTeam+gameDate matching exactly a game.${customNote}`;
-
-  const response = await openai.chat.completions.create({
-    model: "gpt-5.4",
-    messages: [{ role: "user", content: prompt }],
-    response_format: { type: "json_object" },
-    max_completion_tokens: 16384,
-  });
-
-  const content = response.choices[0]?.message?.content;
-  if (!content) throw new Error("OpenAI returned empty content — please try again");
-  // Detect truncated JSON before attempting parse
-  const trimmed = content.trimEnd();
-  if (!trimmed.endsWith("}")) {
-    throw new Error("OpenAI response was truncated — try unchecking Box Scores or reducing the data size in custom instructions");
+  // Phase 1: teams (single call)
+  let teams: SeedTeam[] = [];
+  if (withTeams) {
+    teams = await gptGenerateTeams(sport, teamCount, customNote);
   }
-  const raw = JSON.parse(content);
-  const { teams = [], players = [], games = [], gameLogs = [] } = raw as {
-    teams: SeedTeam[];
-    players: SeedPlayer[];
-    games: SeedGame[];
-    gameLogs: SeedGameLog[];
-  };
+
+  // Phase 2: players — one call per team, processed in parallel batches of 5
+  let players: SeedPlayer[] = [];
+  if (withPlayers && teams.length > 0) {
+    const BATCH = 5;
+    for (let i = 0; i < teams.length; i += BATCH) {
+      const batch = teams.slice(i, i + BATCH);
+      const rosters = await Promise.all(
+        batch.map(t => gptGeneratePlayersForTeam(sport, t.name, playersPerTeam, meta))
+      );
+      players.push(...rosters.flat());
+    }
+  }
+
+  // Phase 3: schedule (single call)
+  let games: SeedGame[] = [];
+  if (withGames && teams.length > 0) {
+    games = await gptGenerateSchedule(sport, teams.map(t => t.name), startDate, endDate);
+  }
+
+  // Phase 4: box scores (batched by game)
+  let gameLogs: SeedGameLog[] = [];
+  if (withLogs && players.length > 0 && games.length > 0) {
+    gameLogs = await gptGenerateBoxScores(sport, players, games, meta);
+  }
 
   return { sport, teams, players, games, gameLogs };
 }

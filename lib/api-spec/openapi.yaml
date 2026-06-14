@@ -1807,6 +1807,12 @@ components:
         customInstructions:
           type: string
           nullable: true
+        teamCount:
+          type: integer
+          nullable: true
+        playersPerTeam:
+          type: integer
+          nullable: true
 
     AiSeedTeam:
       type: object

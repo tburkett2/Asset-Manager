@@ -373,6 +373,8 @@ function AiSeedTab() {
   const [includeGames, setIncludeGames] = useState(true);
   const [includeBoxScores, setIncludeBoxScores] = useState(true);
   const [customInstructions, setCustomInstructions] = useState("");
+  const [teamCount, setTeamCount] = useState(4);
+  const [playersPerTeam, setPlayersPerTeam] = useState(5);
 
   const { mutateAsync: previewSeed } = useAdminAiSeedPreview();
   const { mutateAsync: commitSeed } = useAdminAiSeedCommit();
@@ -388,6 +390,8 @@ function AiSeedTab() {
           includeGames,
           includeBoxScores,
           customInstructions: customInstructions.trim() || null,
+          teamCount,
+          playersPerTeam,
         },
       }) as AiSeedPreviewData;
       setTeams(data.teams);
@@ -510,6 +514,44 @@ function AiSeedTab() {
                     <span className="text-xs text-muted-foreground group-hover:text-foreground transition-colors">{label}</span>
                   </label>
                 ))}
+              </div>
+            </div>
+
+            {/* Team count + players per team */}
+            <div className="flex flex-wrap gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                  Teams <span className="normal-case text-muted-foreground/60">(1–32)</span>
+                </label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    min={1} max={32}
+                    value={teamCount}
+                    onChange={e => setTeamCount(Math.min(32, Math.max(1, Number(e.target.value) || 1)))}
+                    className="w-20 h-8 text-sm bg-muted/20 border-border/50"
+                  />
+                  <span className="text-xs text-muted-foreground">
+                    {teamCount <= 6 ? "Quick" : teamCount <= 15 ? "~1–2 min" : "~3–5 min"}
+                  </span>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                  Players per team <span className="normal-case text-muted-foreground/60">(1–15)</span>
+                </label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    min={1} max={15}
+                    value={playersPerTeam}
+                    onChange={e => setPlayersPerTeam(Math.min(15, Math.max(1, Number(e.target.value) || 1)))}
+                    className="w-20 h-8 text-sm bg-muted/20 border-border/50"
+                  />
+                  <span className="text-xs text-muted-foreground">
+                    {teamCount * playersPerTeam} total players
+                  </span>
+                </div>
               </div>
             </div>
 

@@ -526,7 +526,9 @@ export const AdminAiSeedPreviewBody = zod.object({
   "includePlayers": zod.boolean().nullish(),
   "includeGames": zod.boolean().nullish(),
   "includeBoxScores": zod.boolean().nullish(),
-  "customInstructions": zod.string().nullish()
+  "customInstructions": zod.string().nullish(),
+  "teamCount": zod.number().nullish(),
+  "playersPerTeam": zod.number().nullish()
 })
 
 export const AdminAiSeedPreviewResponse = zod.object({

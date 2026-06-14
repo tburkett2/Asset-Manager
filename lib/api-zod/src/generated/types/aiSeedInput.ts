@@ -14,4 +14,6 @@ export interface AiSeedInput {
   includeGames?: boolean | null;
   includeBoxScores?: boolean | null;
   customInstructions?: string | null;
+  teamCount?: number | null;
+  playersPerTeam?: number | null;
 }
