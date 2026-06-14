@@ -2,24 +2,22 @@ openapi: 3.1.0
 info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
-  version: 0.1.0
+  version: 0.2.0
   description: UrbanProps sports analytics and player props API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
-    description: Health operations
   - name: players
-    description: Player operations
   - name: games
-    description: Game operations
   - name: props
-    description: Prop line operations
   - name: dashboard
-    description: Dashboard and analytics
   - name: saved
-    description: User saved players
+  - name: leaderboards
+  - name: odds
+  - name: ai
+  - name: admin
 
 paths:
   /healthz:
@@ -27,7 +25,6 @@ paths:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -35,6 +32,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /me/role:
+    get:
+      operationId: getMyRole
+      tags: [admin]
+      summary: Get current user role/tier
+      responses:
+        "200":
+          description: User role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserRole"
 
   /players:
     get:
@@ -44,30 +54,22 @@ paths:
       parameters:
         - name: sport
           in: query
-          schema:
-            type: string
+          schema: { type: string }
         - name: team
           in: query
-          schema:
-            type: string
+          schema: { type: string }
         - name: position
           in: query
-          schema:
-            type: string
+          schema: { type: string }
         - name: search
           in: query
-          schema:
-            type: string
+          schema: { type: string }
         - name: limit
           in: query
-          schema:
-            type: integer
-            default: 50
+          schema: { type: integer, default: 50 }
         - name: offset
           in: query
-          schema:
-            type: integer
-            default: 0
+          schema: { type: integer, default: 0 }
       responses:
         "200":
           description: List of players
@@ -87,8 +89,7 @@ paths:
         - name: id
           in: path
           required: true
-          schema:
-            type: integer
+          schema: { type: integer }
       responses:
         "200":
           description: Player
@@ -103,13 +104,12 @@ paths:
     get:
       operationId: getPlayerGameLogs
       tags: [players]
-      summary: Get game logs for a player (last 20 games)
+      summary: Get game logs for a player (last 20)
       parameters:
         - name: id
           in: path
           required: true
-          schema:
-            type: integer
+          schema: { type: integer }
       responses:
         "200":
           description: Game logs
@@ -129,8 +129,7 @@ paths:
         - name: id
           in: path
           required: true
-          schema:
-            type: integer
+          schema: { type: integer }
       responses:
         "200":
           description: Prop lines
@@ -145,18 +144,16 @@ paths:
     get:
       operationId: getPlayerTrend
       tags: [players]
-      summary: Get trend data for charts for a specific stat type
+      summary: Get trend chart data for a player stat
       parameters:
         - name: id
           in: path
           required: true
-          schema:
-            type: integer
+          schema: { type: integer }
         - name: statType
           in: path
           required: true
-          schema:
-            type: string
+          schema: { type: string }
       responses:
         "200":
           description: Trend data
@@ -173,25 +170,19 @@ paths:
       parameters:
         - name: sport
           in: query
-          schema:
-            type: string
+          schema: { type: string }
         - name: team
           in: query
-          schema:
-            type: string
+          schema: { type: string }
         - name: dateFrom
           in: query
-          schema:
-            type: string
+          schema: { type: string }
         - name: dateTo
           in: query
-          schema:
-            type: string
+          schema: { type: string }
         - name: limit
           in: query
-          schema:
-            type: integer
-            default: 20
+          schema: { type: integer, default: 20 }
       responses:
         "200":
           description: List of games
@@ -210,30 +201,22 @@ paths:
       parameters:
         - name: sport
           in: query
-          schema:
-            type: string
+          schema: { type: string }
         - name: team
           in: query
-          schema:
-            type: string
+          schema: { type: string }
         - name: statType
           in: query
-          schema:
-            type: string
+          schema: { type: string }
         - name: minOverProb
           in: query
-          schema:
-            type: number
+          schema: { type: number }
         - name: limit
           in: query
-          schema:
-            type: integer
-            default: 50
+          schema: { type: integer, default: 50 }
         - name: offset
           in: query
-          schema:
-            type: integer
-            default: 0
+          schema: { type: integer, default: 0 }
       responses:
         "200":
           description: Prop lines
@@ -248,7 +231,7 @@ paths:
     get:
       operationId: getDashboardSummary
       tags: [dashboard]
-      summary: Get high-level dashboard stats by sport
+      summary: High-level dashboard stats
       responses:
         "200":
           description: Dashboard summary
@@ -261,17 +244,14 @@ paths:
     get:
       operationId: getTopProps
       tags: [dashboard]
-      summary: Get top trending prop lines (highest confidence)
+      summary: Top trending prop lines
       parameters:
         - name: sport
           in: query
-          schema:
-            type: string
+          schema: { type: string }
         - name: limit
           in: query
-          schema:
-            type: integer
-            default: 10
+          schema: { type: integer, default: 10 }
       responses:
         "200":
           description: Top props
@@ -286,17 +266,14 @@ paths:
     get:
       operationId: getHotPlayers
       tags: [dashboard]
-      summary: Get hot players (above threshold on recent games)
+      summary: Hot players
       parameters:
         - name: sport
           in: query
-          schema:
-            type: string
+          schema: { type: string }
         - name: limit
           in: query
-          schema:
-            type: integer
-            default: 10
+          schema: { type: integer, default: 10 }
       responses:
         "200":
           description: Hot players
@@ -311,7 +288,7 @@ paths:
     get:
       operationId: getSavedPlayers
       tags: [saved]
-      summary: Get user's saved/favorite players
+      summary: Get user's saved players
       responses:
         "200":
           description: Saved players
@@ -324,7 +301,7 @@ paths:
     post:
       operationId: savePlayer
       tags: [saved]
-      summary: Save a player to favorites
+      summary: Save a player
       requestBody:
         required: true
         content:
@@ -343,16 +320,427 @@ paths:
     delete:
       operationId: removeSavedPlayer
       tags: [saved]
-      summary: Remove a player from favorites
+      summary: Remove saved player
       parameters:
         - name: playerId
           in: path
           required: true
-          schema:
-            type: integer
+          schema: { type: integer }
       responses:
         "204":
           description: Removed
+
+  /leaderboards/{sport}/{statType}:
+    get:
+      operationId: getLeaderboard
+      tags: [leaderboards]
+      summary: Get leaderboard for a sport and stat type
+      parameters:
+        - name: sport
+          in: path
+          required: true
+          schema: { type: string }
+        - name: statType
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Leaderboard entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LeaderboardEntry"
+
+  /odds:
+    get:
+      operationId: listOdds
+      tags: [odds]
+      summary: Get latest odds (premium)
+      parameters:
+        - name: sport
+          in: query
+          schema: { type: string }
+        - name: market
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50 }
+      responses:
+        "200":
+          description: Odds data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OddsEntry"
+
+  /odds/refresh:
+    post:
+      operationId: refreshOdds
+      tags: [odds]
+      summary: Manually trigger odds refresh (admin)
+      responses:
+        "200":
+          description: Refresh result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OddsRefreshResult"
+
+  /ai/parlay:
+    post:
+      operationId: buildParlay
+      tags: [ai]
+      summary: AI parlay builder (premium)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ParlayInput"
+      responses:
+        "200":
+          description: Parlay analysis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParlayResult"
+
+  /ai/predict:
+    post:
+      operationId: predictMatchup
+      tags: [ai]
+      summary: AI matchup predictor (premium)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MatchupInput"
+      responses:
+        "200":
+          description: Matchup prediction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchupResult"
+
+  # Admin endpoints
+  /admin/users:
+    get:
+      operationId: adminListUsers
+      tags: [admin]
+      summary: List all users with tiers (admin)
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: tier
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserRole"
+
+  /admin/users/{userId}:
+    patch:
+      operationId: adminUpdateUserTier
+      tags: [admin]
+      summary: Update user tier (admin)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserTierInput"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserRole"
+
+  /admin/leagues:
+    get:
+      operationId: adminListLeagues
+      tags: [admin]
+      summary: List leagues (admin)
+      responses:
+        "200":
+          description: Leagues
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/League"
+    post:
+      operationId: adminCreateLeague
+      tags: [admin]
+      summary: Create league (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertLeagueInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/League"
+
+  /admin/leagues/{id}:
+    patch:
+      operationId: adminUpdateLeague
+      tags: [admin]
+      summary: Update league (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertLeagueInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/League"
+    delete:
+      operationId: adminDeleteLeague
+      tags: [admin]
+      summary: Delete league (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+
+  /admin/teams:
+    get:
+      operationId: adminListTeams
+      tags: [admin]
+      summary: List teams (admin)
+      parameters:
+        - name: leagueId
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Teams
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Team"
+    post:
+      operationId: adminCreateTeam
+      tags: [admin]
+      summary: Create team (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertTeamInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+
+  /admin/teams/{id}:
+    patch:
+      operationId: adminUpdateTeam
+      tags: [admin]
+      summary: Update team (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertTeamInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+    delete:
+      operationId: adminDeleteTeam
+      tags: [admin]
+      summary: Delete team (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+
+  /admin/players:
+    post:
+      operationId: adminCreatePlayer
+      tags: [admin]
+      summary: Create player (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertPlayerInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+
+  /admin/players/{id}:
+    patch:
+      operationId: adminUpdatePlayer
+      tags: [admin]
+      summary: Update player (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertPlayerInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+    delete:
+      operationId: adminDeletePlayer
+      tags: [admin]
+      summary: Delete player (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+
+  /admin/box-scores:
+    post:
+      operationId: adminUpsertBoxScore
+      tags: [admin]
+      summary: Add or update a box score / game log (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BoxScoreInput"
+      responses:
+        "201":
+          description: Upserted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerGameLog"
+
+  /admin/import/players:
+    post:
+      operationId: adminImportPlayersCsv
+      tags: [admin]
+      summary: Bulk import players from CSV (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CsvImportInput"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+
+  /admin/import/box-scores:
+    post:
+      operationId: adminImportBoxScoresCsv
+      tags: [admin]
+      summary: Bulk import box scores from CSV (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CsvImportInput"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+
+  /admin/recalc-props:
+    post:
+      operationId: adminRecalcProps
+      tags: [admin]
+      summary: Recalculate all prop probabilities (admin)
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
 
 components:
   schemas:
@@ -361,8 +749,104 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
+
+    UserRole:
+      type: object
+      required: [userId, email, tier]
+      properties:
+        id:
+          type: ["integer", "null"]
+        userId:
+          type: string
+        email:
+          type: string
+        tier:
+          type: string
+          description: "free, premium, admin"
+
+    UpdateUserTierInput:
+      type: object
+      required: [tier]
+      properties:
+        tier:
+          type: string
+
+    League:
+      type: object
+      required: [id, name, displayName, sport]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        displayName:
+          type: string
+        sport:
+          type: string
+        season:
+          type: ["string", "null"]
+        active:
+          type: boolean
+        oddsApiKey:
+          type: ["string", "null"]
+
+    UpsertLeagueInput:
+      type: object
+      required: [name, displayName, sport]
+      properties:
+        name:
+          type: string
+        displayName:
+          type: string
+        sport:
+          type: string
+        season:
+          type: string
+        active:
+          type: boolean
+        oddsApiKey:
+          type: string
+
+    Team:
+      type: object
+      required: [id, leagueId, name]
+      properties:
+        id:
+          type: integer
+        leagueId:
+          type: integer
+        name:
+          type: string
+        abbreviation:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        conference:
+          type: ["string", "null"]
+        division:
+          type: ["string", "null"]
+        active:
+          type: boolean
+
+    UpsertTeamInput:
+      type: object
+      required: [leagueId, name]
+      properties:
+        leagueId:
+          type: integer
+        name:
+          type: string
+        abbreviation:
+          type: string
+        city:
+          type: string
+        conference:
+          type: string
+        division:
+          type: string
+        active:
+          type: boolean
 
     Player:
       type: object
@@ -376,7 +860,6 @@ components:
           type: string
         sport:
           type: string
-          description: "NBA, NFL, MLB, WNBA"
         position:
           type: string
         activeStatus:
@@ -403,6 +886,43 @@ components:
           type: ["number", "null"]
         gamesPlayed:
           type: ["integer", "null"]
+
+    UpsertPlayerInput:
+      type: object
+      required: [name, team, sport, position]
+      properties:
+        name:
+          type: string
+        team:
+          type: string
+        sport:
+          type: string
+        position:
+          type: string
+        jerseyNumber:
+          type: string
+        imageUrl:
+          type: string
+        activeStatus:
+          type: boolean
+        avgPoints:
+          type: number
+        avgRebounds:
+          type: number
+        avgAssists:
+          type: number
+        avgPassingYards:
+          type: number
+        avgRushingYards:
+          type: number
+        avgReceivingYards:
+          type: number
+        avgStrikeouts:
+          type: number
+        avgHits:
+          type: number
+        gamesPlayed:
+          type: integer
 
     Game:
       type: object
@@ -443,7 +963,6 @@ components:
           type: string
         minutesPlayed:
           type: ["number", "null"]
-        # Basketball (NBA/WNBA)
         points:
           type: ["number", "null"]
         rebounds:
@@ -462,7 +981,6 @@ components:
           type: ["number", "null"]
         turnovers:
           type: ["number", "null"]
-        # NFL stats
         passingYards:
           type: ["number", "null"]
         passingTouchdowns:
@@ -479,7 +997,6 @@ components:
           type: ["number", "null"]
         interceptions:
           type: ["number", "null"]
-        # MLB stats
         atBats:
           type: ["number", "null"]
         hits:
@@ -499,6 +1016,57 @@ components:
         earnedRuns:
           type: ["number", "null"]
 
+    BoxScoreInput:
+      type: object
+      required: [playerId, gameId, gameDate, opponent]
+      properties:
+        playerId:
+          type: integer
+        gameId:
+          type: integer
+        gameDate:
+          type: string
+        opponent:
+          type: string
+        homeAway:
+          type: string
+        minutesPlayed:
+          type: number
+        points:
+          type: number
+        rebounds:
+          type: number
+        assists:
+          type: number
+        steals:
+          type: number
+        blocks:
+          type: number
+        threePointersMade:
+          type: number
+        turnovers:
+          type: number
+        passingYards:
+          type: number
+        rushingYards:
+          type: number
+        receivingYards:
+          type: number
+        receptions:
+          type: number
+        passingTouchdowns:
+          type: number
+        hits:
+          type: number
+        homeRuns:
+          type: number
+        rbi:
+          type: number
+        strikeoutsAsPitcher:
+          type: number
+        inningsPitched:
+          type: number
+
     PropLine:
       type: object
       required: [id, playerId, statType, lineNumber, calculatedOverProb, calculatedUnderProb, hitRateLast5, hitRateLast10, hitRateLast20]
@@ -513,24 +1081,18 @@ components:
           type: number
         calculatedOverProb:
           type: number
-          description: Percentage 0-100
         calculatedUnderProb:
           type: number
-          description: Percentage 0-100
         hitRateLast5:
           type: number
-          description: Hit rate over last 5 games (0-1)
         hitRateLast10:
           type: number
-          description: Hit rate over last 10 games (0-1)
         hitRateLast20:
           type: number
-          description: Hit rate over last 20 games (0-1)
         avgStatValue:
           type: ["number", "null"]
         confidence:
           type: string
-          description: "HIGH, MEDIUM, LOW"
         updatedAt:
           type: string
 
@@ -648,3 +1210,194 @@ components:
           type: string
         playerId:
           type: integer
+
+    LeaderboardEntry:
+      type: object
+      required: [rank, playerId, playerName, team, statType, value]
+      properties:
+        rank:
+          type: integer
+        playerId:
+          type: integer
+        playerName:
+          type: string
+        team:
+          type: string
+        sport:
+          type: string
+        position:
+          type: string
+        statType:
+          type: string
+        value:
+          type: number
+        gamesPlayed:
+          type: ["integer", "null"]
+
+    OddsEntry:
+      type: object
+      required: [id, sport, eventId, homeTeam, awayTeam, fetchedAt]
+      properties:
+        id:
+          type: integer
+        sport:
+          type: string
+        eventId:
+          type: string
+        homeTeam:
+          type: string
+        awayTeam:
+          type: string
+        commenceTime:
+          type: ["string", "null"]
+        playerName:
+          type: ["string", "null"]
+        market:
+          type: ["string", "null"]
+        statType:
+          type: ["string", "null"]
+        lineNumber:
+          type: ["number", "null"]
+        overPrice:
+          type: ["number", "null"]
+        underPrice:
+          type: ["number", "null"]
+        bookmaker:
+          type: ["string", "null"]
+        fetchedAt:
+          type: string
+
+    OddsRefreshResult:
+      type: object
+      required: [status, recordsFetched]
+      properties:
+        status:
+          type: string
+        recordsFetched:
+          type: integer
+        message:
+          type: string
+
+    ParlayInput:
+      type: object
+      required: [legs]
+      properties:
+        legs:
+          type: array
+          items:
+            $ref: "#/components/schemas/ParlayLeg"
+
+    ParlayLeg:
+      type: object
+      required: [playerId, statType, lineNumber, pick]
+      properties:
+        playerId:
+          type: integer
+        playerName:
+          type: string
+        statType:
+          type: string
+        lineNumber:
+          type: number
+        pick:
+          type: string
+          description: "over or under"
+
+    ParlayResult:
+      type: object
+      required: [overallConfidence, recommendation, legs, analysis]
+      properties:
+        overallConfidence:
+          type: number
+        recommendation:
+          type: string
+        legs:
+          type: array
+          items:
+            $ref: "#/components/schemas/ParlayLegResult"
+        analysis:
+          type: string
+        warnings:
+          type: array
+          items:
+            type: string
+
+    ParlayLegResult:
+      type: object
+      required: [playerId, statType, lineNumber, pick, confidence, hitRate]
+      properties:
+        playerId:
+          type: integer
+        playerName:
+          type: string
+        statType:
+          type: string
+        lineNumber:
+          type: number
+        pick:
+          type: string
+        confidence:
+          type: number
+        hitRate:
+          type: number
+        insight:
+          type: string
+
+    MatchupInput:
+      type: object
+      required: [sport]
+      properties:
+        sport:
+          type: string
+        homeTeam:
+          type: string
+        awayTeam:
+          type: string
+        homePlayerId:
+          type: integer
+        awayPlayerId:
+          type: integer
+        context:
+          type: string
+
+    MatchupResult:
+      type: object
+      required: [prediction, confidence, analysis]
+      properties:
+        prediction:
+          type: string
+        confidence:
+          type: number
+        analysis:
+          type: string
+        keyFactors:
+          type: array
+          items:
+            type: string
+        homeStats:
+          type: object
+        awayStats:
+          type: object
+
+    CsvImportInput:
+      type: object
+      required: [csvData]
+      properties:
+        csvData:
+          type: string
+          description: Raw CSV string
+
+    ImportResult:
+      type: object
+      required: [inserted, updated, errors]
+      properties:
+        inserted:
+          type: integer
+        updated:
+          type: integer
+        errors:
+          type: integer
+        messages:
+          type: array
+          items:
+            type: string

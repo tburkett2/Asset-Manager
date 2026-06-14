@@ -3,17 +3,75 @@
  * Do not edit manually.
  * Api
  * UrbanProps sports analytics and player props API
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 export interface HealthStatus {
   status: string;
+}
+
+export interface UserRole {
+  /** @nullable */
+  id?: number | null;
+  userId: string;
+  email: string;
+  /** free, premium, admin */
+  tier: string;
+}
+
+export interface UpdateUserTierInput {
+  tier: string;
+}
+
+export interface League {
+  id: number;
+  name: string;
+  displayName: string;
+  sport: string;
+  /** @nullable */
+  season?: string | null;
+  active?: boolean;
+  /** @nullable */
+  oddsApiKey?: string | null;
+}
+
+export interface UpsertLeagueInput {
+  name: string;
+  displayName: string;
+  sport: string;
+  season?: string;
+  active?: boolean;
+  oddsApiKey?: string;
+}
+
+export interface Team {
+  id: number;
+  leagueId: number;
+  name: string;
+  /** @nullable */
+  abbreviation?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /** @nullable */
+  conference?: string | null;
+  /** @nullable */
+  division?: string | null;
+  active?: boolean;
+}
+
+export interface UpsertTeamInput {
+  leagueId: number;
+  name: string;
+  abbreviation?: string;
+  city?: string;
+  conference?: string;
+  division?: string;
+  active?: boolean;
 }
 
 export interface Player {
   id: number;
   name: string;
   team: string;
-  /** NBA, NFL, MLB, WNBA */
   sport: string;
   position: string;
   activeStatus: boolean;
@@ -39,6 +97,25 @@ export interface Player {
   avgHits?: number | null;
   /** @nullable */
   gamesPlayed?: number | null;
+}
+
+export interface UpsertPlayerInput {
+  name: string;
+  team: string;
+  sport: string;
+  position: string;
+  jerseyNumber?: string;
+  imageUrl?: string;
+  activeStatus?: boolean;
+  avgPoints?: number;
+  avgRebounds?: number;
+  avgAssists?: number;
+  avgPassingYards?: number;
+  avgRushingYards?: number;
+  avgReceivingYards?: number;
+  avgStrikeouts?: number;
+  avgHits?: number;
+  gamesPlayed?: number;
 }
 
 export interface Game {
@@ -117,24 +194,44 @@ export interface PlayerGameLog {
   earnedRuns?: number | null;
 }
 
+export interface BoxScoreInput {
+  playerId: number;
+  gameId: number;
+  gameDate: string;
+  opponent: string;
+  homeAway?: string;
+  minutesPlayed?: number;
+  points?: number;
+  rebounds?: number;
+  assists?: number;
+  steals?: number;
+  blocks?: number;
+  threePointersMade?: number;
+  turnovers?: number;
+  passingYards?: number;
+  rushingYards?: number;
+  receivingYards?: number;
+  receptions?: number;
+  passingTouchdowns?: number;
+  hits?: number;
+  homeRuns?: number;
+  rbi?: number;
+  strikeoutsAsPitcher?: number;
+  inningsPitched?: number;
+}
+
 export interface PropLine {
   id: number;
   playerId: number;
   statType: string;
   lineNumber: number;
-  /** Percentage 0-100 */
   calculatedOverProb: number;
-  /** Percentage 0-100 */
   calculatedUnderProb: number;
-  /** Hit rate over last 5 games (0-1) */
   hitRateLast5: number;
-  /** Hit rate over last 10 games (0-1) */
   hitRateLast10: number;
-  /** Hit rate over last 20 games (0-1) */
   hitRateLast20: number;
   /** @nullable */
   avgStatValue?: number | null;
-  /** HIGH, MEDIUM, LOW */
   confidence?: string;
   updatedAt?: string;
 }
@@ -198,6 +295,116 @@ export interface SavedPlayer {
   playerId: number;
 }
 
+export interface LeaderboardEntry {
+  rank: number;
+  playerId: number;
+  playerName: string;
+  team: string;
+  sport?: string;
+  position?: string;
+  statType: string;
+  value: number;
+  /** @nullable */
+  gamesPlayed?: number | null;
+}
+
+export interface OddsEntry {
+  id: number;
+  sport: string;
+  eventId: string;
+  homeTeam: string;
+  awayTeam: string;
+  /** @nullable */
+  commenceTime?: string | null;
+  /** @nullable */
+  playerName?: string | null;
+  /** @nullable */
+  market?: string | null;
+  /** @nullable */
+  statType?: string | null;
+  /** @nullable */
+  lineNumber?: number | null;
+  /** @nullable */
+  overPrice?: number | null;
+  /** @nullable */
+  underPrice?: number | null;
+  /** @nullable */
+  bookmaker?: string | null;
+  fetchedAt: string;
+}
+
+export interface OddsRefreshResult {
+  status: string;
+  recordsFetched: number;
+  message?: string;
+}
+
+export interface ParlayLeg {
+  playerId: number;
+  playerName?: string;
+  statType: string;
+  lineNumber: number;
+  /** over or under */
+  pick: string;
+}
+
+export interface ParlayInput {
+  legs: ParlayLeg[];
+}
+
+export interface ParlayLegResult {
+  playerId: number;
+  playerName?: string;
+  statType: string;
+  lineNumber: number;
+  pick: string;
+  confidence: number;
+  hitRate: number;
+  insight?: string;
+}
+
+export interface ParlayResult {
+  overallConfidence: number;
+  recommendation: string;
+  legs: ParlayLegResult[];
+  analysis: string;
+  warnings?: string[];
+}
+
+export interface MatchupInput {
+  sport: string;
+  homeTeam?: string;
+  awayTeam?: string;
+  homePlayerId?: number;
+  awayPlayerId?: number;
+  context?: string;
+}
+
+export type MatchupResultHomeStats = { [key: string]: unknown };
+
+export type MatchupResultAwayStats = { [key: string]: unknown };
+
+export interface MatchupResult {
+  prediction: string;
+  confidence: number;
+  analysis: string;
+  keyFactors?: string[];
+  homeStats?: MatchupResultHomeStats;
+  awayStats?: MatchupResultAwayStats;
+}
+
+export interface CsvImportInput {
+  /** Raw CSV string */
+  csvData: string;
+}
+
+export interface ImportResult {
+  inserted: number;
+  updated: number;
+  errors: number;
+  messages?: string[];
+}
+
 export type ListPlayersParams = {
 sport?: string;
 team?: string;
@@ -232,5 +439,20 @@ limit?: number;
 export type GetHotPlayersParams = {
 sport?: string;
 limit?: number;
+};
+
+export type ListOddsParams = {
+sport?: string;
+market?: string;
+limit?: number;
+};
+
+export type AdminListUsersParams = {
+search?: string;
+tier?: string;
+};
+
+export type AdminListTeamsParams = {
+leagueId?: number;
 };
 

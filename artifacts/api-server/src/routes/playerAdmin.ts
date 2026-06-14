@@ -1,0 +1,228 @@
+import { Router, type IRouter } from "express";
+import { eq, sql } from "drizzle-orm";
+import { db, playersTable, playerGameLogsTable, propLinesTable } from "@workspace/db";
+import { requireAdmin } from "../lib/roleAuth";
+import {
+  AdminCreatePlayerBody,
+  AdminUpdatePlayerBody,
+  AdminUpsertBoxScoreBody,
+  AdminImportPlayersCsvBody,
+  AdminImportBoxScoresCsvBody,
+} from "@workspace/api-zod";
+import { calculateHitRate, calculateOverProb, calcConfidence, statKeyForType } from "../lib/probEngine";
+
+const router: IRouter = Router();
+
+// Create player
+router.post("/admin/players", requireAdmin, async (req, res): Promise<void> => {
+  const parsed = AdminCreatePlayerBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+  const [created] = await db.insert(playersTable).values({ ...parsed.data, activeStatus: parsed.data.activeStatus ?? true }).returning();
+  res.status(201).json(created);
+});
+
+// Update player
+router.patch("/admin/players/:id", requireAdmin, async (req, res): Promise<void> => {
+  const parsed = AdminUpdatePlayerBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+  const id = parseInt(req.params["id"] as string);
+  const [updated] = await db.update(playersTable).set(parsed.data).where(eq(playersTable.id, id)).returning();
+  if (!updated) { res.status(404).json({ error: "Not found" }); return; }
+  res.json(updated);
+});
+
+// Delete player
+router.delete("/admin/players/:id", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(req.params["id"] as string);
+  await db.delete(playersTable).where(eq(playersTable.id, id));
+  res.sendStatus(204);
+});
+
+// Box score upsert
+router.post("/admin/box-scores", requireAdmin, async (req, res): Promise<void> => {
+  const parsed = AdminUpsertBoxScoreBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+  const [log] = await db.insert(playerGameLogsTable).values({ ...parsed.data, homeAway: (parsed.data as any).homeAway ?? "home" }).returning();
+  // Recalculate prop lines for this player
+  await recalcPlayerProps(parsed.data.playerId);
+  res.status(201).json(log);
+});
+
+// CSV import players
+router.post("/admin/import/players", requireAdmin, async (req, res): Promise<void> => {
+  const parsed = AdminImportPlayersCsvBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const lines = parsed.data.csvData.trim().split("\n");
+  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
+  let inserted = 0, errors = 0;
+  const messages: string[] = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const vals = lines[i].split(",").map((v) => v.trim().replace(/^"|"$/g, ""));
+    const row: Record<string, string> = {};
+    headers.forEach((h, j) => { row[h] = vals[j] ?? ""; });
+
+    if (!row.name || !row.team || !row.sport || !row.position) {
+      errors++;
+      messages.push(`Row ${i}: missing required field`);
+      continue;
+    }
+
+    try {
+      await db.insert(playersTable).values({
+        name: row.name,
+        team: row.team,
+        sport: row.sport.toUpperCase(),
+        position: row.position,
+        jerseyNumber: row.jerseynumber || row.jersey_number || null,
+        activeStatus: true,
+        avgPoints: row.avgpoints ? parseFloat(row.avgpoints) : null,
+        avgRebounds: row.avgrebounds ? parseFloat(row.avgrebounds) : null,
+        avgAssists: row.avgassists ? parseFloat(row.avgassists) : null,
+        avgPassingYards: row.avgpassingyards ? parseFloat(row.avgpassingyards) : null,
+        avgRushingYards: row.avgrushingyards ? parseFloat(row.avgrushingyards) : null,
+        avgReceivingYards: row.avgreceivinyards ? parseFloat(row.avgreceivinyards) : null,
+        avgStrikeouts: row.avgstrikeouts ? parseFloat(row.avgstrikeouts) : null,
+        avgHits: row.avghits ? parseFloat(row.avghits) : null,
+        gamesPlayed: row.gamesplayed ? parseInt(row.gamesplayed) : null,
+      }).onConflictDoNothing();
+      inserted++;
+    } catch (e: any) {
+      errors++;
+      messages.push(`Row ${i}: ${e.message}`);
+    }
+  }
+
+  res.json({ inserted, updated: 0, errors, messages });
+});
+
+// CSV import box scores
+router.post("/admin/import/box-scores", requireAdmin, async (req, res): Promise<void> => {
+  const parsed = AdminImportBoxScoresCsvBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const lines = parsed.data.csvData.trim().split("\n");
+  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
+  let inserted = 0, errors = 0;
+  const messages: string[] = [];
+  const affectedPlayers = new Set<number>();
+
+  for (let i = 1; i < lines.length; i++) {
+    const vals = lines[i].split(",").map((v) => v.trim().replace(/^"|"$/g, ""));
+    const row: Record<string, string> = {};
+    headers.forEach((h, j) => { row[h] = vals[j] ?? ""; });
+
+    const playerId = parseInt(row.playerid ?? row.player_id ?? "");
+    const gameId = parseInt(row.gameid ?? row.game_id ?? "0");
+    const gameDate = row.gamedate ?? row.game_date ?? "";
+    const opponent = row.opponent ?? "";
+
+    if (!playerId || !gameDate || !opponent) {
+      errors++;
+      messages.push(`Row ${i}: missing playerId, gameDate, or opponent`);
+      continue;
+    }
+
+    try {
+      const num = (k: string) => row[k] ? parseFloat(row[k]) : null;
+      await db.insert(playerGameLogsTable).values({
+        playerId, gameId: gameId || 1, gameDate, opponent,
+        homeAway: row.homeaway ?? row.home_away ?? "home",
+        minutesPlayed: num("minutesplayed"),
+        points: num("points"), rebounds: num("rebounds"), assists: num("assists"),
+        steals: num("steals"), blocks: num("blocks"),
+        threePointersMade: num("threepoinkersmade") ?? num("threes"),
+        turnovers: num("turnovers"),
+        passingYards: num("passingyards"), rushingYards: num("rushingyards"),
+        receivingYards: num("receivingyards"), receptions: num("receptions"),
+        passingTouchdowns: num("passingtouchdowns"),
+        hits: num("hits"), homeRuns: num("homeruns"),
+        rbi: num("rbi"), strikeoutsAsPitcher: num("strikeouts"),
+        inningsPitched: num("inningspitched"), earnedRuns: num("earnedruns"),
+      });
+      inserted++;
+      affectedPlayers.add(playerId);
+    } catch (e: any) {
+      errors++;
+      messages.push(`Row ${i}: ${e.message}`);
+    }
+  }
+
+  // Recalc props for all affected players
+  for (const pid of affectedPlayers) {
+    await recalcPlayerProps(pid);
+  }
+
+  res.json({ inserted, updated: 0, errors, messages });
+});
+
+// Recalc all props
+router.post("/admin/recalc-props", requireAdmin, async (_req, res): Promise<void> => {
+  const players = await db.select().from(playersTable);
+  let updated = 0;
+  for (const player of players) {
+    const count = await recalcPlayerProps(player.id);
+    updated += count;
+  }
+  res.json({ inserted: 0, updated, errors: 0, messages: [`Recalculated props for ${players.length} players`] });
+});
+
+async function recalcPlayerProps(playerId: number): Promise<number> {
+  const logs = await db.select().from(playerGameLogsTable)
+    .where(eq(playerGameLogsTable.playerId, playerId))
+    .orderBy(sql`${playerGameLogsTable.gameDate} DESC`)
+    .limit(20);
+
+  const props = await db.select().from(propLinesTable).where(eq(propLinesTable.playerId, playerId));
+  let count = 0;
+
+  for (const prop of props) {
+    const statKey = statKeyForType(prop.statType);
+    const hr5 = calculateHitRate(logs, statKey, prop.lineNumber);
+    const hr10 = calculateHitRate(logs.slice(0, 10), statKey, prop.lineNumber);
+    const hr20 = calculateHitRate(logs, statKey, prop.lineNumber);
+    const overProb = calculateOverProb(logs, statKey, prop.lineNumber);
+    const confidence = calcConfidence(hr10, logs.length);
+    const vals = logs.map((l) => {
+      const v = (l as any)[statKey];
+      return typeof v === "number" ? v : null;
+    }).filter((v): v is number => v !== null);
+    const avg = vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+
+    await db.update(propLinesTable).set({
+      calculatedOverProb: overProb,
+      calculatedUnderProb: 100 - overProb,
+      hitRateLast5: hr5,
+      hitRateLast10: hr10,
+      hitRateLast20: hr20,
+      avgStatValue: avg ? Math.round(avg * 10) / 10 : null,
+      confidence,
+    }).where(eq(propLinesTable.id, prop.id));
+    count++;
+  }
+
+  // Update player averages
+  if (logs.length > 0) {
+    const avg = (key: string) => {
+      const vals = logs.map((l) => (l as any)[key]).filter((v: any) => typeof v === "number");
+      return vals.length > 0 ? Math.round((vals.reduce((a: number, b: number) => a + b, 0) / vals.length) * 10) / 10 : null;
+    };
+    await db.update(playersTable).set({
+      avgPoints: avg("points"),
+      avgRebounds: avg("rebounds"),
+      avgAssists: avg("assists"),
+      avgPassingYards: avg("passingYards"),
+      avgRushingYards: avg("rushingYards"),
+      avgReceivingYards: avg("receivingYards"),
+      avgStrikeouts: avg("strikeoutsAsPitcher"),
+      avgHits: avg("hits"),
+      gamesPlayed: logs.length,
+    }).where(eq(playersTable.id, playerId));
+  }
+
+  return count;
+}
+
+export { recalcPlayerProps };
+export default router;

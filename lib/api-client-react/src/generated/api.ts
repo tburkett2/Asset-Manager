@@ -3,7 +3,7 @@
  * Do not edit manually.
  * Api
  * UrbanProps sports analytics and player props API
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 import {
   useMutation,
@@ -20,21 +20,41 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdminListTeamsParams,
+  AdminListUsersParams,
+  BoxScoreInput,
+  CsvImportInput,
   DashboardSummary,
   Game,
   GetHotPlayersParams,
   GetTopPropsParams,
   HealthStatus,
+  ImportResult,
+  LeaderboardEntry,
+  League,
   ListGamesParams,
+  ListOddsParams,
   ListPlayersParams,
   ListPropLinesParams,
+  MatchupInput,
+  MatchupResult,
+  OddsEntry,
+  OddsRefreshResult,
+  ParlayInput,
+  ParlayResult,
   Player,
   PlayerGameLog,
   PlayerTrend,
   PropLine,
   PropLineWithPlayer,
   SavePlayerInput,
-  SavedPlayer
+  SavedPlayer,
+  Team,
+  UpdateUserTierInput,
+  UpsertLeagueInput,
+  UpsertPlayerInput,
+  UpsertTeamInput,
+  UserRole
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -58,7 +78,6 @@ export const getHealthCheckUrl = () => {
 }
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const healthCheck = async ( options?: RequestInit): Promise<HealthStatus> => {
@@ -115,6 +134,83 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getHealthCheckQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetMyRoleUrl = () => {
+
+
+
+
+  return `/api/me/role`
+}
+
+/**
+ * @summary Get current user role/tier
+ */
+export const getMyRole = async ( options?: RequestInit): Promise<UserRole> => {
+
+  return customFetch<UserRole>(getGetMyRoleUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyRoleQueryKey = () => {
+    return [
+    `/api/me/role`
+    ] as const;
+    }
+
+
+export const getGetMyRoleQueryOptions = <TData = Awaited<ReturnType<typeof getMyRole>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyRole>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyRoleQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyRole>>> = ({ signal }) => getMyRole({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyRole>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMyRoleQueryResult = NonNullable<Awaited<ReturnType<typeof getMyRole>>>
+export type GetMyRoleQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get current user role/tier
+ */
+
+export function useGetMyRole<TData = Awaited<ReturnType<typeof getMyRole>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyRole>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMyRoleQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
@@ -297,7 +393,7 @@ export const getGetPlayerGameLogsUrl = (id: number,) => {
 }
 
 /**
- * @summary Get game logs for a player (last 20 games)
+ * @summary Get game logs for a player (last 20)
  */
 export const getPlayerGameLogs = async (id: number, options?: RequestInit): Promise<PlayerGameLog[]> => {
 
@@ -344,7 +440,7 @@ export type GetPlayerGameLogsQueryError = ErrorType<unknown>
 
 
 /**
- * @summary Get game logs for a player (last 20 games)
+ * @summary Get game logs for a player (last 20)
  */
 
 export function useGetPlayerGameLogs<TData = Awaited<ReturnType<typeof getPlayerGameLogs>>, TError = ErrorType<unknown>>(
@@ -452,7 +548,7 @@ export const getGetPlayerTrendUrl = (id: number,
 }
 
 /**
- * @summary Get trend data for charts for a specific stat type
+ * @summary Get trend chart data for a player stat
  */
 export const getPlayerTrend = async (id: number,
     statType: string, options?: RequestInit): Promise<PlayerTrend> => {
@@ -502,7 +598,7 @@ export type GetPlayerTrendQueryError = ErrorType<unknown>
 
 
 /**
- * @summary Get trend data for charts for a specific stat type
+ * @summary Get trend chart data for a player stat
  */
 
 export function useGetPlayerTrend<TData = Awaited<ReturnType<typeof getPlayerTrend>>, TError = ErrorType<unknown>>(
@@ -701,7 +797,7 @@ export const getGetDashboardSummaryUrl = () => {
 }
 
 /**
- * @summary Get high-level dashboard stats by sport
+ * @summary High-level dashboard stats
  */
 export const getDashboardSummary = async ( options?: RequestInit): Promise<DashboardSummary> => {
 
@@ -748,7 +844,7 @@ export type GetDashboardSummaryQueryError = ErrorType<unknown>
 
 
 /**
- * @summary Get high-level dashboard stats by sport
+ * @summary High-level dashboard stats
  */
 
 export function useGetDashboardSummary<TData = Awaited<ReturnType<typeof getDashboardSummary>>, TError = ErrorType<unknown>>(
@@ -785,7 +881,7 @@ export const getGetTopPropsUrl = (params?: GetTopPropsParams,) => {
 }
 
 /**
- * @summary Get top trending prop lines (highest confidence)
+ * @summary Top trending prop lines
  */
 export const getTopProps = async (params?: GetTopPropsParams, options?: RequestInit): Promise<PropLineWithPlayer[]> => {
 
@@ -832,7 +928,7 @@ export type GetTopPropsQueryError = ErrorType<unknown>
 
 
 /**
- * @summary Get top trending prop lines (highest confidence)
+ * @summary Top trending prop lines
  */
 
 export function useGetTopProps<TData = Awaited<ReturnType<typeof getTopProps>>, TError = ErrorType<unknown>>(
@@ -869,7 +965,7 @@ export const getGetHotPlayersUrl = (params?: GetHotPlayersParams,) => {
 }
 
 /**
- * @summary Get hot players (above threshold on recent games)
+ * @summary Hot players
  */
 export const getHotPlayers = async (params?: GetHotPlayersParams, options?: RequestInit): Promise<Player[]> => {
 
@@ -916,7 +1012,7 @@ export type GetHotPlayersQueryError = ErrorType<unknown>
 
 
 /**
- * @summary Get hot players (above threshold on recent games)
+ * @summary Hot players
  */
 
 export function useGetHotPlayers<TData = Awaited<ReturnType<typeof getHotPlayers>>, TError = ErrorType<unknown>>(
@@ -946,7 +1042,7 @@ export const getGetSavedPlayersUrl = () => {
 }
 
 /**
- * @summary Get user's saved/favorite players
+ * @summary Get user's saved players
  */
 export const getSavedPlayers = async ( options?: RequestInit): Promise<Player[]> => {
 
@@ -993,7 +1089,7 @@ export type GetSavedPlayersQueryError = ErrorType<unknown>
 
 
 /**
- * @summary Get user's saved/favorite players
+ * @summary Get user's saved players
  */
 
 export function useGetSavedPlayers<TData = Awaited<ReturnType<typeof getSavedPlayers>>, TError = ErrorType<unknown>>(
@@ -1023,7 +1119,7 @@ export const getSavePlayerUrl = () => {
 }
 
 /**
- * @summary Save a player to favorites
+ * @summary Save a player
  */
 export const savePlayer = async (savePlayerInput: SavePlayerInput, options?: RequestInit): Promise<SavedPlayer> => {
 
@@ -1072,7 +1168,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SavePlayerMutationError = ErrorType<unknown>
 
     /**
- * @summary Save a player to favorites
+ * @summary Save a player
  */
 export const useSavePlayer = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePlayer>>, TError,{data: BodyType<SavePlayerInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -1094,7 +1190,7 @@ export const getRemoveSavedPlayerUrl = (playerId: number,) => {
 }
 
 /**
- * @summary Remove a player from favorites
+ * @summary Remove saved player
  */
 export const removeSavedPlayer = async (playerId: number, options?: RequestInit): Promise<void> => {
 
@@ -1142,7 +1238,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RemoveSavedPlayerMutationError = ErrorType<unknown>
 
     /**
- * @summary Remove a player from favorites
+ * @summary Remove saved player
  */
 export const useRemoveSavedPlayer = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeSavedPlayer>>, TError,{playerId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -1153,5 +1249,1622 @@ export const useRemoveSavedPlayer = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getRemoveSavedPlayerMutationOptions(options));
+    }
+
+export const getGetLeaderboardUrl = (sport: string,
+    statType: string,) => {
+
+
+
+
+  return `/api/leaderboards/${sport}/${statType}`
+}
+
+/**
+ * @summary Get leaderboard for a sport and stat type
+ */
+export const getLeaderboard = async (sport: string,
+    statType: string, options?: RequestInit): Promise<LeaderboardEntry[]> => {
+
+  return customFetch<LeaderboardEntry[]>(getGetLeaderboardUrl(sport,statType),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLeaderboardQueryKey = (sport: string,
+    statType: string,) => {
+    return [
+    `/api/leaderboards/${sport}/${statType}`
+    ] as const;
+    }
+
+
+export const getGetLeaderboardQueryOptions = <TData = Awaited<ReturnType<typeof getLeaderboard>>, TError = ErrorType<unknown>>(sport: string,
+    statType: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLeaderboard>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLeaderboardQueryKey(sport,statType);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLeaderboard>>> = ({ signal }) => getLeaderboard(sport,statType, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(sport && statType), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLeaderboard>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLeaderboardQueryResult = NonNullable<Awaited<ReturnType<typeof getLeaderboard>>>
+export type GetLeaderboardQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get leaderboard for a sport and stat type
+ */
+
+export function useGetLeaderboard<TData = Awaited<ReturnType<typeof getLeaderboard>>, TError = ErrorType<unknown>>(
+ sport: string,
+    statType: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLeaderboard>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLeaderboardQueryOptions(sport,statType,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListOddsUrl = (params?: ListOddsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/odds?${stringifiedParams}` : `/api/odds`
+}
+
+/**
+ * @summary Get latest odds (premium)
+ */
+export const listOdds = async (params?: ListOddsParams, options?: RequestInit): Promise<OddsEntry[]> => {
+
+  return customFetch<OddsEntry[]>(getListOddsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOddsQueryKey = (params?: ListOddsParams,) => {
+    return [
+    `/api/odds`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListOddsQueryOptions = <TData = Awaited<ReturnType<typeof listOdds>>, TError = ErrorType<unknown>>(params?: ListOddsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOdds>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOddsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOdds>>> = ({ signal }) => listOdds(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOdds>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListOddsQueryResult = NonNullable<Awaited<ReturnType<typeof listOdds>>>
+export type ListOddsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get latest odds (premium)
+ */
+
+export function useListOdds<TData = Awaited<ReturnType<typeof listOdds>>, TError = ErrorType<unknown>>(
+ params?: ListOddsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOdds>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListOddsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getRefreshOddsUrl = () => {
+
+
+
+
+  return `/api/odds/refresh`
+}
+
+/**
+ * @summary Manually trigger odds refresh (admin)
+ */
+export const refreshOdds = async ( options?: RequestInit): Promise<OddsRefreshResult> => {
+
+  return customFetch<OddsRefreshResult>(getRefreshOddsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRefreshOddsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshOdds>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshOdds>>, TError,void, TContext> => {
+
+const mutationKey = ['refreshOdds'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshOdds>>, void> = () => {
+
+
+          return  refreshOdds(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshOddsMutationResult = NonNullable<Awaited<ReturnType<typeof refreshOdds>>>
+
+    export type RefreshOddsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Manually trigger odds refresh (admin)
+ */
+export const useRefreshOdds = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshOdds>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof refreshOdds>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRefreshOddsMutationOptions(options));
+    }
+
+export const getBuildParlayUrl = () => {
+
+
+
+
+  return `/api/ai/parlay`
+}
+
+/**
+ * @summary AI parlay builder (premium)
+ */
+export const buildParlay = async (parlayInput: ParlayInput, options?: RequestInit): Promise<ParlayResult> => {
+
+  return customFetch<ParlayResult>(getBuildParlayUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      parlayInput,)
+  }
+);}
+
+
+
+
+export const getBuildParlayMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof buildParlay>>, TError,{data: BodyType<ParlayInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof buildParlay>>, TError,{data: BodyType<ParlayInput>}, TContext> => {
+
+const mutationKey = ['buildParlay'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof buildParlay>>, {data: BodyType<ParlayInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  buildParlay(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BuildParlayMutationResult = NonNullable<Awaited<ReturnType<typeof buildParlay>>>
+    export type BuildParlayMutationBody = BodyType<ParlayInput>
+    export type BuildParlayMutationError = ErrorType<unknown>
+
+    /**
+ * @summary AI parlay builder (premium)
+ */
+export const useBuildParlay = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof buildParlay>>, TError,{data: BodyType<ParlayInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof buildParlay>>,
+        TError,
+        {data: BodyType<ParlayInput>},
+        TContext
+      > => {
+      return useMutation(getBuildParlayMutationOptions(options));
+    }
+
+export const getPredictMatchupUrl = () => {
+
+
+
+
+  return `/api/ai/predict`
+}
+
+/**
+ * @summary AI matchup predictor (premium)
+ */
+export const predictMatchup = async (matchupInput: MatchupInput, options?: RequestInit): Promise<MatchupResult> => {
+
+  return customFetch<MatchupResult>(getPredictMatchupUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      matchupInput,)
+  }
+);}
+
+
+
+
+export const getPredictMatchupMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof predictMatchup>>, TError,{data: BodyType<MatchupInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof predictMatchup>>, TError,{data: BodyType<MatchupInput>}, TContext> => {
+
+const mutationKey = ['predictMatchup'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof predictMatchup>>, {data: BodyType<MatchupInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  predictMatchup(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PredictMatchupMutationResult = NonNullable<Awaited<ReturnType<typeof predictMatchup>>>
+    export type PredictMatchupMutationBody = BodyType<MatchupInput>
+    export type PredictMatchupMutationError = ErrorType<unknown>
+
+    /**
+ * @summary AI matchup predictor (premium)
+ */
+export const usePredictMatchup = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof predictMatchup>>, TError,{data: BodyType<MatchupInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof predictMatchup>>,
+        TError,
+        {data: BodyType<MatchupInput>},
+        TContext
+      > => {
+      return useMutation(getPredictMatchupMutationOptions(options));
+    }
+
+export const getAdminListUsersUrl = (params?: AdminListUsersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/users?${stringifiedParams}` : `/api/admin/users`
+}
+
+/**
+ * @summary List all users with tiers (admin)
+ */
+export const adminListUsers = async (params?: AdminListUsersParams, options?: RequestInit): Promise<UserRole[]> => {
+
+  return customFetch<UserRole[]>(getAdminListUsersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminListUsersQueryKey = (params?: AdminListUsersParams,) => {
+    return [
+    `/api/admin/users`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getAdminListUsersQueryOptions = <TData = Awaited<ReturnType<typeof adminListUsers>>, TError = ErrorType<unknown>>(params?: AdminListUsersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminListUsers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminListUsersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminListUsers>>> = ({ signal }) => adminListUsers(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminListUsers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type AdminListUsersQueryResult = NonNullable<Awaited<ReturnType<typeof adminListUsers>>>
+export type AdminListUsersQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all users with tiers (admin)
+ */
+
+export function useAdminListUsers<TData = Awaited<ReturnType<typeof adminListUsers>>, TError = ErrorType<unknown>>(
+ params?: AdminListUsersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminListUsers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getAdminListUsersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getAdminUpdateUserTierUrl = (userId: string,) => {
+
+
+
+
+  return `/api/admin/users/${userId}`
+}
+
+/**
+ * @summary Update user tier (admin)
+ */
+export const adminUpdateUserTier = async (userId: string,
+    updateUserTierInput: UpdateUserTierInput, options?: RequestInit): Promise<UserRole> => {
+
+  return customFetch<UserRole>(getAdminUpdateUserTierUrl(userId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      updateUserTierInput,)
+  }
+);}
+
+
+
+
+export const getAdminUpdateUserTierMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateUserTier>>, TError,{userId: string;data: BodyType<UpdateUserTierInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminUpdateUserTier>>, TError,{userId: string;data: BodyType<UpdateUserTierInput>}, TContext> => {
+
+const mutationKey = ['adminUpdateUserTier'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminUpdateUserTier>>, {userId: string;data: BodyType<UpdateUserTierInput>}> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  adminUpdateUserTier(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminUpdateUserTierMutationResult = NonNullable<Awaited<ReturnType<typeof adminUpdateUserTier>>>
+    export type AdminUpdateUserTierMutationBody = BodyType<UpdateUserTierInput>
+    export type AdminUpdateUserTierMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update user tier (admin)
+ */
+export const useAdminUpdateUserTier = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateUserTier>>, TError,{userId: string;data: BodyType<UpdateUserTierInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminUpdateUserTier>>,
+        TError,
+        {userId: string;data: BodyType<UpdateUserTierInput>},
+        TContext
+      > => {
+      return useMutation(getAdminUpdateUserTierMutationOptions(options));
+    }
+
+export const getAdminListLeaguesUrl = () => {
+
+
+
+
+  return `/api/admin/leagues`
+}
+
+/**
+ * @summary List leagues (admin)
+ */
+export const adminListLeagues = async ( options?: RequestInit): Promise<League[]> => {
+
+  return customFetch<League[]>(getAdminListLeaguesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminListLeaguesQueryKey = () => {
+    return [
+    `/api/admin/leagues`
+    ] as const;
+    }
+
+
+export const getAdminListLeaguesQueryOptions = <TData = Awaited<ReturnType<typeof adminListLeagues>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminListLeagues>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminListLeaguesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminListLeagues>>> = ({ signal }) => adminListLeagues({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminListLeagues>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type AdminListLeaguesQueryResult = NonNullable<Awaited<ReturnType<typeof adminListLeagues>>>
+export type AdminListLeaguesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List leagues (admin)
+ */
+
+export function useAdminListLeagues<TData = Awaited<ReturnType<typeof adminListLeagues>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminListLeagues>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getAdminListLeaguesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getAdminCreateLeagueUrl = () => {
+
+
+
+
+  return `/api/admin/leagues`
+}
+
+/**
+ * @summary Create league (admin)
+ */
+export const adminCreateLeague = async (upsertLeagueInput: UpsertLeagueInput, options?: RequestInit): Promise<League> => {
+
+  return customFetch<League>(getAdminCreateLeagueUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      upsertLeagueInput,)
+  }
+);}
+
+
+
+
+export const getAdminCreateLeagueMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminCreateLeague>>, TError,{data: BodyType<UpsertLeagueInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminCreateLeague>>, TError,{data: BodyType<UpsertLeagueInput>}, TContext> => {
+
+const mutationKey = ['adminCreateLeague'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminCreateLeague>>, {data: BodyType<UpsertLeagueInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminCreateLeague(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminCreateLeagueMutationResult = NonNullable<Awaited<ReturnType<typeof adminCreateLeague>>>
+    export type AdminCreateLeagueMutationBody = BodyType<UpsertLeagueInput>
+    export type AdminCreateLeagueMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create league (admin)
+ */
+export const useAdminCreateLeague = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminCreateLeague>>, TError,{data: BodyType<UpsertLeagueInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminCreateLeague>>,
+        TError,
+        {data: BodyType<UpsertLeagueInput>},
+        TContext
+      > => {
+      return useMutation(getAdminCreateLeagueMutationOptions(options));
+    }
+
+export const getAdminUpdateLeagueUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/leagues/${id}`
+}
+
+/**
+ * @summary Update league (admin)
+ */
+export const adminUpdateLeague = async (id: number,
+    upsertLeagueInput: UpsertLeagueInput, options?: RequestInit): Promise<League> => {
+
+  return customFetch<League>(getAdminUpdateLeagueUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      upsertLeagueInput,)
+  }
+);}
+
+
+
+
+export const getAdminUpdateLeagueMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateLeague>>, TError,{id: number;data: BodyType<UpsertLeagueInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminUpdateLeague>>, TError,{id: number;data: BodyType<UpsertLeagueInput>}, TContext> => {
+
+const mutationKey = ['adminUpdateLeague'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminUpdateLeague>>, {id: number;data: BodyType<UpsertLeagueInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminUpdateLeague(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminUpdateLeagueMutationResult = NonNullable<Awaited<ReturnType<typeof adminUpdateLeague>>>
+    export type AdminUpdateLeagueMutationBody = BodyType<UpsertLeagueInput>
+    export type AdminUpdateLeagueMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update league (admin)
+ */
+export const useAdminUpdateLeague = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateLeague>>, TError,{id: number;data: BodyType<UpsertLeagueInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminUpdateLeague>>,
+        TError,
+        {id: number;data: BodyType<UpsertLeagueInput>},
+        TContext
+      > => {
+      return useMutation(getAdminUpdateLeagueMutationOptions(options));
+    }
+
+export const getAdminDeleteLeagueUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/leagues/${id}`
+}
+
+/**
+ * @summary Delete league (admin)
+ */
+export const adminDeleteLeague = async (id: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getAdminDeleteLeagueUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getAdminDeleteLeagueMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteLeague>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminDeleteLeague>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['adminDeleteLeague'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminDeleteLeague>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  adminDeleteLeague(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminDeleteLeagueMutationResult = NonNullable<Awaited<ReturnType<typeof adminDeleteLeague>>>
+
+    export type AdminDeleteLeagueMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Delete league (admin)
+ */
+export const useAdminDeleteLeague = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteLeague>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminDeleteLeague>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getAdminDeleteLeagueMutationOptions(options));
+    }
+
+export const getAdminListTeamsUrl = (params?: AdminListTeamsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/teams?${stringifiedParams}` : `/api/admin/teams`
+}
+
+/**
+ * @summary List teams (admin)
+ */
+export const adminListTeams = async (params?: AdminListTeamsParams, options?: RequestInit): Promise<Team[]> => {
+
+  return customFetch<Team[]>(getAdminListTeamsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminListTeamsQueryKey = (params?: AdminListTeamsParams,) => {
+    return [
+    `/api/admin/teams`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getAdminListTeamsQueryOptions = <TData = Awaited<ReturnType<typeof adminListTeams>>, TError = ErrorType<unknown>>(params?: AdminListTeamsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminListTeams>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminListTeamsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminListTeams>>> = ({ signal }) => adminListTeams(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminListTeams>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type AdminListTeamsQueryResult = NonNullable<Awaited<ReturnType<typeof adminListTeams>>>
+export type AdminListTeamsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List teams (admin)
+ */
+
+export function useAdminListTeams<TData = Awaited<ReturnType<typeof adminListTeams>>, TError = ErrorType<unknown>>(
+ params?: AdminListTeamsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminListTeams>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getAdminListTeamsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getAdminCreateTeamUrl = () => {
+
+
+
+
+  return `/api/admin/teams`
+}
+
+/**
+ * @summary Create team (admin)
+ */
+export const adminCreateTeam = async (upsertTeamInput: UpsertTeamInput, options?: RequestInit): Promise<Team> => {
+
+  return customFetch<Team>(getAdminCreateTeamUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      upsertTeamInput,)
+  }
+);}
+
+
+
+
+export const getAdminCreateTeamMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminCreateTeam>>, TError,{data: BodyType<UpsertTeamInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminCreateTeam>>, TError,{data: BodyType<UpsertTeamInput>}, TContext> => {
+
+const mutationKey = ['adminCreateTeam'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminCreateTeam>>, {data: BodyType<UpsertTeamInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminCreateTeam(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminCreateTeamMutationResult = NonNullable<Awaited<ReturnType<typeof adminCreateTeam>>>
+    export type AdminCreateTeamMutationBody = BodyType<UpsertTeamInput>
+    export type AdminCreateTeamMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create team (admin)
+ */
+export const useAdminCreateTeam = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminCreateTeam>>, TError,{data: BodyType<UpsertTeamInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminCreateTeam>>,
+        TError,
+        {data: BodyType<UpsertTeamInput>},
+        TContext
+      > => {
+      return useMutation(getAdminCreateTeamMutationOptions(options));
+    }
+
+export const getAdminUpdateTeamUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/teams/${id}`
+}
+
+/**
+ * @summary Update team (admin)
+ */
+export const adminUpdateTeam = async (id: number,
+    upsertTeamInput: UpsertTeamInput, options?: RequestInit): Promise<Team> => {
+
+  return customFetch<Team>(getAdminUpdateTeamUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      upsertTeamInput,)
+  }
+);}
+
+
+
+
+export const getAdminUpdateTeamMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateTeam>>, TError,{id: number;data: BodyType<UpsertTeamInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminUpdateTeam>>, TError,{id: number;data: BodyType<UpsertTeamInput>}, TContext> => {
+
+const mutationKey = ['adminUpdateTeam'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminUpdateTeam>>, {id: number;data: BodyType<UpsertTeamInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminUpdateTeam(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminUpdateTeamMutationResult = NonNullable<Awaited<ReturnType<typeof adminUpdateTeam>>>
+    export type AdminUpdateTeamMutationBody = BodyType<UpsertTeamInput>
+    export type AdminUpdateTeamMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update team (admin)
+ */
+export const useAdminUpdateTeam = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateTeam>>, TError,{id: number;data: BodyType<UpsertTeamInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminUpdateTeam>>,
+        TError,
+        {id: number;data: BodyType<UpsertTeamInput>},
+        TContext
+      > => {
+      return useMutation(getAdminUpdateTeamMutationOptions(options));
+    }
+
+export const getAdminDeleteTeamUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/teams/${id}`
+}
+
+/**
+ * @summary Delete team (admin)
+ */
+export const adminDeleteTeam = async (id: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getAdminDeleteTeamUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getAdminDeleteTeamMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteTeam>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminDeleteTeam>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['adminDeleteTeam'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminDeleteTeam>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  adminDeleteTeam(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminDeleteTeamMutationResult = NonNullable<Awaited<ReturnType<typeof adminDeleteTeam>>>
+
+    export type AdminDeleteTeamMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Delete team (admin)
+ */
+export const useAdminDeleteTeam = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteTeam>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminDeleteTeam>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getAdminDeleteTeamMutationOptions(options));
+    }
+
+export const getAdminCreatePlayerUrl = () => {
+
+
+
+
+  return `/api/admin/players`
+}
+
+/**
+ * @summary Create player (admin)
+ */
+export const adminCreatePlayer = async (upsertPlayerInput: UpsertPlayerInput, options?: RequestInit): Promise<Player> => {
+
+  return customFetch<Player>(getAdminCreatePlayerUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      upsertPlayerInput,)
+  }
+);}
+
+
+
+
+export const getAdminCreatePlayerMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminCreatePlayer>>, TError,{data: BodyType<UpsertPlayerInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminCreatePlayer>>, TError,{data: BodyType<UpsertPlayerInput>}, TContext> => {
+
+const mutationKey = ['adminCreatePlayer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminCreatePlayer>>, {data: BodyType<UpsertPlayerInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminCreatePlayer(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminCreatePlayerMutationResult = NonNullable<Awaited<ReturnType<typeof adminCreatePlayer>>>
+    export type AdminCreatePlayerMutationBody = BodyType<UpsertPlayerInput>
+    export type AdminCreatePlayerMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create player (admin)
+ */
+export const useAdminCreatePlayer = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminCreatePlayer>>, TError,{data: BodyType<UpsertPlayerInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminCreatePlayer>>,
+        TError,
+        {data: BodyType<UpsertPlayerInput>},
+        TContext
+      > => {
+      return useMutation(getAdminCreatePlayerMutationOptions(options));
+    }
+
+export const getAdminUpdatePlayerUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/players/${id}`
+}
+
+/**
+ * @summary Update player (admin)
+ */
+export const adminUpdatePlayer = async (id: number,
+    upsertPlayerInput: UpsertPlayerInput, options?: RequestInit): Promise<Player> => {
+
+  return customFetch<Player>(getAdminUpdatePlayerUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      upsertPlayerInput,)
+  }
+);}
+
+
+
+
+export const getAdminUpdatePlayerMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdatePlayer>>, TError,{id: number;data: BodyType<UpsertPlayerInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminUpdatePlayer>>, TError,{id: number;data: BodyType<UpsertPlayerInput>}, TContext> => {
+
+const mutationKey = ['adminUpdatePlayer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminUpdatePlayer>>, {id: number;data: BodyType<UpsertPlayerInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminUpdatePlayer(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminUpdatePlayerMutationResult = NonNullable<Awaited<ReturnType<typeof adminUpdatePlayer>>>
+    export type AdminUpdatePlayerMutationBody = BodyType<UpsertPlayerInput>
+    export type AdminUpdatePlayerMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update player (admin)
+ */
+export const useAdminUpdatePlayer = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdatePlayer>>, TError,{id: number;data: BodyType<UpsertPlayerInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminUpdatePlayer>>,
+        TError,
+        {id: number;data: BodyType<UpsertPlayerInput>},
+        TContext
+      > => {
+      return useMutation(getAdminUpdatePlayerMutationOptions(options));
+    }
+
+export const getAdminDeletePlayerUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/players/${id}`
+}
+
+/**
+ * @summary Delete player (admin)
+ */
+export const adminDeletePlayer = async (id: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getAdminDeletePlayerUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getAdminDeletePlayerMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeletePlayer>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminDeletePlayer>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['adminDeletePlayer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminDeletePlayer>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  adminDeletePlayer(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminDeletePlayerMutationResult = NonNullable<Awaited<ReturnType<typeof adminDeletePlayer>>>
+
+    export type AdminDeletePlayerMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Delete player (admin)
+ */
+export const useAdminDeletePlayer = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeletePlayer>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminDeletePlayer>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getAdminDeletePlayerMutationOptions(options));
+    }
+
+export const getAdminUpsertBoxScoreUrl = () => {
+
+
+
+
+  return `/api/admin/box-scores`
+}
+
+/**
+ * @summary Add or update a box score / game log (admin)
+ */
+export const adminUpsertBoxScore = async (boxScoreInput: BoxScoreInput, options?: RequestInit): Promise<PlayerGameLog> => {
+
+  return customFetch<PlayerGameLog>(getAdminUpsertBoxScoreUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      boxScoreInput,)
+  }
+);}
+
+
+
+
+export const getAdminUpsertBoxScoreMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpsertBoxScore>>, TError,{data: BodyType<BoxScoreInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminUpsertBoxScore>>, TError,{data: BodyType<BoxScoreInput>}, TContext> => {
+
+const mutationKey = ['adminUpsertBoxScore'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminUpsertBoxScore>>, {data: BodyType<BoxScoreInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminUpsertBoxScore(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminUpsertBoxScoreMutationResult = NonNullable<Awaited<ReturnType<typeof adminUpsertBoxScore>>>
+    export type AdminUpsertBoxScoreMutationBody = BodyType<BoxScoreInput>
+    export type AdminUpsertBoxScoreMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Add or update a box score / game log (admin)
+ */
+export const useAdminUpsertBoxScore = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpsertBoxScore>>, TError,{data: BodyType<BoxScoreInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminUpsertBoxScore>>,
+        TError,
+        {data: BodyType<BoxScoreInput>},
+        TContext
+      > => {
+      return useMutation(getAdminUpsertBoxScoreMutationOptions(options));
+    }
+
+export const getAdminImportPlayersCsvUrl = () => {
+
+
+
+
+  return `/api/admin/import/players`
+}
+
+/**
+ * @summary Bulk import players from CSV (admin)
+ */
+export const adminImportPlayersCsv = async (csvImportInput: CsvImportInput, options?: RequestInit): Promise<ImportResult> => {
+
+  return customFetch<ImportResult>(getAdminImportPlayersCsvUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      csvImportInput,)
+  }
+);}
+
+
+
+
+export const getAdminImportPlayersCsvMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminImportPlayersCsv>>, TError,{data: BodyType<CsvImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminImportPlayersCsv>>, TError,{data: BodyType<CsvImportInput>}, TContext> => {
+
+const mutationKey = ['adminImportPlayersCsv'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminImportPlayersCsv>>, {data: BodyType<CsvImportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminImportPlayersCsv(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminImportPlayersCsvMutationResult = NonNullable<Awaited<ReturnType<typeof adminImportPlayersCsv>>>
+    export type AdminImportPlayersCsvMutationBody = BodyType<CsvImportInput>
+    export type AdminImportPlayersCsvMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Bulk import players from CSV (admin)
+ */
+export const useAdminImportPlayersCsv = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminImportPlayersCsv>>, TError,{data: BodyType<CsvImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminImportPlayersCsv>>,
+        TError,
+        {data: BodyType<CsvImportInput>},
+        TContext
+      > => {
+      return useMutation(getAdminImportPlayersCsvMutationOptions(options));
+    }
+
+export const getAdminImportBoxScoresCsvUrl = () => {
+
+
+
+
+  return `/api/admin/import/box-scores`
+}
+
+/**
+ * @summary Bulk import box scores from CSV (admin)
+ */
+export const adminImportBoxScoresCsv = async (csvImportInput: CsvImportInput, options?: RequestInit): Promise<ImportResult> => {
+
+  return customFetch<ImportResult>(getAdminImportBoxScoresCsvUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      csvImportInput,)
+  }
+);}
+
+
+
+
+export const getAdminImportBoxScoresCsvMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminImportBoxScoresCsv>>, TError,{data: BodyType<CsvImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminImportBoxScoresCsv>>, TError,{data: BodyType<CsvImportInput>}, TContext> => {
+
+const mutationKey = ['adminImportBoxScoresCsv'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminImportBoxScoresCsv>>, {data: BodyType<CsvImportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminImportBoxScoresCsv(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminImportBoxScoresCsvMutationResult = NonNullable<Awaited<ReturnType<typeof adminImportBoxScoresCsv>>>
+    export type AdminImportBoxScoresCsvMutationBody = BodyType<CsvImportInput>
+    export type AdminImportBoxScoresCsvMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Bulk import box scores from CSV (admin)
+ */
+export const useAdminImportBoxScoresCsv = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminImportBoxScoresCsv>>, TError,{data: BodyType<CsvImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminImportBoxScoresCsv>>,
+        TError,
+        {data: BodyType<CsvImportInput>},
+        TContext
+      > => {
+      return useMutation(getAdminImportBoxScoresCsvMutationOptions(options));
+    }
+
+export const getAdminRecalcPropsUrl = () => {
+
+
+
+
+  return `/api/admin/recalc-props`
+}
+
+/**
+ * @summary Recalculate all prop probabilities (admin)
+ */
+export const adminRecalcProps = async ( options?: RequestInit): Promise<ImportResult> => {
+
+  return customFetch<ImportResult>(getAdminRecalcPropsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getAdminRecalcPropsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminRecalcProps>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminRecalcProps>>, TError,void, TContext> => {
+
+const mutationKey = ['adminRecalcProps'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminRecalcProps>>, void> = () => {
+
+
+          return  adminRecalcProps(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminRecalcPropsMutationResult = NonNullable<Awaited<ReturnType<typeof adminRecalcProps>>>
+
+    export type AdminRecalcPropsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Recalculate all prop probabilities (admin)
+ */
+export const useAdminRecalcProps = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminRecalcProps>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminRecalcProps>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getAdminRecalcPropsMutationOptions(options));
     }
 

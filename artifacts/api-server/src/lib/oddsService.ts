@@ -1,0 +1,177 @@
+import { db, oddsCacheTable, oddsRefreshLogTable, propLinesTable, playersTable, playerGameLogsTable } from "@workspace/db";
+import { eq, and, ilike, sql } from "drizzle-orm";
+import { logger } from "./logger";
+import { calculateHitRate, calculateOverProb, calcConfidence, statKeyForType } from "./probEngine";
+
+const ODDS_API_KEY = process.env.ODDS_API_KEY!;
+const BASE_URL = "https://api.the-odds-api.com/v4";
+
+const SPORT_KEYS: Record<string, string> = {
+  NBA: "basketball_nba",
+  WNBA: "basketball_wnba",
+  NFL: "americanfootball_nfl",
+  MLB: "baseball_mlb",
+};
+
+const PLAYER_MARKETS: Record<string, string[]> = {
+  NBA: ["player_points", "player_rebounds", "player_assists", "player_threes"],
+  WNBA: ["player_points", "player_rebounds", "player_assists"],
+  NFL: ["player_pass_yds", "player_rush_yds", "player_reception_yds", "player_receptions"],
+  MLB: ["batter_hits", "pitcher_strikeouts", "batter_home_runs"],
+};
+
+const MARKET_TO_STAT: Record<string, string> = {
+  player_points: "points",
+  player_rebounds: "rebounds",
+  player_assists: "assists",
+  player_threes: "threes",
+  player_pass_yds: "passing_yards",
+  player_rush_yds: "rushing_yards",
+  player_reception_yds: "receiving_yards",
+  player_receptions: "receptions",
+  batter_hits: "hits",
+  pitcher_strikeouts: "strikeouts",
+  batter_home_runs: "home_runs",
+};
+
+export async function refreshOddsForSport(sport: string, triggeredBy = "cron"): Promise<number> {
+  const sportKey = SPORT_KEYS[sport];
+  if (!sportKey) return 0;
+
+  const markets = PLAYER_MARKETS[sport] ?? [];
+  let totalFetched = 0;
+
+  try {
+    for (const market of markets) {
+      const url = `${BASE_URL}/sports/${sportKey}/odds/?apiKey=${ODDS_API_KEY}&regions=us&markets=${market}&oddsFormat=american&bookmakers=draftkings,fanduel,betmgm`;
+      const resp = await fetch(url);
+      if (!resp.ok) {
+        logger.warn({ sport, market, status: resp.status }, "Odds API error");
+        continue;
+      }
+      const events = await resp.json() as any[];
+
+      for (const event of events) {
+        for (const bookmaker of (event.bookmakers ?? [])) {
+          for (const mkt of (bookmaker.markets ?? [])) {
+            for (const outcome of (mkt.outcomes ?? [])) {
+              if (!outcome.description) continue; // player name
+              const line = outcome.point;
+              if (!line) continue;
+
+              await db.insert(oddsCacheTable).values({
+                sport,
+                eventId: event.id,
+                homeTeam: event.home_team,
+                awayTeam: event.away_team,
+                commenceTime: event.commence_time ? new Date(event.commence_time) : null,
+                playerName: outcome.description,
+                market,
+                statType: MARKET_TO_STAT[market] ?? market,
+                lineNumber: line,
+                overPrice: outcome.name === "Over" ? outcome.price : null,
+                underPrice: outcome.name === "Under" ? outcome.price : null,
+                bookmaker: bookmaker.key,
+                rawData: outcome,
+              }).onConflictDoNothing();
+              totalFetched++;
+
+              // Try to match to a player in DB and update/create prop line
+              await syncPropLineFromOdds(sport, outcome.description, MARKET_TO_STAT[market] ?? market, line);
+            }
+          }
+        }
+      }
+    }
+
+    await db.insert(oddsRefreshLogTable).values({
+      sport,
+      status: "success",
+      recordsFetched: totalFetched,
+      triggeredBy,
+    });
+
+    logger.info({ sport, totalFetched }, "Odds refresh complete");
+  } catch (err: any) {
+    await db.insert(oddsRefreshLogTable).values({
+      sport,
+      status: "error",
+      recordsFetched: 0,
+      errorMessage: err?.message ?? "unknown",
+      triggeredBy,
+    });
+    logger.error({ sport, err: err?.message }, "Odds refresh failed");
+  }
+
+  return totalFetched;
+}
+
+async function syncPropLineFromOdds(sport: string, playerName: string, statType: string, lineNumber: number) {
+  const [player] = await db
+    .select()
+    .from(playersTable)
+    .where(and(eq(playersTable.sport, sport), ilike(playersTable.name, `%${playerName.split(" ").pop() ?? playerName}%`)))
+    .limit(1);
+
+  if (!player) return;
+
+  const logs = await db
+    .select()
+    .from(playerGameLogsTable)
+    .where(eq(playerGameLogsTable.playerId, player.id))
+    .orderBy(sql`${playerGameLogsTable.gameDate} DESC`)
+    .limit(20);
+
+  const statKey = statKeyForType(statType);
+  const hr5 = calculateHitRate(logs, statKey, lineNumber);
+  const hr10 = calculateHitRate(logs.slice(0, 10), statKey, lineNumber);
+  const hr20 = calculateHitRate(logs, statKey, lineNumber);
+  const overProb = calculateOverProb(logs, statKey, lineNumber);
+  const confidence = calcConfidence(hr10, logs.length);
+
+  const vals = logs.map((l: any) => {
+    const v = l[statKey as keyof typeof l];
+    return typeof v === "number" ? v : null;
+  }).filter((v: any) => v !== null) as number[];
+  const avg = vals.length > 0 ? vals.reduce((a: number, b: number) => a + b, 0) / vals.length : null;
+
+  // Upsert prop line
+  const [existing] = await db
+    .select()
+    .from(propLinesTable)
+    .where(and(eq(propLinesTable.playerId, player.id), eq(propLinesTable.statType, statType)));
+
+  if (existing) {
+    await db.update(propLinesTable).set({
+      lineNumber,
+      calculatedOverProb: overProb,
+      calculatedUnderProb: 100 - overProb,
+      hitRateLast5: hr5,
+      hitRateLast10: hr10,
+      hitRateLast20: hr20,
+      avgStatValue: avg ? Math.round(avg * 10) / 10 : null,
+      confidence,
+    }).where(eq(propLinesTable.id, existing.id));
+  } else {
+    await db.insert(propLinesTable).values({
+      playerId: player.id,
+      statType,
+      lineNumber,
+      calculatedOverProb: overProb,
+      calculatedUnderProb: 100 - overProb,
+      hitRateLast5: hr5,
+      hitRateLast10: hr10,
+      hitRateLast20: hr20,
+      avgStatValue: avg ? Math.round(avg * 10) / 10 : null,
+      confidence,
+    });
+  }
+}
+
+export async function refreshAllOdds(triggeredBy = "cron"): Promise<number> {
+  let total = 0;
+  for (const sport of Object.keys(SPORT_KEYS)) {
+    total += await refreshOddsForSport(sport, triggeredBy);
+  }
+  return total;
+}

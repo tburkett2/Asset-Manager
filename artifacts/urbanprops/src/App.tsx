@@ -13,6 +13,11 @@ import Players from "@/pages/players";
 import PlayerDetail from "@/pages/player-detail";
 import Props from "@/pages/props";
 import Saved from "@/pages/saved";
+import Leaderboards from "@/pages/leaderboards";
+import OddsPage from "@/pages/odds";
+import ParlayBuilder from "@/pages/parlay";
+import MatchupPredictor from "@/pages/predictor";
+import AdminPanel from "@/pages/admin";
 import NotFound from "@/pages/not-found";
 import { Layout } from "@/components/layout";
 
@@ -135,7 +140,7 @@ function HomeRedirect() {
   );
 }
 
-function ProtectedRoute({ component: Component }: { component: any }) {
+function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
   return (
     <>
       <Show when="signed-in">
@@ -169,12 +174,17 @@ function ClerkProviderWithRoutes() {
           <Route path="/" component={HomeRedirect} />
           <Route path="/sign-in/*?" component={SignInPage} />
           <Route path="/sign-up/*?" component={SignUpPage} />
-          
+
           <Route path="/dashboard"><ProtectedRoute component={Dashboard} /></Route>
           <Route path="/players"><ProtectedRoute component={Players} /></Route>
           <Route path="/players/:id"><ProtectedRoute component={PlayerDetail} /></Route>
           <Route path="/props"><ProtectedRoute component={Props} /></Route>
           <Route path="/saved"><ProtectedRoute component={Saved} /></Route>
+          <Route path="/leaderboards"><ProtectedRoute component={Leaderboards} /></Route>
+          <Route path="/odds"><ProtectedRoute component={OddsPage} /></Route>
+          <Route path="/parlay"><ProtectedRoute component={ParlayBuilder} /></Route>
+          <Route path="/predictor"><ProtectedRoute component={MatchupPredictor} /></Route>
+          <Route path="/admin"><ProtectedRoute component={AdminPanel} /></Route>
 
           <Route component={NotFound} />
         </Switch>

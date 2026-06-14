@@ -3,14 +3,13 @@
  * Do not edit manually.
  * Api
  * UrbanProps sports analytics and player props API
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 
 export interface Player {
   id: number;
   name: string;
   team: string;
-  /** NBA, NFL, MLB, WNBA */
   sport: string;
   position: string;
   activeStatus: boolean;

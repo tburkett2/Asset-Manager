@@ -3,7 +3,7 @@
  * Do not edit manually.
  * Api
  * UrbanProps sports analytics and player props API
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 
 export interface PropLine {
@@ -11,19 +11,13 @@ export interface PropLine {
   playerId: number;
   statType: string;
   lineNumber: number;
-  /** Percentage 0-100 */
   calculatedOverProb: number;
-  /** Percentage 0-100 */
   calculatedUnderProb: number;
-  /** Hit rate over last 5 games (0-1) */
   hitRateLast5: number;
-  /** Hit rate over last 10 games (0-1) */
   hitRateLast10: number;
-  /** Hit rate over last 20 games (0-1) */
   hitRateLast20: number;
   /** @nullable */
   avgStatValue?: number | null;
-  /** HIGH, MEDIUM, LOW */
   confidence?: string;
   updatedAt?: string;
 }

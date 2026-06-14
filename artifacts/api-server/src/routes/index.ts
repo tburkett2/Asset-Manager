@@ -5,6 +5,12 @@ import gamesRouter from "./games";
 import propLinesRouter from "./propLines";
 import dashboardRouter from "./dashboard";
 import savedPlayersRouter from "./savedPlayers";
+import userRoleRouter from "./userRole";
+import leagueAdminRouter from "./leagueAdmin";
+import playerAdminRouter from "./playerAdmin";
+import leaderboardsRouter from "./leaderboards";
+import oddsRouter from "./odds";
+import aiRouter from "./ai";
 
 const router: IRouter = Router();
 
@@ -14,5 +20,11 @@ router.use(gamesRouter);
 router.use(propLinesRouter);
 router.use(dashboardRouter);
 router.use(savedPlayersRouter);
+router.use(userRoleRouter);
+router.use(leagueAdminRouter);
+router.use(playerAdminRouter);
+router.use(leaderboardsRouter);
+router.use(oddsRouter);
+router.use(aiRouter);
 
 export default router;

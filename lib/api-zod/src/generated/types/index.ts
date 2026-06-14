@@ -3,17 +3,35 @@
  * Do not edit manually.
  * Api
  * UrbanProps sports analytics and player props API
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 
+export * from './adminListTeamsParams';
+export * from './adminListUsersParams';
+export * from './boxScoreInput';
+export * from './csvImportInput';
 export * from './dashboardSummary';
 export * from './game';
 export * from './getHotPlayersParams';
 export * from './getTopPropsParams';
 export * from './healthStatus';
+export * from './importResult';
+export * from './leaderboardEntry';
+export * from './league';
 export * from './listGamesParams';
+export * from './listOddsParams';
 export * from './listPlayersParams';
 export * from './listPropLinesParams';
+export * from './matchupInput';
+export * from './matchupResult';
+export * from './matchupResultAwayStats';
+export * from './matchupResultHomeStats';
+export * from './oddsEntry';
+export * from './oddsRefreshResult';
+export * from './parlayInput';
+export * from './parlayLeg';
+export * from './parlayLegResult';
+export * from './parlayResult';
 export * from './player';
 export * from './playerGameLog';
 export * from './playerTrend';
@@ -22,4 +40,10 @@ export * from './propLineWithPlayer';
 export * from './savedPlayer';
 export * from './savePlayerInput';
 export * from './sportBreakdown';
+export * from './team';
 export * from './trendDataPoint';
+export * from './updateUserTierInput';
+export * from './upsertLeagueInput';
+export * from './upsertPlayerInput';
+export * from './upsertTeamInput';
+export * from './userRole';

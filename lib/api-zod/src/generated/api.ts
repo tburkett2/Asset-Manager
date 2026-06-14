@@ -3,17 +3,27 @@
  * Do not edit manually.
  * Api
  * UrbanProps sports analytics and player props API
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 import * as zod from 'zod';
 
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
   "status": zod.string()
+})
+
+
+/**
+ * @summary Get current user role/tier
+ */
+export const GetMyRoleResponse = zod.object({
+  "id": zod.number().nullish(),
+  "userId": zod.string(),
+  "email": zod.string(),
+  "tier": zod.string().describe('free, premium, admin')
 })
 
 
@@ -36,7 +46,7 @@ export const ListPlayersResponseItem = zod.object({
   "id": zod.number(),
   "name": zod.string(),
   "team": zod.string(),
-  "sport": zod.string().describe('NBA, NFL, MLB, WNBA'),
+  "sport": zod.string(),
   "position": zod.string(),
   "activeStatus": zod.boolean(),
   "jerseyNumber": zod.string().nullish(),
@@ -65,7 +75,7 @@ export const GetPlayerResponse = zod.object({
   "id": zod.number(),
   "name": zod.string(),
   "team": zod.string(),
-  "sport": zod.string().describe('NBA, NFL, MLB, WNBA'),
+  "sport": zod.string(),
   "position": zod.string(),
   "activeStatus": zod.boolean(),
   "jerseyNumber": zod.string().nullish(),
@@ -83,7 +93,7 @@ export const GetPlayerResponse = zod.object({
 
 
 /**
- * @summary Get game logs for a player (last 20 games)
+ * @summary Get game logs for a player (last 20)
  */
 export const GetPlayerGameLogsParams = zod.object({
   "id": zod.coerce.number()
@@ -139,20 +149,20 @@ export const GetPlayerPropLinesResponseItem = zod.object({
   "playerId": zod.number(),
   "statType": zod.string(),
   "lineNumber": zod.number(),
-  "calculatedOverProb": zod.number().describe('Percentage 0-100'),
-  "calculatedUnderProb": zod.number().describe('Percentage 0-100'),
-  "hitRateLast5": zod.number().describe('Hit rate over last 5 games (0-1)'),
-  "hitRateLast10": zod.number().describe('Hit rate over last 10 games (0-1)'),
-  "hitRateLast20": zod.number().describe('Hit rate over last 20 games (0-1)'),
+  "calculatedOverProb": zod.number(),
+  "calculatedUnderProb": zod.number(),
+  "hitRateLast5": zod.number(),
+  "hitRateLast10": zod.number(),
+  "hitRateLast20": zod.number(),
   "avgStatValue": zod.number().nullish(),
-  "confidence": zod.string().optional().describe('HIGH, MEDIUM, LOW'),
+  "confidence": zod.string().optional(),
   "updatedAt": zod.string().optional()
 })
 export const GetPlayerPropLinesResponse = zod.array(GetPlayerPropLinesResponseItem)
 
 
 /**
- * @summary Get trend data for charts for a specific stat type
+ * @summary Get trend chart data for a player stat
  */
 export const GetPlayerTrendParams = zod.object({
   "id": zod.coerce.number(),
@@ -232,7 +242,7 @@ export const ListPropLinesResponseItem = zod.object({
   "id": zod.number(),
   "name": zod.string(),
   "team": zod.string(),
-  "sport": zod.string().describe('NBA, NFL, MLB, WNBA'),
+  "sport": zod.string(),
   "position": zod.string(),
   "activeStatus": zod.boolean(),
   "jerseyNumber": zod.string().nullish(),
@@ -252,7 +262,7 @@ export const ListPropLinesResponse = zod.array(ListPropLinesResponseItem)
 
 
 /**
- * @summary Get high-level dashboard stats by sport
+ * @summary High-level dashboard stats
  */
 export const GetDashboardSummaryResponse = zod.object({
   "totalPlayers": zod.number(),
@@ -270,7 +280,7 @@ export const GetDashboardSummaryResponse = zod.object({
 
 
 /**
- * @summary Get top trending prop lines (highest confidence)
+ * @summary Top trending prop lines
  */
 export const getTopPropsQueryLimitDefault = 10;
 
@@ -296,7 +306,7 @@ export const GetTopPropsResponseItem = zod.object({
   "id": zod.number(),
   "name": zod.string(),
   "team": zod.string(),
-  "sport": zod.string().describe('NBA, NFL, MLB, WNBA'),
+  "sport": zod.string(),
   "position": zod.string(),
   "activeStatus": zod.boolean(),
   "jerseyNumber": zod.string().nullish(),
@@ -316,7 +326,7 @@ export const GetTopPropsResponse = zod.array(GetTopPropsResponseItem)
 
 
 /**
- * @summary Get hot players (above threshold on recent games)
+ * @summary Hot players
  */
 export const getHotPlayersQueryLimitDefault = 10;
 
@@ -329,7 +339,7 @@ export const GetHotPlayersResponseItem = zod.object({
   "id": zod.number(),
   "name": zod.string(),
   "team": zod.string(),
-  "sport": zod.string().describe('NBA, NFL, MLB, WNBA'),
+  "sport": zod.string(),
   "position": zod.string(),
   "activeStatus": zod.boolean(),
   "jerseyNumber": zod.string().nullish(),
@@ -348,13 +358,13 @@ export const GetHotPlayersResponse = zod.array(GetHotPlayersResponseItem)
 
 
 /**
- * @summary Get user's saved/favorite players
+ * @summary Get user's saved players
  */
 export const GetSavedPlayersResponseItem = zod.object({
   "id": zod.number(),
   "name": zod.string(),
   "team": zod.string(),
-  "sport": zod.string().describe('NBA, NFL, MLB, WNBA'),
+  "sport": zod.string(),
   "position": zod.string(),
   "activeStatus": zod.boolean(),
   "jerseyNumber": zod.string().nullish(),
@@ -373,7 +383,7 @@ export const GetSavedPlayersResponse = zod.array(GetSavedPlayersResponseItem)
 
 
 /**
- * @summary Save a player to favorites
+ * @summary Save a player
  */
 export const SavePlayerBody = zod.object({
   "playerId": zod.number()
@@ -381,10 +391,448 @@ export const SavePlayerBody = zod.object({
 
 
 /**
- * @summary Remove a player from favorites
+ * @summary Remove saved player
  */
 export const RemoveSavedPlayerParams = zod.object({
   "playerId": zod.coerce.number()
+})
+
+
+/**
+ * @summary Get leaderboard for a sport and stat type
+ */
+export const GetLeaderboardParams = zod.object({
+  "sport": zod.coerce.string(),
+  "statType": zod.coerce.string()
+})
+
+export const GetLeaderboardResponseItem = zod.object({
+  "rank": zod.number(),
+  "playerId": zod.number(),
+  "playerName": zod.string(),
+  "team": zod.string(),
+  "sport": zod.string().optional(),
+  "position": zod.string().optional(),
+  "statType": zod.string(),
+  "value": zod.number(),
+  "gamesPlayed": zod.number().nullish()
+})
+export const GetLeaderboardResponse = zod.array(GetLeaderboardResponseItem)
+
+
+/**
+ * @summary Get latest odds (premium)
+ */
+export const listOddsQueryLimitDefault = 50;
+
+export const ListOddsQueryParams = zod.object({
+  "sport": zod.coerce.string().optional(),
+  "market": zod.coerce.string().optional(),
+  "limit": zod.coerce.number().default(listOddsQueryLimitDefault)
+})
+
+export const ListOddsResponseItem = zod.object({
+  "id": zod.number(),
+  "sport": zod.string(),
+  "eventId": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "commenceTime": zod.string().nullish(),
+  "playerName": zod.string().nullish(),
+  "market": zod.string().nullish(),
+  "statType": zod.string().nullish(),
+  "lineNumber": zod.number().nullish(),
+  "overPrice": zod.number().nullish(),
+  "underPrice": zod.number().nullish(),
+  "bookmaker": zod.string().nullish(),
+  "fetchedAt": zod.string()
+})
+export const ListOddsResponse = zod.array(ListOddsResponseItem)
+
+
+/**
+ * @summary Manually trigger odds refresh (admin)
+ */
+export const RefreshOddsResponse = zod.object({
+  "status": zod.string(),
+  "recordsFetched": zod.number(),
+  "message": zod.string().optional()
+})
+
+
+/**
+ * @summary AI parlay builder (premium)
+ */
+export const BuildParlayBody = zod.object({
+  "legs": zod.array(zod.object({
+  "playerId": zod.number(),
+  "playerName": zod.string().optional(),
+  "statType": zod.string(),
+  "lineNumber": zod.number(),
+  "pick": zod.string().describe('over or under')
+}))
+})
+
+export const BuildParlayResponse = zod.object({
+  "overallConfidence": zod.number(),
+  "recommendation": zod.string(),
+  "legs": zod.array(zod.object({
+  "playerId": zod.number(),
+  "playerName": zod.string().optional(),
+  "statType": zod.string(),
+  "lineNumber": zod.number(),
+  "pick": zod.string(),
+  "confidence": zod.number(),
+  "hitRate": zod.number(),
+  "insight": zod.string().optional()
+})),
+  "analysis": zod.string(),
+  "warnings": zod.array(zod.string()).optional()
+})
+
+
+/**
+ * @summary AI matchup predictor (premium)
+ */
+export const PredictMatchupBody = zod.object({
+  "sport": zod.string(),
+  "homeTeam": zod.string().optional(),
+  "awayTeam": zod.string().optional(),
+  "homePlayerId": zod.number().optional(),
+  "awayPlayerId": zod.number().optional(),
+  "context": zod.string().optional()
+})
+
+export const PredictMatchupResponse = zod.object({
+  "prediction": zod.string(),
+  "confidence": zod.number(),
+  "analysis": zod.string(),
+  "keyFactors": zod.array(zod.string()).optional(),
+  "homeStats": zod.object({
+
+}).passthrough().optional(),
+  "awayStats": zod.object({
+
+}).passthrough().optional()
+})
+
+
+/**
+ * @summary List all users with tiers (admin)
+ */
+export const AdminListUsersQueryParams = zod.object({
+  "search": zod.coerce.string().optional(),
+  "tier": zod.coerce.string().optional()
+})
+
+export const AdminListUsersResponseItem = zod.object({
+  "id": zod.number().nullish(),
+  "userId": zod.string(),
+  "email": zod.string(),
+  "tier": zod.string().describe('free, premium, admin')
+})
+export const AdminListUsersResponse = zod.array(AdminListUsersResponseItem)
+
+
+/**
+ * @summary Update user tier (admin)
+ */
+export const AdminUpdateUserTierParams = zod.object({
+  "userId": zod.coerce.string()
+})
+
+export const AdminUpdateUserTierBody = zod.object({
+  "tier": zod.string()
+})
+
+export const AdminUpdateUserTierResponse = zod.object({
+  "id": zod.number().nullish(),
+  "userId": zod.string(),
+  "email": zod.string(),
+  "tier": zod.string().describe('free, premium, admin')
+})
+
+
+/**
+ * @summary List leagues (admin)
+ */
+export const AdminListLeaguesResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "displayName": zod.string(),
+  "sport": zod.string(),
+  "season": zod.string().nullish(),
+  "active": zod.boolean().optional(),
+  "oddsApiKey": zod.string().nullish()
+})
+export const AdminListLeaguesResponse = zod.array(AdminListLeaguesResponseItem)
+
+
+/**
+ * @summary Create league (admin)
+ */
+export const AdminCreateLeagueBody = zod.object({
+  "name": zod.string(),
+  "displayName": zod.string(),
+  "sport": zod.string(),
+  "season": zod.string().optional(),
+  "active": zod.boolean().optional(),
+  "oddsApiKey": zod.string().optional()
+})
+
+
+/**
+ * @summary Update league (admin)
+ */
+export const AdminUpdateLeagueParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const AdminUpdateLeagueBody = zod.object({
+  "name": zod.string(),
+  "displayName": zod.string(),
+  "sport": zod.string(),
+  "season": zod.string().optional(),
+  "active": zod.boolean().optional(),
+  "oddsApiKey": zod.string().optional()
+})
+
+export const AdminUpdateLeagueResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "displayName": zod.string(),
+  "sport": zod.string(),
+  "season": zod.string().nullish(),
+  "active": zod.boolean().optional(),
+  "oddsApiKey": zod.string().nullish()
+})
+
+
+/**
+ * @summary Delete league (admin)
+ */
+export const AdminDeleteLeagueParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+/**
+ * @summary List teams (admin)
+ */
+export const AdminListTeamsQueryParams = zod.object({
+  "leagueId": zod.coerce.number().optional()
+})
+
+export const AdminListTeamsResponseItem = zod.object({
+  "id": zod.number(),
+  "leagueId": zod.number(),
+  "name": zod.string(),
+  "abbreviation": zod.string().nullish(),
+  "city": zod.string().nullish(),
+  "conference": zod.string().nullish(),
+  "division": zod.string().nullish(),
+  "active": zod.boolean().optional()
+})
+export const AdminListTeamsResponse = zod.array(AdminListTeamsResponseItem)
+
+
+/**
+ * @summary Create team (admin)
+ */
+export const AdminCreateTeamBody = zod.object({
+  "leagueId": zod.number(),
+  "name": zod.string(),
+  "abbreviation": zod.string().optional(),
+  "city": zod.string().optional(),
+  "conference": zod.string().optional(),
+  "division": zod.string().optional(),
+  "active": zod.boolean().optional()
+})
+
+
+/**
+ * @summary Update team (admin)
+ */
+export const AdminUpdateTeamParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const AdminUpdateTeamBody = zod.object({
+  "leagueId": zod.number(),
+  "name": zod.string(),
+  "abbreviation": zod.string().optional(),
+  "city": zod.string().optional(),
+  "conference": zod.string().optional(),
+  "division": zod.string().optional(),
+  "active": zod.boolean().optional()
+})
+
+export const AdminUpdateTeamResponse = zod.object({
+  "id": zod.number(),
+  "leagueId": zod.number(),
+  "name": zod.string(),
+  "abbreviation": zod.string().nullish(),
+  "city": zod.string().nullish(),
+  "conference": zod.string().nullish(),
+  "division": zod.string().nullish(),
+  "active": zod.boolean().optional()
+})
+
+
+/**
+ * @summary Delete team (admin)
+ */
+export const AdminDeleteTeamParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+/**
+ * @summary Create player (admin)
+ */
+export const AdminCreatePlayerBody = zod.object({
+  "name": zod.string(),
+  "team": zod.string(),
+  "sport": zod.string(),
+  "position": zod.string(),
+  "jerseyNumber": zod.string().optional(),
+  "imageUrl": zod.string().optional(),
+  "activeStatus": zod.boolean().optional(),
+  "avgPoints": zod.number().optional(),
+  "avgRebounds": zod.number().optional(),
+  "avgAssists": zod.number().optional(),
+  "avgPassingYards": zod.number().optional(),
+  "avgRushingYards": zod.number().optional(),
+  "avgReceivingYards": zod.number().optional(),
+  "avgStrikeouts": zod.number().optional(),
+  "avgHits": zod.number().optional(),
+  "gamesPlayed": zod.number().optional()
+})
+
+
+/**
+ * @summary Update player (admin)
+ */
+export const AdminUpdatePlayerParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const AdminUpdatePlayerBody = zod.object({
+  "name": zod.string(),
+  "team": zod.string(),
+  "sport": zod.string(),
+  "position": zod.string(),
+  "jerseyNumber": zod.string().optional(),
+  "imageUrl": zod.string().optional(),
+  "activeStatus": zod.boolean().optional(),
+  "avgPoints": zod.number().optional(),
+  "avgRebounds": zod.number().optional(),
+  "avgAssists": zod.number().optional(),
+  "avgPassingYards": zod.number().optional(),
+  "avgRushingYards": zod.number().optional(),
+  "avgReceivingYards": zod.number().optional(),
+  "avgStrikeouts": zod.number().optional(),
+  "avgHits": zod.number().optional(),
+  "gamesPlayed": zod.number().optional()
+})
+
+export const AdminUpdatePlayerResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "team": zod.string(),
+  "sport": zod.string(),
+  "position": zod.string(),
+  "activeStatus": zod.boolean(),
+  "jerseyNumber": zod.string().nullish(),
+  "imageUrl": zod.string().nullish(),
+  "avgPoints": zod.number().nullish(),
+  "avgRebounds": zod.number().nullish(),
+  "avgAssists": zod.number().nullish(),
+  "avgPassingYards": zod.number().nullish(),
+  "avgRushingYards": zod.number().nullish(),
+  "avgReceivingYards": zod.number().nullish(),
+  "avgStrikeouts": zod.number().nullish(),
+  "avgHits": zod.number().nullish(),
+  "gamesPlayed": zod.number().nullish()
+})
+
+
+/**
+ * @summary Delete player (admin)
+ */
+export const AdminDeletePlayerParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+/**
+ * @summary Add or update a box score / game log (admin)
+ */
+export const AdminUpsertBoxScoreBody = zod.object({
+  "playerId": zod.number(),
+  "gameId": zod.number(),
+  "gameDate": zod.string(),
+  "opponent": zod.string(),
+  "homeAway": zod.string().optional(),
+  "minutesPlayed": zod.number().optional(),
+  "points": zod.number().optional(),
+  "rebounds": zod.number().optional(),
+  "assists": zod.number().optional(),
+  "steals": zod.number().optional(),
+  "blocks": zod.number().optional(),
+  "threePointersMade": zod.number().optional(),
+  "turnovers": zod.number().optional(),
+  "passingYards": zod.number().optional(),
+  "rushingYards": zod.number().optional(),
+  "receivingYards": zod.number().optional(),
+  "receptions": zod.number().optional(),
+  "passingTouchdowns": zod.number().optional(),
+  "hits": zod.number().optional(),
+  "homeRuns": zod.number().optional(),
+  "rbi": zod.number().optional(),
+  "strikeoutsAsPitcher": zod.number().optional(),
+  "inningsPitched": zod.number().optional()
+})
+
+
+/**
+ * @summary Bulk import players from CSV (admin)
+ */
+export const AdminImportPlayersCsvBody = zod.object({
+  "csvData": zod.string().describe('Raw CSV string')
+})
+
+export const AdminImportPlayersCsvResponse = zod.object({
+  "inserted": zod.number(),
+  "updated": zod.number(),
+  "errors": zod.number(),
+  "messages": zod.array(zod.string()).optional()
+})
+
+
+/**
+ * @summary Bulk import box scores from CSV (admin)
+ */
+export const AdminImportBoxScoresCsvBody = zod.object({
+  "csvData": zod.string().describe('Raw CSV string')
+})
+
+export const AdminImportBoxScoresCsvResponse = zod.object({
+  "inserted": zod.number(),
+  "updated": zod.number(),
+  "errors": zod.number(),
+  "messages": zod.array(zod.string()).optional()
+})
+
+
+/**
+ * @summary Recalculate all prop probabilities (admin)
+ */
+export const AdminRecalcPropsResponse = zod.object({
+  "inserted": zod.number(),
+  "updated": zod.number(),
+  "errors": zod.number(),
+  "messages": zod.array(zod.string()).optional()
 })
 
 
