@@ -77,6 +77,14 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
       </div>
 
       <nav className="flex-1 px-4 py-2 space-y-0.5 overflow-y-auto">
+        {/* Admin — pinned at the very top so it's always visible */}
+        {isAdmin && (
+          <>
+            <NavItem href="/admin" label="Admin Panel" icon={Shield} isActive={location === "/admin"} />
+            <div className="my-2 border-t border-border" />
+          </>
+        )}
+
         {/* Free nav */}
         {FREE_NAV.map((item) => (
           <NavItem
@@ -113,16 +121,6 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
               <p className="text-xs text-muted-foreground">Unlock live odds, AI parlay builder & matchup predictor</p>
             </div>
           </div>
-        )}
-
-        {/* Admin */}
-        {isAdmin && (
-          <>
-            <div className="pt-3 pb-1 px-3">
-              <p className="text-[10px] uppercase tracking-widest text-muted-foreground/60 font-semibold">Admin</p>
-            </div>
-            <NavItem href="/admin" label="Admin Panel" icon={Shield} isActive={location === "/admin"} />
-          </>
         )}
       </nav>
 
