@@ -3,13 +3,24 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: UrbanProps sports analytics and player props API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: players
+    description: Player operations
+  - name: games
+    description: Game operations
+  - name: props
+    description: Prop line operations
+  - name: dashboard
+    description: Dashboard and analytics
+  - name: saved
+    description: User saved players
+
 paths:
   /healthz:
     get:
@@ -24,6 +35,325 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /players:
+    get:
+      operationId: listPlayers
+      tags: [players]
+      summary: List players
+      parameters:
+        - name: sport
+          in: query
+          schema:
+            type: string
+        - name: team
+          in: query
+          schema:
+            type: string
+        - name: position
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: List of players
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Player"
+
+  /players/{id}:
+    get:
+      operationId: getPlayer
+      tags: [players]
+      summary: Get player by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Player
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+        "404":
+          description: Not found
+
+  /players/{id}/game-logs:
+    get:
+      operationId: getPlayerGameLogs
+      tags: [players]
+      summary: Get game logs for a player (last 20 games)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Game logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlayerGameLog"
+
+  /players/{id}/prop-lines:
+    get:
+      operationId: getPlayerPropLines
+      tags: [players]
+      summary: Get prop lines for a player
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Prop lines
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PropLine"
+
+  /players/{id}/trend/{statType}:
+    get:
+      operationId: getPlayerTrend
+      tags: [players]
+      summary: Get trend data for charts for a specific stat type
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: statType
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Trend data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerTrend"
+
+  /games:
+    get:
+      operationId: listGames
+      tags: [games]
+      summary: List games
+      parameters:
+        - name: sport
+          in: query
+          schema:
+            type: string
+        - name: team
+          in: query
+          schema:
+            type: string
+        - name: dateFrom
+          in: query
+          schema:
+            type: string
+        - name: dateTo
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of games
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Game"
+
+  /prop-lines:
+    get:
+      operationId: listPropLines
+      tags: [props]
+      summary: List all prop lines with filters
+      parameters:
+        - name: sport
+          in: query
+          schema:
+            type: string
+        - name: team
+          in: query
+          schema:
+            type: string
+        - name: statType
+          in: query
+          schema:
+            type: string
+        - name: minOverProb
+          in: query
+          schema:
+            type: number
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Prop lines
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PropLineWithPlayer"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get high-level dashboard stats by sport
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/top-props:
+    get:
+      operationId: getTopProps
+      tags: [dashboard]
+      summary: Get top trending prop lines (highest confidence)
+      parameters:
+        - name: sport
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Top props
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PropLineWithPlayer"
+
+  /dashboard/hot-players:
+    get:
+      operationId: getHotPlayers
+      tags: [dashboard]
+      summary: Get hot players (above threshold on recent games)
+      parameters:
+        - name: sport
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Hot players
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Player"
+
+  /saved-players:
+    get:
+      operationId: getSavedPlayers
+      tags: [saved]
+      summary: Get user's saved/favorite players
+      responses:
+        "200":
+          description: Saved players
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Player"
+    post:
+      operationId: savePlayer
+      tags: [saved]
+      summary: Save a player to favorites
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavePlayerInput"
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedPlayer"
+
+  /saved-players/{playerId}:
+    delete:
+      operationId: removeSavedPlayer
+      tags: [saved]
+      summary: Remove a player from favorites
+      parameters:
+        - name: playerId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Removed
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +364,287 @@ components:
       required:
         - status
 
+    Player:
+      type: object
+      required: [id, name, team, sport, position, activeStatus]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        team:
+          type: string
+        sport:
+          type: string
+          description: "NBA, NFL, MLB, WNBA"
+        position:
+          type: string
+        activeStatus:
+          type: boolean
+        jerseyNumber:
+          type: ["string", "null"]
+        imageUrl:
+          type: ["string", "null"]
+        avgPoints:
+          type: ["number", "null"]
+        avgRebounds:
+          type: ["number", "null"]
+        avgAssists:
+          type: ["number", "null"]
+        avgPassingYards:
+          type: ["number", "null"]
+        avgRushingYards:
+          type: ["number", "null"]
+        avgReceivingYards:
+          type: ["number", "null"]
+        avgStrikeouts:
+          type: ["number", "null"]
+        avgHits:
+          type: ["number", "null"]
+        gamesPlayed:
+          type: ["integer", "null"]
+
+    Game:
+      type: object
+      required: [id, sport, date, homeTeam, awayTeam]
+      properties:
+        id:
+          type: integer
+        sport:
+          type: string
+        date:
+          type: string
+        homeTeam:
+          type: string
+        awayTeam:
+          type: string
+        homeScore:
+          type: ["integer", "null"]
+        awayScore:
+          type: ["integer", "null"]
+        isCompleted:
+          type: boolean
+
+    PlayerGameLog:
+      type: object
+      required: [id, playerId, gameId, gameDate, opponent]
+      properties:
+        id:
+          type: integer
+        playerId:
+          type: integer
+        gameId:
+          type: integer
+        gameDate:
+          type: string
+        opponent:
+          type: string
+        homeAway:
+          type: string
+        minutesPlayed:
+          type: ["number", "null"]
+        # Basketball (NBA/WNBA)
+        points:
+          type: ["number", "null"]
+        rebounds:
+          type: ["number", "null"]
+        assists:
+          type: ["number", "null"]
+        steals:
+          type: ["number", "null"]
+        blocks:
+          type: ["number", "null"]
+        threePointersMade:
+          type: ["number", "null"]
+        fieldGoalAttempts:
+          type: ["number", "null"]
+        fieldGoalsMade:
+          type: ["number", "null"]
+        turnovers:
+          type: ["number", "null"]
+        # NFL stats
+        passingYards:
+          type: ["number", "null"]
+        passingTouchdowns:
+          type: ["number", "null"]
+        rushingYards:
+          type: ["number", "null"]
+        rushingTouchdowns:
+          type: ["number", "null"]
+        receivingYards:
+          type: ["number", "null"]
+        receptions:
+          type: ["number", "null"]
+        receivingTouchdowns:
+          type: ["number", "null"]
+        interceptions:
+          type: ["number", "null"]
+        # MLB stats
+        atBats:
+          type: ["number", "null"]
+        hits:
+          type: ["number", "null"]
+        homeRuns:
+          type: ["number", "null"]
+        rbi:
+          type: ["number", "null"]
+        strikeoutsAsHitter:
+          type: ["number", "null"]
+        walks:
+          type: ["number", "null"]
+        inningsPitched:
+          type: ["number", "null"]
+        strikeoutsAsPitcher:
+          type: ["number", "null"]
+        earnedRuns:
+          type: ["number", "null"]
+
+    PropLine:
+      type: object
+      required: [id, playerId, statType, lineNumber, calculatedOverProb, calculatedUnderProb, hitRateLast5, hitRateLast10, hitRateLast20]
+      properties:
+        id:
+          type: integer
+        playerId:
+          type: integer
+        statType:
+          type: string
+        lineNumber:
+          type: number
+        calculatedOverProb:
+          type: number
+          description: Percentage 0-100
+        calculatedUnderProb:
+          type: number
+          description: Percentage 0-100
+        hitRateLast5:
+          type: number
+          description: Hit rate over last 5 games (0-1)
+        hitRateLast10:
+          type: number
+          description: Hit rate over last 10 games (0-1)
+        hitRateLast20:
+          type: number
+          description: Hit rate over last 20 games (0-1)
+        avgStatValue:
+          type: ["number", "null"]
+        confidence:
+          type: string
+          description: "HIGH, MEDIUM, LOW"
+        updatedAt:
+          type: string
+
+    PropLineWithPlayer:
+      type: object
+      required: [id, playerId, statType, lineNumber, calculatedOverProb, calculatedUnderProb, hitRateLast5, hitRateLast10, hitRateLast20, player]
+      properties:
+        id:
+          type: integer
+        playerId:
+          type: integer
+        statType:
+          type: string
+        lineNumber:
+          type: number
+        calculatedOverProb:
+          type: number
+        calculatedUnderProb:
+          type: number
+        hitRateLast5:
+          type: number
+        hitRateLast10:
+          type: number
+        hitRateLast20:
+          type: number
+        avgStatValue:
+          type: ["number", "null"]
+        confidence:
+          type: string
+        updatedAt:
+          type: string
+        player:
+          $ref: "#/components/schemas/Player"
+
+    PlayerTrend:
+      type: object
+      required: [playerId, statType, lineNumber, dataPoints]
+      properties:
+        playerId:
+          type: integer
+        statType:
+          type: string
+        lineNumber:
+          type: number
+        dataPoints:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrendDataPoint"
+        average:
+          type: number
+        overRate:
+          type: number
+
+    TrendDataPoint:
+      type: object
+      required: [gameDate, opponent, value]
+      properties:
+        gameDate:
+          type: string
+        opponent:
+          type: string
+        value:
+          type: number
+        isOver:
+          type: boolean
+
+    DashboardSummary:
+      type: object
+      required: [totalPlayers, totalGames, totalProps, sportBreakdown]
+      properties:
+        totalPlayers:
+          type: integer
+        totalGames:
+          type: integer
+        totalProps:
+          type: integer
+        sportBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/SportBreakdown"
+        highConfidenceCount:
+          type: integer
+        topStatTypes:
+          type: array
+          items:
+            type: string
+
+    SportBreakdown:
+      type: object
+      required: [sport, playerCount, propCount, avgOverProb]
+      properties:
+        sport:
+          type: string
+        playerCount:
+          type: integer
+        propCount:
+          type: integer
+        avgOverProb:
+          type: number
+
+    SavePlayerInput:
+      type: object
+      required: [playerId]
+      properties:
+        playerId:
+          type: integer
+
+    SavedPlayer:
+      type: object
+      required: [id, userId, playerId]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+        playerId:
+          type: integer
