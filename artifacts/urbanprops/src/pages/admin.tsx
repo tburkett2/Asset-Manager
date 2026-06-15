@@ -3,7 +3,7 @@ import {
   useAdminListUsers, useAdminUpdateUserTier,
   useAdminListLeagues, useAdminCreateLeague, useAdminDeleteLeague,
   useAdminListTeams, useAdminCreateTeam, useAdminDeleteTeam,
-  useAdminCreatePlayer, useAdminDeletePlayer,
+  useAdminCreatePlayer, useAdminDeletePlayer, useAdminUpdatePlayer,
   useAdminImportPlayersCsv, useAdminImportBoxScoresCsv, useAdminImportScheduleCsv,
   useAdminRecalcProps, useRefreshOdds,
   useAdminAiSeedPreview, useAdminAiSeedCommit,
@@ -24,6 +24,7 @@ import {
   Shield, Users, Building2, Trophy, Upload, RefreshCw,
   Trash2, Plus, ChevronDown, Database, Activity, Sparkles, CheckCircle2, GitMerge,
   Link, UserPlus, UserCheck, UserMinus, AlertCircle, CloudDownload, Loader2,
+  Image, Check, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -110,7 +111,10 @@ function PlayersTab() {
   const { data: players = [], isLoading } = useListPlayers({});
   const { mutateAsync: createPlayer, isPending: creating } = useAdminCreatePlayer();
   const { mutateAsync: deletePlayer } = useAdminDeletePlayer();
+  const { mutateAsync: updatePlayer, isPending: updatingPhoto } = useAdminUpdatePlayer();
   const [form, setForm] = useState({ name: "", team: "", sport: "NBA", position: "" });
+  const [editPhotoId, setEditPhotoId] = useState<number | null>(null);
+  const [photoUrl, setPhotoUrl] = useState("");
 
   const handleCreate = async () => {
     if (!form.name || !form.team || !form.position) { toast({ title: "Fill all fields", variant: "destructive" }); return; }
@@ -128,6 +132,20 @@ function PlayersTab() {
       await deletePlayer({ id });
       qc.invalidateQueries({ queryKey: ["/api/players"] });
       toast({ title: "Player deleted" });
+    } catch (e: any) { toast({ title: "Failed", description: e?.message, variant: "destructive" }); }
+  };
+
+  const openPhotoEdit = (p: any) => {
+    setEditPhotoId(p.id);
+    setPhotoUrl(p.imageUrl ?? "");
+  };
+
+  const handleSavePhoto = async (p: any) => {
+    try {
+      await updatePlayer({ id: p.id, data: { name: p.name, team: p.team, sport: p.sport, position: p.position, activeStatus: p.activeStatus, imageUrl: photoUrl || undefined } });
+      qc.invalidateQueries({ queryKey: ["/api/players"] });
+      setEditPhotoId(null);
+      toast({ title: "Photo URL saved" });
     } catch (e: any) { toast({ title: "Failed", description: e?.message, variant: "destructive" }); }
   };
 
@@ -154,16 +172,46 @@ function PlayersTab() {
       {isLoading ? (
         <div className="space-y-2">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="h-12 bg-muted/30 rounded animate-pulse" />)}</div>
       ) : (
-        <div className="space-y-1 max-h-96 overflow-y-auto">
+        <div className="space-y-1 max-h-[32rem] overflow-y-auto">
           {(players as any[]).map((p: any) => (
-            <div key={p.id} className="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-muted/30 group">
-              <div className="flex-1 min-w-0">
-                <span className="text-sm font-medium text-foreground">{p.name}</span>
-                <span className="text-xs text-muted-foreground ml-2">{p.team} · {p.sport} · {p.position}</span>
+            <div key={p.id} className="rounded-lg hover:bg-muted/30 group">
+              <div className="flex items-center gap-3 px-3 py-2">
+                <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
+                  {p.imageUrl
+                    ? <img src={p.imageUrl} alt={p.name} className="w-full h-full object-cover" />
+                    : <Users className="w-4 h-4 text-muted-foreground" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <span className="text-sm font-medium text-foreground">{p.name}</span>
+                  <span className="text-xs text-muted-foreground ml-2">{p.team} · {p.sport} · {p.position}</span>
+                </div>
+                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all">
+                  <button onClick={() => editPhotoId === p.id ? setEditPhotoId(null) : openPhotoEdit(p)} className="text-muted-foreground hover:text-primary p-1 rounded" title="Edit photo URL">
+                    <Image className="w-3.5 h-3.5" />
+                  </button>
+                  <button onClick={() => handleDelete(p.id, p.name)} className="text-rose-400 hover:text-rose-300 p-1 rounded">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
-              <button onClick={() => handleDelete(p.id, p.name)} className="opacity-0 group-hover:opacity-100 text-rose-400 hover:text-rose-300 transition-all">
-                <Trash2 className="w-4 h-4" />
-              </button>
+              {editPhotoId === p.id && (
+                <div className="px-3 pb-2 flex items-center gap-2">
+                  <Input
+                    placeholder="https://example.com/player.jpg"
+                    value={photoUrl}
+                    onChange={(e) => setPhotoUrl(e.target.value)}
+                    className="h-7 text-xs font-mono flex-1"
+                    autoFocus
+                    onKeyDown={(e) => { if (e.key === "Enter") handleSavePhoto(p); if (e.key === "Escape") setEditPhotoId(null); }}
+                  />
+                  <button onClick={() => handleSavePhoto(p)} disabled={updatingPhoto} className="text-primary hover:text-primary/80 p-1 rounded disabled:opacity-50">
+                    <Check className="w-4 h-4" />
+                  </button>
+                  <button onClick={() => setEditPhotoId(null)} className="text-muted-foreground hover:text-foreground p-1 rounded">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>

@@ -8,17 +8,20 @@ import {
   useRemoveSavedPlayer,
   useGetSavedPlayers,
   getGetSavedPlayersQueryKey,
+  useAdminUpdatePlayer,
 } from "@workspace/api-client-react";
 import { useState } from "react";
 import { Link } from "wouter";
 import {
   ArrowLeft, Bookmark, BookmarkCheck, TrendingUp, TrendingDown,
-  Users, Activity, ChevronRight,
+  Users, Activity, ChevronRight, Pencil, Check, X,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useMyRole } from "@/hooks/useMyRole";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import {
@@ -208,6 +211,19 @@ export default function PlayerDetail() {
   });
 
   const isSaved = savedPlayers?.some((p: any) => p.id === playerId);
+  const { isAdmin } = useMyRole();
+  const { mutateAsync: updatePlayer, isPending: savingPhoto } = useAdminUpdatePlayer();
+  const [editingPhoto, setEditingPhoto] = useState(false);
+  const [photoInput, setPhotoInput] = useState("");
+
+  const handleSavePhoto = async () => {
+    if (!player) return;
+    try {
+      await updatePlayer({ id: playerId, data: { name: (player as any).name, team: (player as any).team, sport: (player as any).sport, position: (player as any).position, activeStatus: (player as any).activeStatus ?? true, imageUrl: photoInput || undefined } });
+      queryClient.invalidateQueries({ queryKey: ["/api/players", playerId] });
+      setEditingPhoto(false);
+    } catch { /* silent — server will respond */ }
+  };
 
   const activeStat = selectedStat ?? propLines?.[0]?.statType ?? null;
 
@@ -244,11 +260,40 @@ export default function PlayerDetail() {
       {/* Player header */}
       <div className="rounded-xl border border-border bg-card p-6 flex items-start justify-between gap-4">
         <div className="flex items-start gap-4">
-          <div className="w-16 h-16 rounded-xl bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
-            {(player as any).imageUrl ? (
-              <img src={(player as any).imageUrl} alt={player.name} className="w-full h-full object-cover" />
-            ) : (
-              <Users className="w-8 h-8 text-muted-foreground" />
+          <div className="flex-shrink-0 space-y-1">
+            <div className="relative w-16 h-16 rounded-xl bg-muted flex items-center justify-center overflow-hidden group/avatar">
+              {(player as any).imageUrl ? (
+                <img src={(player as any).imageUrl} alt={player.name} className="w-full h-full object-cover" />
+              ) : (
+                <Users className="w-8 h-8 text-muted-foreground" />
+              )}
+              {isAdmin && (
+                <button
+                  onClick={() => { setEditingPhoto((v) => !v); setPhotoInput((player as any).imageUrl ?? ""); }}
+                  className="absolute inset-0 bg-black/50 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center rounded-xl"
+                  title="Edit photo URL"
+                >
+                  <Pencil className="w-4 h-4 text-white" />
+                </button>
+              )}
+            </div>
+            {isAdmin && editingPhoto && (
+              <div className="flex items-center gap-1 w-48">
+                <Input
+                  value={photoInput}
+                  onChange={(e) => setPhotoInput(e.target.value)}
+                  placeholder="Image URL…"
+                  className="h-6 text-[11px] font-mono px-2"
+                  autoFocus
+                  onKeyDown={(e) => { if (e.key === "Enter") handleSavePhoto(); if (e.key === "Escape") setEditingPhoto(false); }}
+                />
+                <button onClick={handleSavePhoto} disabled={savingPhoto} className="text-primary hover:text-primary/80 flex-shrink-0 disabled:opacity-50">
+                  <Check className="w-3.5 h-3.5" />
+                </button>
+                <button onClick={() => setEditingPhoto(false)} className="text-muted-foreground hover:text-foreground flex-shrink-0">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             )}
           </div>
           <div>
