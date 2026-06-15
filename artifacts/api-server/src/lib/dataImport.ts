@@ -643,18 +643,19 @@ async function importEspnBoxScores(
 
               const get = (k: string) => parseNum(rawStats[idxMap[k]]);
               const minsRaw = rawStats[idxMap["minutes"]];
-              const [fgMade, fgAtt] = parseFraction(rawStats[idxMap["fg"]]);
-              const [threeMade] = parseFraction(rawStats[idxMap["3pt"]]);
+              // ESPN summary API uses full key names (not the short scoreboard names)
+              const [fgMade, fgAtt] = parseFraction(rawStats[idxMap["fieldGoalsMade-fieldGoalsAttempted"]]);
+              const [threeMade] = parseFraction(rawStats[idxMap["threePointFieldGoalsMade-threePointFieldGoalsAttempted"]]);
 
               allLogs.push({
                 playerId, gameId: game.id, gameDate: game.date, opponent, homeAway,
                 minutesPlayed:      parseMins(minsRaw),
-                points:             get("pts"),
-                rebounds:           get("reb"),
-                assists:            get("ast"),
-                steals:             get("stl"),
-                blocks:             get("blk"),
-                turnovers:          get("to"),
+                points:             get("points"),
+                rebounds:           get("rebounds"),
+                assists:            get("assists"),
+                steals:             get("steals"),
+                blocks:             get("blocks"),
+                turnovers:          get("turnovers"),
                 threePointersMade:  threeMade,
                 fieldGoalsMade:     fgMade,
                 fieldGoalAttempts:  fgAtt,
@@ -722,9 +723,14 @@ export async function importNflBoxScores(fromDate?: string, gameLimit = 10): Pro
           const opponent = isHome ? game.awayTeam : game.homeTeam;
 
           for (const stat of group.statistics ?? []) {
-            const statType: string = stat.type?.abbreviation?.toLowerCase() ?? "";
             const keys: string[] = stat.keys ?? [];
             const idxMap: Record<string, number> = Object.fromEntries(keys.map((k, i) => [k, i]));
+
+            // ESPN NFL summary returns null type.abbreviation — detect stat group by key presence
+            const isPassing   = "passingYards" in idxMap;
+            const isRushing   = "rushingYards" in idxMap;
+            const isReceiving = "receivingYards" in idxMap;
+            if (!isPassing && !isRushing && !isReceiving) continue;
 
             for (const ath of stat.athletes ?? []) {
               const athlete = ath.athlete;
@@ -740,14 +746,14 @@ export async function importNflBoxScores(fromDate?: string, gameLimit = 10): Pro
               const row = playerStats.get(playerId)!;
               const get = (k: string) => parseNum(rawStats[idxMap[k]]);
 
-              if (statType === "pass") {
+              if (isPassing) {
                 row.passingYards        = get("passingYards");
                 row.passingTouchdowns   = get("passingTouchdowns");
                 row.interceptions       = get("interceptions");
-              } else if (statType === "rush") {
+              } else if (isRushing) {
                 row.rushingYards        = get("rushingYards");
                 row.rushingTouchdowns   = get("rushingTouchdowns");
-              } else if (statType === "rec") {
+              } else if (isReceiving) {
                 row.receivingYards      = get("receivingYards");
                 row.receivingTouchdowns = get("receivingTouchdowns");
                 row.receptions          = get("receptions");
