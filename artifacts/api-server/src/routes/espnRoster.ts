@@ -93,6 +93,35 @@ const ESPN_NFL_SLUG_TO_SLEEPER: Record<string, string> = {
   lv: "LV", nyg: "NYG", nyj: "NYJ", no: "NO", sea: "SEA", det: "DET",
 };
 
+// ─── WNBA — Sleeper API (public, no key, cloud-friendly) ──────────────────────
+// Sleeper WNBA data is ~690KB. ESPN WNBA abbreviations differ from Sleeper's codes
+// so we need an explicit mapping for every team.
+const ESPN_WNBA_SLUG_TO_SLEEPER: Record<string, string> = {
+  // ESPN abbr / URL slug  →  Sleeper team code
+  atl: "ATL",   // Atlanta Dream
+  chi: "CHI",   // Chicago Sky
+  con: "CON",   // Connecticut Sun
+  dal: "DAL",   // Dallas Wings
+  gs:  "GSV",   // Golden State Valkyries  (ESPN: GS, Sleeper: GSV)
+  gsv: "GSV",
+  ind: "IND",   // Indiana Fever
+  la:  "LAS",   // Los Angeles Sparks      (ESPN: LA, Sleeper: LAS)
+  las: "LAS",
+  lv:  "LVA",   // Las Vegas Aces          (ESPN: LV, Sleeper: LVA)
+  lva: "LVA",
+  min: "MIN",   // Minnesota Lynx
+  ny:  "NYL",   // New York Liberty        (ESPN: NY, Sleeper: NYL)
+  nyl: "NYL",
+  phx: "PHO",   // Phoenix Mercury         (ESPN: PHX, Sleeper: PHO)
+  pho: "PHO",
+  por: "PDX",   // Portland Fire           (ESPN: POR, Sleeper: PDX)
+  pdx: "PDX",
+  sea: "SEA",   // Seattle Storm
+  tor: "TOR",   // Toronto Tempo
+  wsh: "WAS",   // Washington Mystics      (ESPN: WSH, Sleeper: WAS)
+  was: "WAS",
+};
+
 async function fetchNflRoster(teamRef: string, teamNameHint: string): Promise<FetchResult> {
   const teamAbbrGuess =
     ESPN_NFL_SLUG_TO_SLEEPER[teamRef.toLowerCase()] ?? teamRef.toUpperCase();
@@ -122,7 +151,36 @@ async function fetchNflRoster(teamRef: string, teamNameHint: string): Promise<Fe
   };
 }
 
-// ─── NBA / WNBA — ESPN site API (full browser headers) ────────────────────────
+async function fetchWnbaRoster(teamRef: string, teamNameHint: string): Promise<FetchResult> {
+  const teamAbbrGuess =
+    ESPN_WNBA_SLUG_TO_SLEEPER[teamRef.toLowerCase()] ?? teamRef.toUpperCase();
+
+  const res = await fetch("https://api.sleeper.app/v1/players/wnba", {
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) throw new Error(`Sleeper WNBA API returned ${res.status}`);
+  const allPlayers = (await res.json()) as Record<string, any>;
+
+  const roster = Object.values(allPlayers).filter(
+    (p: any) => p.team === teamAbbrGuess && p.active && p.full_name
+  );
+  if (!roster.length)
+    throw new Error(
+      `No active WNBA players found for team "${teamAbbrGuess}". Check the URL slug or try the team abbreviation directly.`
+    );
+
+  return {
+    teamName: teamNameHint,
+    teamAbbr: teamAbbrGuess,
+    players: roster.map((p: any) => ({
+      name:     p.full_name ?? "",
+      jersey:   p.number != null ? String(p.number) : "",
+      position: p.position ?? "",
+    })),
+  };
+}
+
+// ─── NBA — ESPN site API (full browser headers) ────────────────────────────────
 
 const ESPN_BROWSER_HEADERS = {
   "User-Agent":      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
@@ -189,8 +247,10 @@ async function fetchRosterForUrl(url: string): Promise<{ dbSport: string } & Fet
     result = await fetchMlbRoster(teamRef, teamNameHint);
   } else if (sport === "nfl") {
     result = await fetchNflRoster(teamRef, teamNameHint);
+  } else if (sport === "wnba") {
+    result = await fetchWnbaRoster(teamRef, teamNameHint);
   } else {
-    // nba | wnba — ESPN site API
+    // nba — ESPN site API
     result = await fetchEspnRoster(espnSport, espnLeague, teamRef, teamNameHint);
   }
   return { ...result, dbSport };
