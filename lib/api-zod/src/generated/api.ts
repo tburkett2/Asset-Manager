@@ -1349,6 +1349,10 @@ export const AdminImportLiveScheduleParams = zod.object({
   "sport": zod.coerce.string()
 })
 
+export const AdminImportLiveScheduleBody = zod.object({
+  "fromDate": zod.string().optional().describe('Import games on or after this date (YYYY-MM-DD). Defaults to the sport\'s built-in window if omitted.')
+})
+
 export const AdminImportLiveScheduleResponse = zod.object({
   "sport": zod.string(),
   "type": zod.string(),

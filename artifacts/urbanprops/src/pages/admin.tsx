@@ -374,6 +374,7 @@ function LiveImportTab() {
   const { mutateAsync: importAllMut, isPending: loadingAll } = useAdminImportAll();
 
   const [activeSport, setActiveSport] = useState<Sport>("MLB");
+  const [scheduleFromDate, setScheduleFromDate] = useState("");
 
   const handleImportPlayers = async (sport: Sport) => {
     try {
@@ -387,9 +388,13 @@ function LiveImportTab() {
 
   const handleImportSchedule = async (sport: Sport) => {
     try {
-      const r = await importSchedule({ sport }) as LiveImportResult;
+      const r = await importSchedule({
+        sport,
+        data: scheduleFromDate ? { fromDate: scheduleFromDate } : undefined,
+      }) as LiveImportResult;
       setResults(prev => [r, ...prev.filter(x => !(x.sport === r.sport && x.type === r.type))]);
-      toast({ title: `${sport} schedule: ${r.synced} synced${r.errors ? `, ${r.errors} errors` : ""}` });
+      const dateNote = scheduleFromDate ? ` from ${scheduleFromDate}` : "";
+      toast({ title: `${sport} schedule${dateNote}: ${r.synced} synced${r.errors ? `, ${r.errors} errors` : ""}` });
     } catch (e: any) {
       toast({ title: "Import failed", description: e?.message, variant: "destructive" });
     }
@@ -453,6 +458,25 @@ function LiveImportTab() {
             </button>
           ))}
         </div>
+        {/* Schedule from-date filter */}
+        <div className="flex items-center gap-3 py-2 border-t border-border">
+          <label className="text-xs text-muted-foreground whitespace-nowrap">Schedule from date</label>
+          <Input
+            type="date"
+            value={scheduleFromDate}
+            onChange={(e) => setScheduleFromDate(e.target.value)}
+            className="h-8 text-xs w-40"
+          />
+          {scheduleFromDate && (
+            <button
+              onClick={() => setScheduleFromDate("")}
+              className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Clear (use default window)
+            </button>
+          )}
+        </div>
+
         <div className="flex gap-3">
           <Button
             size="sm"
@@ -472,7 +496,7 @@ function LiveImportTab() {
             className="gap-2"
           >
             {loadingSchedule ? <Loader2 className="w-3 h-3 animate-spin" /> : <Activity className="w-3 h-3" />}
-            {loadingSchedule ? "Importing…" : `${activeSport} Schedule`}
+            {loadingSchedule ? "Importing…" : `${activeSport} Schedule${scheduleFromDate ? ` from ${scheduleFromDate}` : ""}`}
           </Button>
         </div>
         {activeSport === "NBA" && (

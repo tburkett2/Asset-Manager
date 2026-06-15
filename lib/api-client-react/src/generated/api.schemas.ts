@@ -415,6 +415,11 @@ export interface ScheduleImportInput {
   defaultSport?: string;
 }
 
+export interface LiveScheduleImportOptions {
+  /** Import games on or after this date (YYYY-MM-DD). Defaults to the sport's built-in window if omitted. */
+  fromDate?: string;
+}
+
 export interface ImportResult {
   inserted: number;
   updated: number;

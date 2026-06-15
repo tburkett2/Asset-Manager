@@ -962,6 +962,12 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveScheduleImportOptions"
       responses:
         "200":
           description: Import result
@@ -1865,6 +1871,13 @@ components:
         defaultSport:
           type: string
           description: "Fallback sport (NBA/NFL/MLB/WNBA) for CSVs that have no sport column"
+
+    LiveScheduleImportOptions:
+      type: object
+      properties:
+        fromDate:
+          type: string
+          description: "Import games on or after this date (YYYY-MM-DD). Defaults to the sport's built-in window if omitted."
 
     ImportResult:
       type: object

@@ -5,6 +5,7 @@ import {
   importMlbSchedule, importNflSchedule, importNbaSchedule, importWnbaSchedule,
   importAll,
 } from "../lib/dataImport";
+import { AdminImportLiveScheduleBody } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
@@ -21,11 +22,14 @@ router.post("/admin/import/players/:sport", requireAdmin, async (req, res): Prom
 
 router.post("/admin/import/schedule/:sport", requireAdmin, async (req, res): Promise<void> => {
   const sport = (req.params["sport"] as string).toUpperCase();
+  const opts = AdminImportLiveScheduleBody.safeParse(req.body ?? {});
+  const fromDate = opts.success ? opts.data.fromDate : undefined;
+
   switch (sport) {
-    case "MLB":  res.json(await importMlbSchedule());  return;
-    case "NFL":  res.json(await importNflSchedule());  return;
-    case "NBA":  res.json(await importNbaSchedule());  return;
-    case "WNBA": res.json(await importWnbaSchedule()); return;
+    case "MLB":  res.json(await importMlbSchedule(fromDate));  return;
+    case "NFL":  res.json(await importNflSchedule(fromDate));  return;
+    case "NBA":  res.json(await importNbaSchedule(fromDate));  return;
+    case "WNBA": res.json(await importWnbaSchedule(fromDate)); return;
     default:     res.status(400).json({ error: `Unknown sport: ${sport}. Valid: MLB, NFL, NBA, WNBA` }); return;
   }
 });

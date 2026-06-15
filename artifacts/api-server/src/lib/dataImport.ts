@@ -122,13 +122,13 @@ export async function importMlbPlayers(): Promise<SportImportResult> {
   }
 }
 
-export async function importMlbSchedule(): Promise<SportImportResult> {
+export async function importMlbSchedule(fromDate?: string): Promise<SportImportResult> {
   let errors = 0;
   try {
     const teamMap = await getMlbTeamMap();
     const today = new Date();
-    const start = new Date(today); start.setDate(today.getDate() - 30);
-    const end   = new Date(today); end.setDate(today.getDate() + 90);
+    const start = fromDate ? new Date(fromDate) : (() => { const d = new Date(today); d.setDate(today.getDate() - 30); return d; })();
+    const end   = new Date(start); end.setDate(start.getDate() + 365);
 
     const res = await fetch(
       `https://statsapi.mlb.com/api/v1/schedule?sportId=1&startDate=${formatDate(start)}&endDate=${formatDate(end)}&gameTypes=R,P,S`,
@@ -197,7 +197,7 @@ export async function importNflPlayers(): Promise<SportImportResult> {
   }
 }
 
-export async function importNflSchedule(): Promise<SportImportResult> {
+export async function importNflSchedule(fromDate?: string): Promise<SportImportResult> {
   let errors = 0;
   const rows: any[] = [];
   try {
@@ -235,7 +235,8 @@ export async function importNflSchedule(): Promise<SportImportResult> {
       } catch { errors++; }
     }
 
-    const synced = await upsertGames(rows);
+    const filtered = fromDate ? rows.filter((r) => r.date >= fromDate) : rows;
+    const synced = await upsertGames(filtered);
     return { sport: "NFL", type: "schedule", synced, errors };
   } catch (e: any) {
     return { sport: "NFL", type: "schedule", synced: 0, errors: errors + 1, message: e.message };
@@ -326,7 +327,8 @@ export async function importWnbaPlayers(): Promise<SportImportResult> {
 async function importEspnSchedule(
   espnSport: string,
   espnLeague: string,
-  dbSport: string
+  dbSport: string,
+  fromDate?: string
 ): Promise<SportImportResult> {
   let errors = 0;
   const rows: any[] = [];
@@ -334,12 +336,26 @@ async function importEspnSchedule(
 
   try {
     const today = new Date();
-    // Sample every ~2 weeks from 30 days ago to 120 days ahead
-    const offsets = [-30, -15, 0, 15, 30, 45, 60, 75, 90, 105, 120];
-    const datesToFetch = offsets.map(o => {
-      const d = new Date(today); d.setDate(today.getDate() + o);
-      return espnDateStr(d);
-    });
+    let datesToFetch: string[];
+
+    if (fromDate) {
+      // Sample every 3 days from fromDate up to 180 days ahead
+      const start = new Date(fromDate);
+      const end = new Date(start); end.setDate(start.getDate() + 180);
+      datesToFetch = [];
+      const cur = new Date(start);
+      while (cur <= end) {
+        datesToFetch.push(espnDateStr(cur));
+        cur.setDate(cur.getDate() + 3);
+      }
+    } else {
+      // Default: sample every ~2 weeks from 30 days ago to 120 days ahead
+      const offsets = [-30, -15, 0, 15, 30, 45, 60, 75, 90, 105, 120];
+      datesToFetch = offsets.map(o => {
+        const d = new Date(today); d.setDate(today.getDate() + o);
+        return espnDateStr(d);
+      });
+    }
 
     for (const dateStr of datesToFetch) {
       try {
@@ -385,12 +401,12 @@ async function importEspnSchedule(
   }
 }
 
-export async function importNbaSchedule(): Promise<SportImportResult> {
-  return importEspnSchedule("basketball", "nba", "NBA");
+export async function importNbaSchedule(fromDate?: string): Promise<SportImportResult> {
+  return importEspnSchedule("basketball", "nba", "NBA", fromDate);
 }
 
-export async function importWnbaSchedule(): Promise<SportImportResult> {
-  return importEspnSchedule("basketball", "wnba", "WNBA");
+export async function importWnbaSchedule(fromDate?: string): Promise<SportImportResult> {
+  return importEspnSchedule("basketball", "wnba", "WNBA", fromDate);
 }
 
 // ─── Import all ───────────────────────────────────────────────────────────────

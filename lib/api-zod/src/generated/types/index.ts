@@ -55,6 +55,7 @@ export * from './listPlayersParams';
 export * from './listPropLinesParams';
 export * from './liveImportAllResult';
 export * from './liveImportResult';
+export * from './liveScheduleImportOptions';
 export * from './matchupInput';
 export * from './matchupResult';
 export * from './matchupResultAwayStats';
