@@ -563,9 +563,12 @@ function ImportTab() {
 
       <div className="bg-card border border-border rounded-xl p-4 space-y-3">
         <h4 className="text-sm font-semibold text-foreground">Import Schedule (CSV)</h4>
-        <p className="text-xs text-muted-foreground">Required columns: sport, date, homeTeam, awayTeam · Optional: externalId, homeScore, awayScore, isCompleted, status, venue, startTime · Rows with externalId will upsert; without will insert new.</p>
+        <p className="text-xs text-muted-foreground">
+          Required: <span className="font-mono text-foreground">sport, date, homeTeam, awayTeam</span> · Optional: <span className="font-mono text-foreground">time, location, status, homeScore, awayScore, isCompleted</span><br />
+          Same game (sport + date + teams) auto-merges — safe to re-import with updates.
+        </p>
         <Textarea
-          placeholder={"sport,date,homeTeam,awayTeam,venue,status\nNBA,2025-01-15,LAL,GSW,Crypto.com Arena,scheduled\nNFL,2025-09-08,KC,BAL,Arrowhead Stadium,scheduled"}
+          placeholder={"sport,date,time,homeTeam,awayTeam,location\nNBA,2025-01-15,19:30,LAL,GSW,Crypto.com Arena\nNFL,2025-09-08,20:00,KC,BAL,Arrowhead Stadium"}
           value={scheduleCsv}
           onChange={(e) => setScheduleCsv(e.target.value)}
           className="font-mono text-xs h-36 resize-none"

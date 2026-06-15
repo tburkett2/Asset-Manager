@@ -1,4 +1,4 @@
-import { pgTable, text, serial, boolean, integer, timestamp, date } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, boolean, integer, timestamp, date, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -16,7 +16,9 @@ export const gamesTable = pgTable("games", {
   venue: text("venue"),
   startTime: timestamp("start_time", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  uniqueIndex("games_sport_date_teams_uniq").on(t.sport, t.date, t.homeTeam, t.awayTeam),
+]);
 
 export const insertGameSchema = createInsertSchema(gamesTable).omit({ id: true, createdAt: true });
 export type InsertGame = z.infer<typeof insertGameSchema>;
