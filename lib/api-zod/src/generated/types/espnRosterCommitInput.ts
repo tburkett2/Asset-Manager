@@ -6,7 +6,7 @@
  * OpenAPI spec version: 0.2.0
  */
 
-export interface AdminEspnRosterCommitBody {
+export interface EspnRosterCommitInput {
   url: string;
   dbTeamName?: string | null;
   confirmDeactivate?: boolean;

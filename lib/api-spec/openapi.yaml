@@ -825,7 +825,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AdminEspnRosterPreviewBody"
+              $ref: "#/components/schemas/EspnRosterPreviewInput"
       responses:
         "200":
           description: Preview of roster sync changes
@@ -844,7 +844,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AdminEspnRosterCommitBody"
+              $ref: "#/components/schemas/EspnRosterCommitInput"
       responses:
         "200":
           description: Commit result
@@ -2051,7 +2051,7 @@ components:
           items:
             type: object
 
-    AdminEspnRosterPreviewBody:
+    EspnRosterPreviewInput:
       type: object
       required: [url]
       properties:
@@ -2125,7 +2125,7 @@ components:
         counts:
           $ref: "#/components/schemas/EspnRosterCounts"
 
-    AdminEspnRosterCommitBody:
+    EspnRosterCommitInput:
       type: object
       required: [url]
       properties:

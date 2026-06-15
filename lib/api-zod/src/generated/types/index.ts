@@ -6,8 +6,6 @@
  * OpenAPI spec version: 0.2.0
  */
 
-export * from './adminEspnRosterCommitBody';
-export * from './adminEspnRosterPreviewBody';
 export * from './adminListTeamsParams';
 export * from './adminListUsersParams';
 export * from './aiSeedGame';
@@ -31,12 +29,14 @@ export * from './createShareToken200';
 export * from './csvImportInput';
 export * from './dashboardSummary';
 export * from './duplicatePlayerGroup';
+export * from './espnRosterCommitInput';
 export * from './espnRosterCommitResult';
 export * from './espnRosterCounts';
 export * from './espnRosterDeactivateEntry';
 export * from './espnRosterEntry';
 export * from './espnRosterEntryAction';
 export * from './espnRosterPreviewData';
+export * from './espnRosterPreviewInput';
 export * from './game';
 export * from './getHotPlayersParams';
 export * from './getPaymentStatus200';

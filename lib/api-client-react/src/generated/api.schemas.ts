@@ -620,7 +620,7 @@ export interface BetSummary {
   bySport: BetSummaryBySportItem[];
 }
 
-export interface AdminEspnRosterPreviewBody {
+export interface EspnRosterPreviewInput {
   url: string;
 }
 
@@ -665,7 +665,7 @@ export interface EspnRosterPreviewData {
   counts: EspnRosterCounts;
 }
 
-export interface AdminEspnRosterCommitBody {
+export interface EspnRosterCommitInput {
   url: string;
   dbTeamName?: string | null;
   confirmDeactivate?: boolean;

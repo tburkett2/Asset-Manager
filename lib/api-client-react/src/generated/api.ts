@@ -20,8 +20,6 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  AdminEspnRosterCommitBody,
-  AdminEspnRosterPreviewBody,
   AdminListTeamsParams,
   AdminListUsersParams,
   AiSeedInput,
@@ -37,8 +35,10 @@ import type {
   CsvImportInput,
   DashboardSummary,
   DuplicatePlayerGroup,
+  EspnRosterCommitInput,
   EspnRosterCommitResult,
   EspnRosterPreviewData,
+  EspnRosterPreviewInput,
   Game,
   GetHotPlayersParams,
   GetPaymentStatus200,
@@ -3192,7 +3192,7 @@ export const getAdminEspnRosterPreviewUrl = () => {
 /**
  * @summary Preview ESPN roster sync (admin)
  */
-export const adminEspnRosterPreview = async (adminEspnRosterPreviewBody: AdminEspnRosterPreviewBody, options?: RequestInit): Promise<EspnRosterPreviewData> => {
+export const adminEspnRosterPreview = async (espnRosterPreviewInput: EspnRosterPreviewInput, options?: RequestInit): Promise<EspnRosterPreviewData> => {
 
   return customFetch<EspnRosterPreviewData>(getAdminEspnRosterPreviewUrl(),
   {
@@ -3200,7 +3200,7 @@ export const adminEspnRosterPreview = async (adminEspnRosterPreviewBody: AdminEs
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
-      adminEspnRosterPreviewBody,)
+      espnRosterPreviewInput,)
   }
 );}
 
@@ -3208,8 +3208,8 @@ export const adminEspnRosterPreview = async (adminEspnRosterPreviewBody: AdminEs
 
 
 export const getAdminEspnRosterPreviewMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminEspnRosterPreview>>, TError,{data: BodyType<AdminEspnRosterPreviewBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof adminEspnRosterPreview>>, TError,{data: BodyType<AdminEspnRosterPreviewBody>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminEspnRosterPreview>>, TError,{data: BodyType<EspnRosterPreviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminEspnRosterPreview>>, TError,{data: BodyType<EspnRosterPreviewInput>}, TContext> => {
 
 const mutationKey = ['adminEspnRosterPreview'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -3221,7 +3221,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminEspnRosterPreview>>, {data: BodyType<AdminEspnRosterPreviewBody>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminEspnRosterPreview>>, {data: BodyType<EspnRosterPreviewInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  adminEspnRosterPreview(data,requestOptions)
@@ -3235,18 +3235,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type AdminEspnRosterPreviewMutationResult = NonNullable<Awaited<ReturnType<typeof adminEspnRosterPreview>>>
-    export type AdminEspnRosterPreviewMutationBody = BodyType<AdminEspnRosterPreviewBody>
+    export type AdminEspnRosterPreviewMutationBody = BodyType<EspnRosterPreviewInput>
     export type AdminEspnRosterPreviewMutationError = ErrorType<unknown>
 
     /**
  * @summary Preview ESPN roster sync (admin)
  */
 export const useAdminEspnRosterPreview = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminEspnRosterPreview>>, TError,{data: BodyType<AdminEspnRosterPreviewBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminEspnRosterPreview>>, TError,{data: BodyType<EspnRosterPreviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof adminEspnRosterPreview>>,
         TError,
-        {data: BodyType<AdminEspnRosterPreviewBody>},
+        {data: BodyType<EspnRosterPreviewInput>},
         TContext
       > => {
       return useMutation(getAdminEspnRosterPreviewMutationOptions(options));
@@ -3263,7 +3263,7 @@ export const getAdminEspnRosterCommitUrl = () => {
 /**
  * @summary Commit ESPN roster sync (admin)
  */
-export const adminEspnRosterCommit = async (adminEspnRosterCommitBody: AdminEspnRosterCommitBody, options?: RequestInit): Promise<EspnRosterCommitResult> => {
+export const adminEspnRosterCommit = async (espnRosterCommitInput: EspnRosterCommitInput, options?: RequestInit): Promise<EspnRosterCommitResult> => {
 
   return customFetch<EspnRosterCommitResult>(getAdminEspnRosterCommitUrl(),
   {
@@ -3271,7 +3271,7 @@ export const adminEspnRosterCommit = async (adminEspnRosterCommitBody: AdminEspn
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
-      adminEspnRosterCommitBody,)
+      espnRosterCommitInput,)
   }
 );}
 
@@ -3279,8 +3279,8 @@ export const adminEspnRosterCommit = async (adminEspnRosterCommitBody: AdminEspn
 
 
 export const getAdminEspnRosterCommitMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminEspnRosterCommit>>, TError,{data: BodyType<AdminEspnRosterCommitBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof adminEspnRosterCommit>>, TError,{data: BodyType<AdminEspnRosterCommitBody>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminEspnRosterCommit>>, TError,{data: BodyType<EspnRosterCommitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminEspnRosterCommit>>, TError,{data: BodyType<EspnRosterCommitInput>}, TContext> => {
 
 const mutationKey = ['adminEspnRosterCommit'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -3292,7 +3292,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminEspnRosterCommit>>, {data: BodyType<AdminEspnRosterCommitBody>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminEspnRosterCommit>>, {data: BodyType<EspnRosterCommitInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  adminEspnRosterCommit(data,requestOptions)
@@ -3306,18 +3306,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type AdminEspnRosterCommitMutationResult = NonNullable<Awaited<ReturnType<typeof adminEspnRosterCommit>>>
-    export type AdminEspnRosterCommitMutationBody = BodyType<AdminEspnRosterCommitBody>
+    export type AdminEspnRosterCommitMutationBody = BodyType<EspnRosterCommitInput>
     export type AdminEspnRosterCommitMutationError = ErrorType<unknown>
 
     /**
  * @summary Commit ESPN roster sync (admin)
  */
 export const useAdminEspnRosterCommit = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminEspnRosterCommit>>, TError,{data: BodyType<AdminEspnRosterCommitBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminEspnRosterCommit>>, TError,{data: BodyType<EspnRosterCommitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof adminEspnRosterCommit>>,
         TError,
-        {data: BodyType<AdminEspnRosterCommitBody>},
+        {data: BodyType<EspnRosterCommitInput>},
         TContext
       > => {
       return useMutation(getAdminEspnRosterCommitMutationOptions(options));

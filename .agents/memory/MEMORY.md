@@ -4,3 +4,4 @@
 - [PayPal client ID exposure](paypal-client-id.md) — PAYPAL_CLIENT_ID is a secret; expose it to the frontend via a public `/api/payments/config` endpoint rather than VITE_PAYPAL_CLIENT_ID.
 - [Blank email in Clerk session claims](clerk-email-claims.md) — sessionClaims.email can be empty; use clerkClient.users.getUser(userId) as fallback to get reliable email for role checks.
 - [POST with no body → void not {}](orval-void-body.md) — Orval types POST mutations with no requestBody as void; call mutateAsync() with no args, not mutateAsync({}).
+- [ESPN production IP block + roster API structure](espn-roster-api.md) — ESPN blocks Replit production IPs on both www.espn.com (HTML/WAF) and site.api.espn.com (API). Use sport-specific alternatives. NBA/WNBA ESPN API athletes array is flat (no items wrapper).
