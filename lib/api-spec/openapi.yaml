@@ -802,6 +802,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/ImportResult"
 
+  /admin/import/schedule-csv:
+    post:
+      operationId: adminImportScheduleCsv
+      tags: [admin]
+      summary: Bulk import games/schedule from CSV (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CsvImportInput"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+
   /admin/recalc-props:
     post:
       operationId: adminRecalcProps

@@ -3113,6 +3113,77 @@ export const useAdminImportBoxScoresCsv = <TError = ErrorType<unknown>,
       return useMutation(getAdminImportBoxScoresCsvMutationOptions(options));
     }
 
+export const getAdminImportScheduleCsvUrl = () => {
+
+
+
+
+  return `/api/admin/import/schedule-csv`
+}
+
+/**
+ * @summary Bulk import games/schedule from CSV (admin)
+ */
+export const adminImportScheduleCsv = async (csvImportInput: CsvImportInput, options?: RequestInit): Promise<ImportResult> => {
+
+  return customFetch<ImportResult>(getAdminImportScheduleCsvUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      csvImportInput,)
+  }
+);}
+
+
+
+
+export const getAdminImportScheduleCsvMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminImportScheduleCsv>>, TError,{data: BodyType<CsvImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminImportScheduleCsv>>, TError,{data: BodyType<CsvImportInput>}, TContext> => {
+
+const mutationKey = ['adminImportScheduleCsv'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminImportScheduleCsv>>, {data: BodyType<CsvImportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminImportScheduleCsv(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminImportScheduleCsvMutationResult = NonNullable<Awaited<ReturnType<typeof adminImportScheduleCsv>>>
+    export type AdminImportScheduleCsvMutationBody = BodyType<CsvImportInput>
+    export type AdminImportScheduleCsvMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Bulk import games/schedule from CSV (admin)
+ */
+export const useAdminImportScheduleCsv = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminImportScheduleCsv>>, TError,{data: BodyType<CsvImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminImportScheduleCsv>>,
+        TError,
+        {data: BodyType<CsvImportInput>},
+        TContext
+      > => {
+      return useMutation(getAdminImportScheduleCsvMutationOptions(options));
+    }
+
 export const getAdminRecalcPropsUrl = () => {
 
 

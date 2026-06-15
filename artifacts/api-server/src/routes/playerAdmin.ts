@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, sql } from "drizzle-orm";
-import { db, playersTable, playerGameLogsTable, propLinesTable } from "@workspace/db";
+import { db, playersTable, playerGameLogsTable, propLinesTable, gamesTable } from "@workspace/db";
 import { requireAdmin } from "../lib/roleAuth";
 import {
   AdminCreatePlayerBody,
@@ -8,6 +8,7 @@ import {
   AdminUpsertBoxScoreBody,
   AdminImportPlayersCsvBody,
   AdminImportBoxScoresCsvBody,
+  AdminImportScheduleCsvBody,
 } from "@workspace/api-zod";
 import { calculateHitRate, calculateOverProb, calcConfidence, statKeyForType } from "../lib/probEngine";
 
@@ -155,6 +156,70 @@ router.post("/admin/import/box-scores", requireAdmin, async (req, res): Promise<
   }
 
   res.json({ inserted, updated: 0, errors, messages });
+});
+
+// CSV import schedule (games)
+router.post("/admin/import/schedule-csv", requireAdmin, async (req, res): Promise<void> => {
+  const parsed = AdminImportScheduleCsvBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const lines = parsed.data.csvData.trim().split("\n");
+  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase().replace(/[\s_]/g, ""));
+  let inserted = 0, updated = 0, errors = 0;
+  const messages: string[] = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const vals = lines[i].split(",").map((v) => v.trim().replace(/^"|"$/g, ""));
+    const row: Record<string, string> = {};
+    headers.forEach((h, j) => { row[h] = vals[j] ?? ""; });
+
+    const sport = (row.sport ?? "").toUpperCase();
+    const date = row.date ?? row.gamedate ?? row.game_date ?? "";
+    const homeTeam = row.hometeam ?? row.home ?? "";
+    const awayTeam = row.awayteam ?? row.away ?? "";
+
+    if (!sport || !date || !homeTeam || !awayTeam) {
+      errors++;
+      messages.push(`Row ${i}: missing required field (sport, date, homeTeam, awayTeam)`);
+      continue;
+    }
+
+    const externalId = row.externalid ?? row.external_id ?? null;
+    const venue = row.venue || null;
+    const status = row.status || "scheduled";
+    const isCompleted = row.iscompleted === "true" || row.iscompleted === "1";
+    const homeScore = row.homescore ? parseInt(row.homescore) : null;
+    const awayScore = row.awayscore ? parseInt(row.awayscore) : null;
+    const startTime = row.starttime ? new Date(row.starttime) : null;
+
+    try {
+      if (externalId) {
+        const result = await db.insert(gamesTable).values({
+          externalId, sport, date, homeTeam, awayTeam,
+          homeScore, awayScore, isCompleted, status, venue,
+          ...(startTime ? { startTime } : {}),
+        }).onConflictDoUpdate({
+          target: gamesTable.externalId,
+          set: { sport, date, homeTeam, awayTeam, homeScore, awayScore, isCompleted, status, venue,
+            ...(startTime ? { startTime } : {}),
+          },
+        }).returning();
+        if (result.length > 0) inserted++;
+      } else {
+        await db.insert(gamesTable).values({
+          sport, date, homeTeam, awayTeam,
+          homeScore, awayScore, isCompleted, status, venue,
+          ...(startTime ? { startTime } : {}),
+        }).onConflictDoNothing();
+        inserted++;
+      }
+    } catch (e: any) {
+      errors++;
+      messages.push(`Row ${i}: ${e.message}`);
+    }
+  }
+
+  res.json({ inserted, updated, errors, messages });
 });
 
 // Recalc all props

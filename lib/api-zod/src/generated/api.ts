@@ -1037,6 +1037,21 @@ export const AdminImportBoxScoresCsvResponse = zod.object({
 
 
 /**
+ * @summary Bulk import games/schedule from CSV (admin)
+ */
+export const AdminImportScheduleCsvBody = zod.object({
+  "csvData": zod.string().describe('Raw CSV string')
+})
+
+export const AdminImportScheduleCsvResponse = zod.object({
+  "inserted": zod.number(),
+  "updated": zod.number(),
+  "errors": zod.number(),
+  "messages": zod.array(zod.string()).optional()
+})
+
+
+/**
  * @summary Recalculate all prop probabilities (admin)
  */
 export const AdminRecalcPropsResponse = zod.object({

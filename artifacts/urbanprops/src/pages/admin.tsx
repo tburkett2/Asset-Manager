@@ -4,7 +4,7 @@ import {
   useAdminListLeagues, useAdminCreateLeague, useAdminDeleteLeague,
   useAdminListTeams, useAdminCreateTeam, useAdminDeleteTeam,
   useAdminCreatePlayer, useAdminDeletePlayer,
-  useAdminImportPlayersCsv, useAdminImportBoxScoresCsv,
+  useAdminImportPlayersCsv, useAdminImportBoxScoresCsv, useAdminImportScheduleCsv,
   useAdminRecalcProps, useRefreshOdds,
   useAdminAiSeedPreview, useAdminAiSeedCommit,
   useAdminGetDuplicatePlayers, useAdminMergePlayers,
@@ -452,8 +452,10 @@ function ImportTab() {
   const { toast } = useToast();
   const [playersCsv, setPlayersCsv] = useState("");
   const [boxScoresCsv, setBoxScoresCsv] = useState("");
+  const [scheduleCsv, setScheduleCsv] = useState("");
   const { mutateAsync: importPlayers, isPending: importingPlayers } = useAdminImportPlayersCsv();
   const { mutateAsync: importBoxScores, isPending: importingBoxScores } = useAdminImportBoxScoresCsv();
+  const { mutateAsync: importSchedule, isPending: importingSchedule } = useAdminImportScheduleCsv();
 
   const handleImportPlayers = async () => {
     if (!playersCsv.trim()) { toast({ title: "Paste CSV data first", variant: "destructive" }); return; }
@@ -469,6 +471,15 @@ function ImportTab() {
     try {
       const result = await importBoxScores({ data: { csvData: boxScoresCsv } }) as any;
       toast({ title: `Imported: ${result.inserted} box scores, ${result.errors} errors` });
+    } catch (e: any) { toast({ title: "Import failed", description: e?.message, variant: "destructive" }); }
+  };
+
+  const handleImportSchedule = async () => {
+    if (!scheduleCsv.trim()) { toast({ title: "Paste CSV data first", variant: "destructive" }); return; }
+    try {
+      const result = await importSchedule({ data: { csvData: scheduleCsv } }) as any;
+      toast({ title: `Imported: ${result.inserted} games, ${result.updated} updated, ${result.errors} errors` });
+      if (result.messages?.length) console.log(result.messages);
     } catch (e: any) { toast({ title: "Import failed", description: e?.message, variant: "destructive" }); }
   };
 
@@ -499,6 +510,20 @@ function ImportTab() {
         />
         <Button onClick={handleImportBoxScores} disabled={importingBoxScores} size="sm" className="gap-2">
           <Upload className="w-4 h-4" />{importingBoxScores ? "Importing..." : "Import Box Scores"}
+        </Button>
+      </div>
+
+      <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+        <h4 className="text-sm font-semibold text-foreground">Import Schedule (CSV)</h4>
+        <p className="text-xs text-muted-foreground">Required columns: sport, date, homeTeam, awayTeam · Optional: externalId, homeScore, awayScore, isCompleted, status, venue, startTime · Rows with externalId will upsert; without will insert new.</p>
+        <Textarea
+          placeholder={"sport,date,homeTeam,awayTeam,venue,status\nNBA,2025-01-15,LAL,GSW,Crypto.com Arena,scheduled\nNFL,2025-09-08,KC,BAL,Arrowhead Stadium,scheduled"}
+          value={scheduleCsv}
+          onChange={(e) => setScheduleCsv(e.target.value)}
+          className="font-mono text-xs h-36 resize-none"
+        />
+        <Button onClick={handleImportSchedule} disabled={importingSchedule} size="sm" className="gap-2">
+          <Upload className="w-4 h-4" />{importingSchedule ? "Importing..." : "Import Schedule"}
         </Button>
       </div>
     </div>
