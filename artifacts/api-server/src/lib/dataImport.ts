@@ -1,5 +1,5 @@
 import { db, playersTable, gamesTable, playerGameLogsTable } from "@workspace/db";
-import { sql, eq, and, gte, desc, inArray } from "drizzle-orm";
+import { sql, eq, and, gte, desc, asc, inArray, isNull } from "drizzle-orm";
 
 export interface SportImportResult {
   sport: string;
@@ -36,6 +36,28 @@ async function upsertPlayers(rows: any[]): Promise<number> {
   let count = 0;
   for (let i = 0; i < rows.length; i += BATCH) {
     const batch = rows.slice(i, i + BATCH);
+
+    // For rows that carry an externalId, first try to "claim" any existing
+    // same-name/sport row that has no externalId yet (e.g. seeded placeholders).
+    // This prevents a second duplicate row from being created on each import.
+    const withExtId = batch.filter((r) => r.externalId);
+    for (const row of withExtId) {
+      await db.update(playersTable)
+        .set({
+          externalId:   row.externalId,
+          team:         row.team,
+          position:     row.position,
+          jerseyNumber: row.jerseyNumber ?? null,
+          activeStatus: row.activeStatus ?? true,
+        })
+        .where(and(
+          eq(playersTable.name,  row.name),
+          eq(playersTable.sport, row.sport),
+          isNull(playersTable.externalId),
+        ));
+    }
+
+    // Standard upsert: insert new rows; update on externalId conflict.
     await db.insert(playersTable).values(batch).onConflictDoUpdate({
       target: playersTable.externalId,
       set: {
@@ -597,8 +619,11 @@ async function importEspnBoxScores(
       .orderBy(desc(gamesTable.date))
       .limit(limit);
 
+    // Only active players; order ASC so the highest id overwrites duplicates in the map.
     const dbPlayers = await db.select({ id: playersTable.id, externalId: playersTable.externalId, name: playersTable.name })
-      .from(playersTable).where(eq(playersTable.sport, dbSport));
+      .from(playersTable)
+      .where(and(eq(playersTable.sport, dbSport), eq(playersTable.activeStatus, true)))
+      .orderBy(asc(playersTable.id));
 
     const espnIdMap = new Map<string, number>();
     const nameMap = new Map<string, number>();
@@ -697,8 +722,11 @@ export async function importNflBoxScores(fromDate?: string, gameLimit = 10): Pro
       .orderBy(desc(gamesTable.date))
       .limit(limit);
 
+    // Only active players; order ASC so the highest id overwrites duplicates in the map.
     const dbPlayers = await db.select({ id: playersTable.id, name: playersTable.name })
-      .from(playersTable).where(eq(playersTable.sport, "NFL"));
+      .from(playersTable)
+      .where(and(eq(playersTable.sport, "NFL"), eq(playersTable.activeStatus, true)))
+      .orderBy(asc(playersTable.id));
     const nameMap = new Map(dbPlayers.map(p => [p.name.toLowerCase().trim(), p.id]));
 
     const allLogs: any[] = [];
