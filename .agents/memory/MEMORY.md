@@ -5,3 +5,5 @@
 - [Blank email in Clerk session claims](clerk-email-claims.md) — sessionClaims.email can be empty; use clerkClient.users.getUser(userId) as fallback to get reliable email for role checks.
 - [POST with no body → void not {}](orval-void-body.md) — Orval types POST mutations with no requestBody as void; call mutateAsync() with no args, not mutateAsync({}).
 - [ESPN production IP block + roster API structure](espn-roster-api.md) — ESPN blocks Replit production IPs on both www.espn.com (HTML/WAF) and site.api.espn.com (API). Use sport-specific alternatives. NBA/WNBA ESPN API athletes array is flat (no items wrapper).
+- [Drizzle-kit push TTY + unique constraint](drizzle-push-tty.md) — drizzle-kit push fails non-interactively when adding unique constraints to non-empty tables. Use raw SQL via executeSql instead.
+- [Vite HMR after Orval codegen](vite-hmr-codegen.md) — Orval's clean-and-replace of generated files breaks Vite HMR mid-session. Restart the urbanprops workflow after any codegen run.

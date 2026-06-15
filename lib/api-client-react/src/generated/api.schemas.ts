@@ -698,6 +698,20 @@ export interface PlayerMergeResult {
   savedReassigned: number;
 }
 
+export interface LiveImportResult {
+  sport: string;
+  type: string;
+  synced: number;
+  errors: number;
+  message?: string | null;
+}
+
+export interface LiveImportAllResult {
+  results: LiveImportResult[];
+  totalSynced: number;
+  totalErrors: number;
+}
+
 export type SharedBetStatsByDateItem = { [key: string]: unknown };
 
 export type SharedBetStatsBySportItem = { [key: string]: unknown };

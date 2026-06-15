@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const playersTable = pgTable("players", {
   id: serial("id").primaryKey(),
+  externalId: text("external_id").unique(),
   name: text("name").notNull(),
   team: text("team").notNull(),
   sport: text("sport").notNull(), // NBA, NFL, MLB, WNBA

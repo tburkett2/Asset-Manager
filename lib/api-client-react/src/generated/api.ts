@@ -52,6 +52,8 @@ import type {
   ListOddsParams,
   ListPlayersParams,
   ListPropLinesParams,
+  LiveImportAllResult,
+  LiveImportResult,
   MatchupInput,
   MatchupResult,
   OddsEntry,
@@ -3321,6 +3323,216 @@ export const useAdminEspnRosterCommit = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAdminEspnRosterCommitMutationOptions(options));
+    }
+
+export const getAdminImportLivePlayersUrl = (sport: string,) => {
+
+
+
+
+  return `/api/admin/import/players/${sport}`
+}
+
+/**
+ * @summary Import live players from external APIs for a sport (admin)
+ */
+export const adminImportLivePlayers = async (sport: string, options?: RequestInit): Promise<LiveImportResult> => {
+
+  return customFetch<LiveImportResult>(getAdminImportLivePlayersUrl(sport),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getAdminImportLivePlayersMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminImportLivePlayers>>, TError,{sport: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminImportLivePlayers>>, TError,{sport: string}, TContext> => {
+
+const mutationKey = ['adminImportLivePlayers'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminImportLivePlayers>>, {sport: string}> = (props) => {
+          const {sport} = props ?? {};
+
+          return  adminImportLivePlayers(sport,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminImportLivePlayersMutationResult = NonNullable<Awaited<ReturnType<typeof adminImportLivePlayers>>>
+
+    export type AdminImportLivePlayersMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Import live players from external APIs for a sport (admin)
+ */
+export const useAdminImportLivePlayers = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminImportLivePlayers>>, TError,{sport: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminImportLivePlayers>>,
+        TError,
+        {sport: string},
+        TContext
+      > => {
+      return useMutation(getAdminImportLivePlayersMutationOptions(options));
+    }
+
+export const getAdminImportLiveScheduleUrl = (sport: string,) => {
+
+
+
+
+  return `/api/admin/import/schedule/${sport}`
+}
+
+/**
+ * @summary Import live schedule from external APIs for a sport (admin)
+ */
+export const adminImportLiveSchedule = async (sport: string, options?: RequestInit): Promise<LiveImportResult> => {
+
+  return customFetch<LiveImportResult>(getAdminImportLiveScheduleUrl(sport),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getAdminImportLiveScheduleMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminImportLiveSchedule>>, TError,{sport: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminImportLiveSchedule>>, TError,{sport: string}, TContext> => {
+
+const mutationKey = ['adminImportLiveSchedule'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminImportLiveSchedule>>, {sport: string}> = (props) => {
+          const {sport} = props ?? {};
+
+          return  adminImportLiveSchedule(sport,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminImportLiveScheduleMutationResult = NonNullable<Awaited<ReturnType<typeof adminImportLiveSchedule>>>
+
+    export type AdminImportLiveScheduleMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Import live schedule from external APIs for a sport (admin)
+ */
+export const useAdminImportLiveSchedule = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminImportLiveSchedule>>, TError,{sport: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminImportLiveSchedule>>,
+        TError,
+        {sport: string},
+        TContext
+      > => {
+      return useMutation(getAdminImportLiveScheduleMutationOptions(options));
+    }
+
+export const getAdminImportAllUrl = () => {
+
+
+
+
+  return `/api/admin/import/all`
+}
+
+/**
+ * @summary Import all live data — players and schedules for every sport (admin)
+ */
+export const adminImportAll = async ( options?: RequestInit): Promise<LiveImportAllResult> => {
+
+  return customFetch<LiveImportAllResult>(getAdminImportAllUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getAdminImportAllMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminImportAll>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminImportAll>>, TError,void, TContext> => {
+
+const mutationKey = ['adminImportAll'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminImportAll>>, void> = () => {
+
+
+          return  adminImportAll(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminImportAllMutationResult = NonNullable<Awaited<ReturnType<typeof adminImportAll>>>
+
+    export type AdminImportAllMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Import all live data — players and schedules for every sport (admin)
+ */
+export const useAdminImportAll = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminImportAll>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminImportAll>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getAdminImportAllMutationOptions(options));
     }
 
 export const getPredictTeamMatchupUrl = () => {

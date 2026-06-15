@@ -9,9 +9,11 @@ import {
   useAdminAiSeedPreview, useAdminAiSeedCommit,
   useAdminGetDuplicatePlayers, useAdminMergePlayers,
   useAdminEspnRosterPreview, useAdminEspnRosterCommit,
+  useAdminImportLivePlayers, useAdminImportLiveSchedule, useAdminImportAll,
   type AiSeedPreviewData, type AiSeedTeam, type AiSeedPlayer, type AiSeedGame,
   type DuplicatePlayerGroup,
   type EspnRosterPreviewData, type EspnRosterEntry, type EspnRosterDeactivateEntry,
+  type LiveImportResult,
 } from "@workspace/api-client-react";
 import { useListPlayers } from "@workspace/api-client-react";
 import { useMyRole } from "@/hooks/useMyRole";
@@ -21,7 +23,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Shield, Users, Building2, Trophy, Upload, RefreshCw,
   Trash2, Plus, ChevronDown, Database, Activity, Sparkles, CheckCircle2, GitMerge,
-  Link, UserPlus, UserCheck, UserMinus, AlertCircle,
+  Link, UserPlus, UserCheck, UserMinus, AlertCircle, CloudDownload, Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,9 +31,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 
-type AdminTab = "users" | "players" | "leagues" | "teams" | "import" | "tools" | "ai-seed" | "dedup" | "espn-roster";
+type AdminTab = "users" | "players" | "leagues" | "teams" | "import" | "tools" | "ai-seed" | "dedup" | "espn-roster" | "live-import";
 
 const TABS: { key: AdminTab; label: string; icon: any }[] = [
+  { key: "live-import", label: "Live Import", icon: CloudDownload },
   { key: "ai-seed", label: "AI Seed", icon: Sparkles },
   { key: "espn-roster", label: "ESPN Roster", icon: Link },
   { key: "dedup", label: "Dedup", icon: GitMerge },
@@ -286,6 +289,158 @@ function TeamsTab() {
             </div>
           ))}
           {teams.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">No teams yet</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Live Import Tab ──────────────────────────────────────────────────────────
+const SPORTS = ["MLB", "NFL", "NBA", "WNBA"] as const;
+type Sport = typeof SPORTS[number];
+
+function ResultBadge({ result }: { result: LiveImportResult }) {
+  return (
+    <div className="flex items-center justify-between py-2 px-3 bg-background/50 rounded-lg border border-border/50">
+      <div className="flex items-center gap-2">
+        <span className="text-xs font-semibold text-foreground w-12">{result.sport}</span>
+        <Badge variant="outline" className="text-xs capitalize">{result.type}</Badge>
+      </div>
+      <div className="flex items-center gap-3 text-xs">
+        <span className="text-emerald-400">{result.synced} synced</span>
+        {result.errors > 0 && <span className="text-red-400">{result.errors} errors</span>}
+        {result.message && (
+          <span className="text-muted-foreground truncate max-w-48" title={result.message}>⚠ {result.message}</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LiveImportTab() {
+  const { toast } = useToast();
+  const [results, setResults] = useState<LiveImportResult[]>([]);
+
+  const { mutateAsync: importPlayers, isPending: loadingPlayers } = useAdminImportLivePlayers();
+  const { mutateAsync: importSchedule, isPending: loadingSchedule } = useAdminImportLiveSchedule();
+  const { mutateAsync: importAllMut, isPending: loadingAll } = useAdminImportAll();
+
+  const [activeSport, setActiveSport] = useState<Sport>("MLB");
+
+  const handleImportPlayers = async (sport: Sport) => {
+    try {
+      const r = await importPlayers({ sport }) as LiveImportResult;
+      setResults(prev => [r, ...prev.filter(x => !(x.sport === r.sport && x.type === r.type))]);
+      toast({ title: `${sport} players: ${r.synced} synced${r.errors ? `, ${r.errors} errors` : ""}` });
+    } catch (e: any) {
+      toast({ title: "Import failed", description: e?.message, variant: "destructive" });
+    }
+  };
+
+  const handleImportSchedule = async (sport: Sport) => {
+    try {
+      const r = await importSchedule({ sport }) as LiveImportResult;
+      setResults(prev => [r, ...prev.filter(x => !(x.sport === r.sport && x.type === r.type))]);
+      toast({ title: `${sport} schedule: ${r.synced} synced${r.errors ? `, ${r.errors} errors` : ""}` });
+    } catch (e: any) {
+      toast({ title: "Import failed", description: e?.message, variant: "destructive" });
+    }
+  };
+
+  const handleImportAll = async () => {
+    try {
+      const data = await importAllMut() as any;
+      const allResults: LiveImportResult[] = data.results ?? [];
+      setResults(allResults);
+      toast({ title: `Import complete: ${data.totalSynced} synced, ${data.totalErrors} errors` });
+    } catch (e: any) {
+      toast({ title: "Import all failed", description: e?.message, variant: "destructive" });
+    }
+  };
+
+  const anyLoading = loadingPlayers || loadingSchedule || loadingAll;
+
+  return (
+    <div className="space-y-6">
+      {/* Import All */}
+      <div className="bg-card border border-primary/20 rounded-xl p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <CloudDownload className="w-4 h-4 text-primary" />
+              Import Everything
+            </h4>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Pulls all players + full season schedules from MLB API, Sleeper (NFL/WNBA), and ESPN (NBA). Data is cached in your DB so the app works even if APIs go down.
+            </p>
+          </div>
+          <Button
+            onClick={handleImportAll}
+            disabled={anyLoading}
+            className="gap-2 shrink-0"
+          >
+            {loadingAll ? <Loader2 className="w-4 h-4 animate-spin" /> : <CloudDownload className="w-4 h-4" />}
+            {loadingAll ? "Importing…" : "Import All"}
+          </Button>
+        </div>
+        <div className="text-xs text-muted-foreground bg-background/40 rounded-lg p-3 grid grid-cols-2 gap-1">
+          <span>• <strong>MLB</strong> — statsapi.mlb.com (always works)</span>
+          <span>• <strong>NFL</strong> — Sleeper players + ESPN schedule</span>
+          <span>• <strong>WNBA</strong> — Sleeper players + ESPN schedule</span>
+          <span>• <strong>NBA</strong> — ESPN rosters + ESPN schedule</span>
+        </div>
+      </div>
+
+      {/* Per-sport controls */}
+      <div className="bg-card border border-border rounded-xl p-4 space-y-4">
+        <h4 className="text-sm font-semibold text-foreground">Import by Sport</h4>
+        <div className="flex gap-2">
+          {SPORTS.map(s => (
+            <button
+              key={s}
+              onClick={() => setActiveSport(s)}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${activeSport === s ? "bg-primary text-primary-foreground" : "bg-background/50 text-muted-foreground hover:text-foreground border border-border"}`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-3">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => handleImportPlayers(activeSport)}
+            disabled={anyLoading}
+            className="gap-2"
+          >
+            {loadingPlayers ? <Loader2 className="w-3 h-3 animate-spin" /> : <Users className="w-3 h-3" />}
+            {loadingPlayers ? "Importing…" : `${activeSport} Players`}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => handleImportSchedule(activeSport)}
+            disabled={anyLoading}
+            className="gap-2"
+          >
+            {loadingSchedule ? <Loader2 className="w-3 h-3 animate-spin" /> : <Activity className="w-3 h-3" />}
+            {loadingSchedule ? "Importing…" : `${activeSport} Schedule`}
+          </Button>
+        </div>
+        {activeSport === "NBA" && (
+          <p className="text-xs text-amber-400/80">
+            ⚠ NBA uses ESPN — works from dev environment. In production it may be blocked; data cached from dev will still serve correctly.
+          </p>
+        )}
+      </div>
+
+      {/* Results */}
+      {results.length > 0 && (
+        <div className="bg-card border border-border rounded-xl p-4 space-y-2">
+          <h4 className="text-sm font-semibold text-foreground">Last Run Results</h4>
+          <div className="space-y-1.5">
+            {results.map((r, i) => <ResultBadge key={i} result={r} />)}
+          </div>
         </div>
       )}
     </div>
@@ -1214,6 +1369,7 @@ export default function AdminPanel() {
 
         {/* Content */}
         <div>
+          {activeTab === "live-import" && <LiveImportTab />}
           {activeTab === "ai-seed" && <AiSeedTab />}
           {activeTab === "espn-roster" && <EspnRosterTab />}
           {activeTab === "dedup" && <DedupTab />}

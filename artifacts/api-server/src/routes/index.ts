@@ -17,6 +17,7 @@ import teamMatchupRouter from "./teamMatchup";
 import aiSeedRouter from "./aiSeed";
 import playerDedupRouter from "./playerDedup";
 import espnRosterRouter from "./espnRoster";
+import dataImportRouter from "./dataImport";
 
 const router: IRouter = Router();
 
@@ -38,5 +39,6 @@ router.use(teamMatchupRouter);
 router.use(aiSeedRouter);
 router.use(playerDedupRouter);
 router.use(espnRosterRouter);
+router.use(dataImportRouter);
 
 export default router;

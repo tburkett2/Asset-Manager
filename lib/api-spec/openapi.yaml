@@ -853,6 +853,57 @@ paths:
               schema:
                 $ref: "#/components/schemas/EspnRosterCommitResult"
 
+  /admin/import/players/{sport}:
+    post:
+      operationId: adminImportLivePlayers
+      tags: [admin]
+      summary: Import live players from external APIs for a sport (admin)
+      parameters:
+        - name: sport
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveImportResult"
+
+  /admin/import/schedule/{sport}:
+    post:
+      operationId: adminImportLiveSchedule
+      tags: [admin]
+      summary: Import live schedule from external APIs for a sport (admin)
+      parameters:
+        - name: sport
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveImportResult"
+
+  /admin/import/all:
+    post:
+      operationId: adminImportAll
+      tags: [admin]
+      summary: Import all live data — players and schedules for every sport (admin)
+      responses:
+        "200":
+          description: All import results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveImportAllResult"
+
   /ai/team-matchup:
     post:
       operationId: predictTeamMatchup
@@ -2190,6 +2241,35 @@ components:
         propsReassigned:
           type: integer
         savedReassigned:
+          type: integer
+
+    LiveImportResult:
+      type: object
+      required: [sport, type, synced, errors]
+      properties:
+        sport:
+          type: string
+        type:
+          type: string
+        synced:
+          type: integer
+        errors:
+          type: integer
+        message:
+          type: string
+          nullable: true
+
+    LiveImportAllResult:
+      type: object
+      required: [results, totalSynced, totalErrors]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveImportResult"
+        totalSynced:
+          type: integer
+        totalErrors:
           type: integer
 
     SharedBetStats:

@@ -1100,6 +1100,54 @@ export const AdminEspnRosterCommitResponse = zod.object({
 
 
 /**
+ * @summary Import live players from external APIs for a sport (admin)
+ */
+export const AdminImportLivePlayersParams = zod.object({
+  "sport": zod.coerce.string()
+})
+
+export const AdminImportLivePlayersResponse = zod.object({
+  "sport": zod.string(),
+  "type": zod.string(),
+  "synced": zod.number(),
+  "errors": zod.number(),
+  "message": zod.string().nullish()
+})
+
+
+/**
+ * @summary Import live schedule from external APIs for a sport (admin)
+ */
+export const AdminImportLiveScheduleParams = zod.object({
+  "sport": zod.coerce.string()
+})
+
+export const AdminImportLiveScheduleResponse = zod.object({
+  "sport": zod.string(),
+  "type": zod.string(),
+  "synced": zod.number(),
+  "errors": zod.number(),
+  "message": zod.string().nullish()
+})
+
+
+/**
+ * @summary Import all live data — players and schedules for every sport (admin)
+ */
+export const AdminImportAllResponse = zod.object({
+  "results": zod.array(zod.object({
+  "sport": zod.string(),
+  "type": zod.string(),
+  "synced": zod.number(),
+  "errors": zod.number(),
+  "message": zod.string().nullish()
+})),
+  "totalSynced": zod.number(),
+  "totalErrors": zod.number()
+})
+
+
+/**
  * @summary Predict team matchup winner (premium)
  */
 export const PredictTeamMatchupBody = zod.object({
