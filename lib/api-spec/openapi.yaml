@@ -815,6 +815,44 @@ paths:
               schema:
                 $ref: "#/components/schemas/ImportResult"
 
+  /admin/espn-roster/preview:
+    post:
+      operationId: adminEspnRosterPreview
+      tags: [admin]
+      summary: Preview ESPN roster sync (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminEspnRosterPreviewBody"
+      responses:
+        "200":
+          description: Preview of roster sync changes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EspnRosterPreviewData"
+
+  /admin/espn-roster/commit:
+    post:
+      operationId: adminEspnRosterCommit
+      tags: [admin]
+      summary: Commit ESPN roster sync (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminEspnRosterCommitBody"
+      responses:
+        "200":
+          description: Commit result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EspnRosterCommitResult"
+
   /ai/team-matchup:
     post:
       operationId: predictTeamMatchup
@@ -2012,6 +2050,107 @@ components:
           type: array
           items:
             type: object
+
+    AdminEspnRosterPreviewBody:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+
+    EspnRosterEntry:
+      type: object
+      required: [name, jersey, position, action]
+      properties:
+        name:
+          type: string
+        jersey:
+          type: string
+        position:
+          type: string
+        action:
+          type: string
+          enum: ["add", "update_team", "none"]
+        existingId:
+          type: integer
+          nullable: true
+        existingTeam:
+          type: string
+          nullable: true
+
+    EspnRosterDeactivateEntry:
+      type: object
+      required: [id, name, team, position]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        team:
+          type: string
+        position:
+          type: string
+
+    EspnRosterCounts:
+      type: object
+      required: [add, updateTeam, alreadyCorrect, deactivate]
+      properties:
+        add:
+          type: integer
+        updateTeam:
+          type: integer
+        alreadyCorrect:
+          type: integer
+        deactivate:
+          type: integer
+
+    EspnRosterPreviewData:
+      type: object
+      required: [teamName, teamAbbr, sport, rosterPlayers, toDeactivate, counts]
+      properties:
+        teamName:
+          type: string
+        teamAbbr:
+          type: string
+        sport:
+          type: string
+        rosterPlayers:
+          type: array
+          items:
+            $ref: "#/components/schemas/EspnRosterEntry"
+        toDeactivate:
+          type: array
+          items:
+            $ref: "#/components/schemas/EspnRosterDeactivateEntry"
+        counts:
+          $ref: "#/components/schemas/EspnRosterCounts"
+
+    AdminEspnRosterCommitBody:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+        dbTeamName:
+          type: string
+          nullable: true
+        confirmDeactivate:
+          type: boolean
+
+    EspnRosterCommitResult:
+      type: object
+      required: [added, updated, deactivated, teamName, sport]
+      properties:
+        added:
+          type: integer
+        updated:
+          type: integer
+        deactivated:
+          type: integer
+        teamName:
+          type: string
+        sport:
+          type: string
 
     DuplicatePlayerGroup:
       type: object

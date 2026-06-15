@@ -8,8 +8,10 @@ import {
   useAdminRecalcProps, useRefreshOdds,
   useAdminAiSeedPreview, useAdminAiSeedCommit,
   useAdminGetDuplicatePlayers, useAdminMergePlayers,
+  useAdminEspnRosterPreview, useAdminEspnRosterCommit,
   type AiSeedPreviewData, type AiSeedTeam, type AiSeedPlayer, type AiSeedGame,
   type DuplicatePlayerGroup,
+  type EspnRosterPreviewData, type EspnRosterEntry, type EspnRosterDeactivateEntry,
 } from "@workspace/api-client-react";
 import { useListPlayers } from "@workspace/api-client-react";
 import { useMyRole } from "@/hooks/useMyRole";
@@ -19,6 +21,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Shield, Users, Building2, Trophy, Upload, RefreshCw,
   Trash2, Plus, ChevronDown, Database, Activity, Sparkles, CheckCircle2, GitMerge,
+  Link, UserPlus, UserCheck, UserMinus, AlertCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,10 +29,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 
-type AdminTab = "users" | "players" | "leagues" | "teams" | "import" | "tools" | "ai-seed" | "dedup";
+type AdminTab = "users" | "players" | "leagues" | "teams" | "import" | "tools" | "ai-seed" | "dedup" | "espn-roster";
 
 const TABS: { key: AdminTab; label: string; icon: any }[] = [
   { key: "ai-seed", label: "AI Seed", icon: Sparkles },
+  { key: "espn-roster", label: "ESPN Roster", icon: Link },
   { key: "dedup", label: "Dedup", icon: GitMerge },
   { key: "users", label: "Users", icon: Users },
   { key: "players", label: "Players", icon: Activity },
@@ -714,6 +718,266 @@ function AiSeedTab() {
   );
 }
 
+// ─── ESPN Roster Tab ──────────────────────────────────────────────────────────
+const ACTION_META = {
+  add:         { label: "Add",          icon: UserPlus,  cls: "text-emerald-400 bg-emerald-500/10" },
+  update_team: { label: "Move team",    icon: UserCheck, cls: "text-sky-400 bg-sky-500/10" },
+  none:        { label: "Already correct", icon: CheckCircle2, cls: "text-muted-foreground bg-muted/20" },
+} as const;
+
+function EspnRosterTab() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+
+  const [url, setUrl] = useState("");
+  const [dbTeamName, setDbTeamName] = useState("");
+  const [confirmDeactivate, setConfirmDeactivate] = useState(true);
+  const [preview, setPreview] = useState<EspnRosterPreviewData | null>(null);
+  const [filter, setFilter] = useState<"all" | "add" | "update_team" | "none" | "deactivate">("all");
+
+  const { mutateAsync: fetchPreview, isPending: previewing } = useAdminEspnRosterPreview();
+  const { mutateAsync: commit, isPending: committing } = useAdminEspnRosterCommit();
+
+  const handlePreview = async () => {
+    if (!url.trim()) return;
+    try {
+      const data = await fetchPreview({ data: { url: url.trim() } }) as EspnRosterPreviewData;
+      setPreview(data);
+      if (!dbTeamName) setDbTeamName(data.teamName);
+    } catch (e: any) {
+      toast({ title: "Preview failed", description: e?.message ?? String(e), variant: "destructive" });
+    }
+  };
+
+  const handleCommit = async () => {
+    if (!preview) return;
+    try {
+      const result = await commit({ data: { url: url.trim(), dbTeamName: dbTeamName || null, confirmDeactivate } }) as any;
+      toast({
+        title: `Roster synced — ${preview.teamName}`,
+        description: `+${result.added} added · ${result.updated} moved · ${result.deactivated} deactivated`,
+      });
+      qc.invalidateQueries();
+      setPreview(null);
+    } catch (e: any) {
+      toast({ title: "Commit failed", description: e?.message ?? String(e), variant: "destructive" });
+    }
+  };
+
+  const visiblePlayers: EspnRosterEntry[] = preview
+    ? (filter === "all" || filter === "deactivate"
+        ? (filter === "deactivate" ? [] : preview.rosterPlayers)
+        : preview.rosterPlayers.filter(p => p.action === filter))
+    : [];
+  const visibleDeactivate: EspnRosterDeactivateEntry[] = preview && (filter === "all" || filter === "deactivate")
+    ? preview.toDeactivate
+    : [];
+
+  return (
+    <div className="space-y-4">
+      {/* Header card */}
+      <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-sky-500/20 flex items-center justify-center shrink-0">
+            <Link className="w-5 h-5 text-sky-400" />
+          </div>
+          <div>
+            <h3 className="text-base font-semibold text-foreground">ESPN Roster Sync</h3>
+            <p className="text-xs text-muted-foreground">Paste an ESPN roster URL to add missing players, move existing ones to the correct team, and deactivate anyone no longer on the roster.</p>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">ESPN Roster URL</label>
+          <div className="flex gap-2">
+            <Input
+              value={url}
+              onChange={e => { setUrl(e.target.value); setPreview(null); }}
+              placeholder="https://www.espn.com/nba/team/roster/_/name/lal/los-angeles-lakers"
+              className="flex-1 bg-muted/30 border-border/60 text-sm font-mono"
+            />
+            <Button onClick={handlePreview} disabled={previewing || !url.trim()} className="gap-2 bg-sky-600 hover:bg-sky-700 text-white shrink-0">
+              {previewing
+                ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Fetching…</>
+                : "Preview"}
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">Supports NBA, NFL, MLB, and WNBA roster pages.</p>
+        </div>
+
+        {preview && (
+          <div className="space-y-3 pt-1 border-t border-border/50">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span className="text-sm font-semibold text-foreground">{preview.teamName}</span>
+              <Badge variant="outline" className="text-xs">{preview.sport}</Badge>
+              <Badge variant="outline" className="text-xs border-sky-500/30 text-sky-400">{preview.teamAbbr}</Badge>
+            </div>
+
+            {/* Summary pills */}
+            <div className="flex gap-2 flex-wrap">
+              <button onClick={() => setFilter("all")} className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${filter === "all" ? "bg-primary/20 border-primary/40 text-primary" : "border-border/50 text-muted-foreground hover:text-foreground"}`}>
+                All ({preview.rosterPlayers.length})
+              </button>
+              <button onClick={() => setFilter("add")} className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${filter === "add" ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-400" : "border-border/50 text-muted-foreground hover:text-foreground"}`}>
+                <UserPlus className="w-3 h-3" /> Add ({preview.counts.add})
+              </button>
+              <button onClick={() => setFilter("update_team")} className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${filter === "update_team" ? "bg-sky-500/20 border-sky-500/40 text-sky-400" : "border-border/50 text-muted-foreground hover:text-foreground"}`}>
+                <UserCheck className="w-3 h-3" /> Move team ({preview.counts.updateTeam})
+              </button>
+              <button onClick={() => setFilter("none")} className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${filter === "none" ? "bg-muted border-border text-foreground" : "border-border/50 text-muted-foreground hover:text-foreground"}`}>
+                <CheckCircle2 className="w-3 h-3" /> Correct ({preview.counts.alreadyCorrect})
+              </button>
+              {preview.counts.deactivate > 0 && (
+                <button onClick={() => setFilter("deactivate")} className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${filter === "deactivate" ? "bg-red-500/20 border-red-500/40 text-red-400" : "border-border/50 text-muted-foreground hover:text-foreground"}`}>
+                  <UserMinus className="w-3 h-3" /> Deactivate ({preview.counts.deactivate})
+                </button>
+              )}
+            </div>
+
+            {/* Options row */}
+            <div className="flex items-center gap-4 flex-wrap">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-muted-foreground">Store as team name:</span>
+                <Input
+                  value={dbTeamName}
+                  onChange={e => setDbTeamName(e.target.value)}
+                  placeholder={preview.teamName}
+                  className="h-7 w-52 text-xs bg-muted/30 border-border/50"
+                />
+              </div>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <button
+                  onClick={() => setConfirmDeactivate(v => !v)}
+                  className={`w-8 h-4 rounded-full transition-colors flex items-center px-0.5 ${confirmDeactivate ? "bg-red-600/70" : "bg-muted/60"}`}
+                >
+                  <span className={`w-3 h-3 rounded-full bg-white shadow transition-transform ${confirmDeactivate ? "translate-x-4" : "translate-x-0"}`} />
+                </button>
+                <span className="text-xs text-muted-foreground">Deactivate players not on this roster ({preview.counts.deactivate})</span>
+              </label>
+            </div>
+
+            <Button
+              onClick={handleCommit}
+              disabled={committing}
+              className="gap-2 bg-emerald-700 hover:bg-emerald-600 text-white"
+            >
+              {committing
+                ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Syncing…</>
+                : <><Link className="w-4 h-4" />Commit Roster Sync</>}
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Preview table */}
+      {preview && (
+        <div className="bg-card border border-border rounded-xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-border bg-muted/20">
+            <h4 className="text-sm font-semibold text-foreground">
+              {filter === "deactivate" ? `Players to deactivate (${preview.toDeactivate.length})` : `Roster (${visiblePlayers.length} players${filter !== "all" ? ` · filtered` : ""})`}
+            </h4>
+          </div>
+
+          {filter !== "deactivate" && visiblePlayers.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-border/50 bg-muted/10">
+                    {["Status", "Name", "#", "Pos", "Current team in DB"].map(h => (
+                      <th key={h} className="text-left px-3 py-2 text-muted-foreground font-medium">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visiblePlayers.map((p, i) => {
+                    const meta = ACTION_META[p.action as keyof typeof ACTION_META] ?? ACTION_META["none"];
+                    const Icon = meta.icon;
+                    return (
+                      <tr key={i} className="border-b border-border/30 hover:bg-muted/10">
+                        <td className="px-3 py-2">
+                          <span className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium w-fit ${meta.cls}`}>
+                            <Icon className="w-3 h-3" />{meta.label}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 font-medium text-foreground">{p.name}</td>
+                        <td className="px-3 py-2 text-muted-foreground">{p.jersey || "—"}</td>
+                        <td className="px-3 py-2 text-muted-foreground">{p.position || "—"}</td>
+                        <td className="px-3 py-2 text-muted-foreground">
+                          {p.existingTeam
+                            ? <span className={p.action === "update_team" ? "text-sky-400 line-through" : ""}>{p.existingTeam}</span>
+                            : <span className="text-muted-foreground/40 italic">new player</span>}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {(filter === "deactivate" || filter === "all") && visibleDeactivate.length > 0 && (
+            <div>
+              {filter === "all" && <div className="px-4 py-2 bg-red-500/5 border-t border-red-500/20 text-xs font-semibold text-red-400 flex items-center gap-2"><UserMinus className="w-3.5 h-3.5" />Players to deactivate ({visibleDeactivate.length})</div>}
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  {filter === "deactivate" && (
+                    <thead>
+                      <tr className="border-b border-border/50 bg-muted/10">
+                        {["Name", "Team", "Pos"].map(h => <th key={h} className="text-left px-3 py-2 text-muted-foreground font-medium">{h}</th>)}
+                      </tr>
+                    </thead>
+                  )}
+                  <tbody>
+                    {visibleDeactivate.map(p => (
+                      <tr key={p.id} className="border-b border-border/20 bg-red-500/5 hover:bg-red-500/10">
+                        <td className="px-3 py-2 font-medium text-red-300 flex items-center gap-1.5"><UserMinus className="w-3 h-3" />{p.name}</td>
+                        <td className="px-3 py-2 text-muted-foreground">{p.team}</td>
+                        <td className="px-3 py-2 text-muted-foreground">{p.position}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {visiblePlayers.length === 0 && visibleDeactivate.length === 0 && (
+            <div className="p-8 text-center text-muted-foreground text-sm">No players match this filter.</div>
+          )}
+
+          {!preview && (
+            <div className="p-8 text-center">
+              <AlertCircle className="w-8 h-8 text-muted-foreground/40 mx-auto mb-2" />
+              <p className="text-sm text-muted-foreground">Paste an ESPN roster URL above and click Preview.</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {!preview && !previewing && (
+        <div className="bg-card border border-dashed border-border/50 rounded-xl p-8 text-center space-y-2">
+          <Link className="w-8 h-8 text-sky-400/40 mx-auto" />
+          <p className="text-sm text-muted-foreground">Example URLs:</p>
+          <div className="space-y-1">
+            {[
+              "https://www.espn.com/nba/team/roster/_/name/lal/los-angeles-lakers",
+              "https://www.espn.com/nfl/team/roster/_/id/12/kansas-city-chiefs",
+              "https://www.espn.com/mlb/team/roster/_/id/15/kansas-city-royals",
+              "https://www.espn.com/wnba/team/roster/_/id/14/las-vegas-aces",
+            ].map(ex => (
+              <button key={ex} onClick={() => setUrl(ex)} className="block mx-auto text-xs text-sky-400/70 hover:text-sky-400 font-mono transition-colors truncate max-w-full px-4">
+                {ex}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground/60 pt-1">Click any example to load it into the URL field.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Dedup Tab ────────────────────────────────────────────────────────────────
 function DedupTab() {
   const { toast } = useToast();
@@ -951,6 +1215,7 @@ export default function AdminPanel() {
         {/* Content */}
         <div>
           {activeTab === "ai-seed" && <AiSeedTab />}
+          {activeTab === "espn-roster" && <EspnRosterTab />}
           {activeTab === "dedup" && <DedupTab />}
           {activeTab === "users" && <UsersTab />}
           {activeTab === "players" && <PlayersTab />}

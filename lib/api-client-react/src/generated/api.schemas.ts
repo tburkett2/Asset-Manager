@@ -620,6 +620,65 @@ export interface BetSummary {
   bySport: BetSummaryBySportItem[];
 }
 
+export interface AdminEspnRosterPreviewBody {
+  url: string;
+}
+
+export type EspnRosterEntryAction = typeof EspnRosterEntryAction[keyof typeof EspnRosterEntryAction];
+
+
+export const EspnRosterEntryAction = {
+  add: 'add',
+  update_team: 'update_team',
+  none: 'none',
+} as const;
+
+export interface EspnRosterEntry {
+  name: string;
+  jersey: string;
+  position: string;
+  action: EspnRosterEntryAction;
+  existingId?: number | null;
+  existingTeam?: string | null;
+}
+
+export interface EspnRosterDeactivateEntry {
+  id: number;
+  name: string;
+  team: string;
+  position: string;
+}
+
+export interface EspnRosterCounts {
+  add: number;
+  updateTeam: number;
+  alreadyCorrect: number;
+  deactivate: number;
+}
+
+export interface EspnRosterPreviewData {
+  teamName: string;
+  teamAbbr: string;
+  sport: string;
+  rosterPlayers: EspnRosterEntry[];
+  toDeactivate: EspnRosterDeactivateEntry[];
+  counts: EspnRosterCounts;
+}
+
+export interface AdminEspnRosterCommitBody {
+  url: string;
+  dbTeamName?: string | null;
+  confirmDeactivate?: boolean;
+}
+
+export interface EspnRosterCommitResult {
+  added: number;
+  updated: number;
+  deactivated: number;
+  teamName: string;
+  sport: string;
+}
+
 export interface DuplicatePlayerGroup {
   name: string;
   players: Player[];

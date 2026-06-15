@@ -1048,6 +1048,58 @@ export const AdminRecalcPropsResponse = zod.object({
 
 
 /**
+ * @summary Preview ESPN roster sync (admin)
+ */
+export const AdminEspnRosterPreviewBody = zod.object({
+  "url": zod.string()
+})
+
+export const AdminEspnRosterPreviewResponse = zod.object({
+  "teamName": zod.string(),
+  "teamAbbr": zod.string(),
+  "sport": zod.string(),
+  "rosterPlayers": zod.array(zod.object({
+  "name": zod.string(),
+  "jersey": zod.string(),
+  "position": zod.string(),
+  "action": zod.enum(['add', 'update_team', 'none']),
+  "existingId": zod.number().nullish(),
+  "existingTeam": zod.string().nullish()
+})),
+  "toDeactivate": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "team": zod.string(),
+  "position": zod.string()
+})),
+  "counts": zod.object({
+  "add": zod.number(),
+  "updateTeam": zod.number(),
+  "alreadyCorrect": zod.number(),
+  "deactivate": zod.number()
+})
+})
+
+
+/**
+ * @summary Commit ESPN roster sync (admin)
+ */
+export const AdminEspnRosterCommitBody = zod.object({
+  "url": zod.string(),
+  "dbTeamName": zod.string().nullish(),
+  "confirmDeactivate": zod.boolean().optional()
+})
+
+export const AdminEspnRosterCommitResponse = zod.object({
+  "added": zod.number(),
+  "updated": zod.number(),
+  "deactivated": zod.number(),
+  "teamName": zod.string(),
+  "sport": zod.string()
+})
+
+
+/**
  * @summary Predict team matchup winner (premium)
  */
 export const PredictTeamMatchupBody = zod.object({
