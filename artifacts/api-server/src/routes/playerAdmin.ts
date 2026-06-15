@@ -179,6 +179,31 @@ function parseCsvRow(line: string): string[] {
   return result;
 }
 
+/**
+ * Normalise date strings to YYYY-MM-DD so PostgreSQL date type always accepts them.
+ * Passes through ISO 8601 (YYYY-MM-DD) unchanged.
+ */
+function normalizeDate(raw: string): string {
+  const trimmed = raw.trim();
+  // MM/DD/YYYY or M/D/YYYY
+  const mdy4 = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (mdy4) return `${mdy4[3]}-${mdy4[1].padStart(2, "0")}-${mdy4[2].padStart(2, "0")}`;
+  // MM/DD/YY or M/D/YY — assume 2000s
+  const mdy2 = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/);
+  if (mdy2) return `20${mdy2[3]}-${mdy2[1].padStart(2, "0")}-${mdy2[2].padStart(2, "0")}`;
+  // MM-DD-YYYY (dash separator, MDY)
+  const mdyDash = trimmed.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  if (mdyDash) return `${mdyDash[3]}-${mdyDash[1].padStart(2, "0")}-${mdyDash[2].padStart(2, "0")}`;
+  return trimmed; // pass through — YYYY-MM-DD and verbose formats are handled by PostgreSQL
+}
+
+/** Safe integer parse — returns null for empty, non-numeric, or NaN values. */
+function parseScore(raw: string): number | null {
+  if (!raw.trim()) return null;
+  const n = parseInt(raw.trim(), 10);
+  return isNaN(n) ? null : n;
+}
+
 // CSV import schedule (games) — always upserts on sport+date+homeTeam+awayTeam
 router.post("/admin/import/schedule-csv", requireAdmin, async (req, res): Promise<void> => {
   const parsed = AdminImportScheduleCsvBody.safeParse(req.body);
@@ -190,48 +215,49 @@ router.post("/admin/import/schedule-csv", requireAdmin, async (req, res): Promis
   let inserted = 0, updated = 0, errors = 0;
   const messages: string[] = [];
 
+  // Track which optional fields were actually present in this CSV so we never
+  // wipe existing DB values for columns the user didn't include.
+  const csvHasVenue      = headers.includes("location") || headers.includes("venue");
+  const csvHasStatus     = headers.includes("status");
+  const csvHasCompleted  = headers.includes("iscompleted") || headers.includes("completed");
+  const csvHasStartTime  = headers.includes("time") || headers.includes("starttime") || headers.includes("gametime");
+
   for (let i = 1; i < lines.length; i++) {
     const raw = lines[i];
     if (!raw.trim()) continue;
 
-    // Use proper CSV parser so venues like "Chase Center, SF" don't break column alignment
     const vals = parseCsvRow(raw);
     const row: Record<string, string> = {};
     headers.forEach((h, j) => { row[h] = vals[j] ?? ""; });
 
-    const sport = (row["sport"] ?? "").toUpperCase();
-    const date = row["date"] ?? row["gamedate"] ?? "";
+    const sport    = (row["sport"] ?? "").toUpperCase();
+    const rawDate  = row["date"] ?? row["gamedate"] ?? "";
+    const date     = normalizeDate(rawDate);
     const homeTeam = row["hometeam"] ?? row["home"] ?? "";
     const awayTeam = row["awayteam"] ?? row["away"] ?? "";
 
-    if (!sport || !date || !homeTeam || !awayTeam) {
+    if (!sport || !rawDate || !homeTeam || !awayTeam) {
       errors++;
-      messages.push(`Row ${i}: missing required field — got sport="${sport}" date="${date}" homeTeam="${homeTeam}" awayTeam="${awayTeam}"`);
+      messages.push(`Row ${i}: missing required field — got sport="${sport}" date="${rawDate}" homeTeam="${homeTeam}" awayTeam="${awayTeam}"`);
       continue;
     }
 
-    // time column → startTime; location column → venue
-    const timeStr = row["time"] ?? row["starttime"] ?? row["gametime"] ?? "";
-    const venue   = row["location"] ?? row["venue"] ?? null;
-    const externalId = row["externalid"] ?? null;
+    const timeStr    = row["time"] ?? row["starttime"] ?? row["gametime"] ?? "";
+    const venue      = csvHasVenue ? (row["location"] || row["venue"] || null) : undefined;
+    const externalId = row["externalid"] || null;
 
-    // Only update status if explicitly provided — don't overwrite "final" with "scheduled"
-    const rawStatus = row["status"] ?? "";
-    const status = rawStatus || "scheduled";
+    const rawStatus   = row["status"] ?? "";
+    const status      = rawStatus || "scheduled";
 
-    // isCompleted: accept "true", "1", "yes", "final"
     const rawCompleted = (row["iscompleted"] ?? row["completed"] ?? "").toLowerCase();
-    const isCompleted = rawCompleted === "true" || rawCompleted === "1" || rawCompleted === "yes" || rawCompleted === "final" || rawStatus.toLowerCase() === "final";
+    const isCompleted  = rawCompleted === "true" || rawCompleted === "1" || rawCompleted === "yes" || rawCompleted === "final" || rawStatus.toLowerCase() === "final";
 
-    // Scores: only set when explicitly provided — never wipe existing scores
-    const homeScoreRaw = row["homescore"] ?? row["home_score"] ?? "";
-    const awayScoreRaw = row["awayscore"] ?? row["away_score"] ?? "";
-    const homeScore = homeScoreRaw !== "" ? parseInt(homeScoreRaw) : null;
-    const awayScore = awayScoreRaw !== "" ? parseInt(awayScoreRaw) : null;
+    // Use safe parseScore so "DNP", "", etc. never produce NaN in the DB
+    const homeScore = parseScore(row["homescore"] ?? row["homescore"] ?? "");
+    const awayScore = parseScore(row["awayscore"] ?? row["awayscore"] ?? "");
 
-    // Build startTime from date + time if both provided
     let startTime: Date | null = null;
-    if (timeStr) {
+    if (csvHasStartTime && timeStr) {
       const combined = timeStr.includes("T") || timeStr.includes(" ") ? timeStr : `${date}T${timeStr}`;
       const d = new Date(combined);
       if (!isNaN(d.getTime())) startTime = d;
@@ -249,28 +275,33 @@ router.post("/admin/import/schedule-csv", requireAdmin, async (req, res): Promis
         ))
         .limit(1);
 
-      // Build update set carefully — never overwrite scores with null if not provided
-      const updateSet: Record<string, unknown> = { venue, status, isCompleted };
+      // Only include a field in the update set if the CSV column was present —
+      // this prevents re-importing a schedule from wiping venue, status, scores, etc.
+      const updateSet: Record<string, unknown> = {};
+      if (csvHasVenue)     updateSet["venue"]       = venue ?? null;
+      if (csvHasStatus)    updateSet["status"]      = status;
+      if (csvHasCompleted) updateSet["isCompleted"] = isCompleted;
       if (homeScore !== null) updateSet["homeScore"] = homeScore;
       if (awayScore !== null) updateSet["awayScore"] = awayScore;
-      if (startTime)   updateSet["startTime"]  = startTime;
-      if (externalId)  updateSet["externalId"] = externalId;
+      if (startTime)       updateSet["startTime"]   = startTime;
+      if (externalId)      updateSet["externalId"]  = externalId;
 
       await db.insert(gamesTable).values({
-        sport, date, homeTeam, awayTeam, venue, status, isCompleted,
-        ...(homeScore !== null ? { homeScore } : {}),
-        ...(awayScore !== null ? { awayScore } : {}),
-        ...(startTime  ? { startTime }  : {}),
-        ...(externalId ? { externalId } : {}),
+        sport, date, homeTeam, awayTeam, status, isCompleted,
+        ...(venue      !== undefined ? { venue }      : {}),
+        ...(homeScore  !== null      ? { homeScore }  : {}),
+        ...(awayScore  !== null      ? { awayScore }  : {}),
+        ...(startTime               ? { startTime }  : {}),
+        ...(externalId              ? { externalId } : {}),
       }).onConflictDoUpdate({
         target: [gamesTable.sport, gamesTable.date, gamesTable.homeTeam, gamesTable.awayTeam],
-        set: updateSet as any,
+        set: Object.keys(updateSet).length > 0 ? updateSet as any : { status },
       });
 
       if (existing.length > 0) updated++; else inserted++;
     } catch (e: any) {
       errors++;
-      messages.push(`Row ${i}: ${e.message}`);
+      messages.push(`Row ${i} (${sport} ${date} ${homeTeam} vs ${awayTeam}): ${e.message}`);
     }
   }
 

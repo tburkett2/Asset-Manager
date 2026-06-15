@@ -501,16 +501,19 @@ function ImportTab() {
   const [playersCsv, setPlayersCsv] = useState("");
   const [boxScoresCsv, setBoxScoresCsv] = useState("");
   const [scheduleCsv, setScheduleCsv] = useState("");
+  const [scheduleErrors, setScheduleErrors] = useState<string[]>([]);
+  const [playerErrors, setPlayerErrors] = useState<string[]>([]);
   const { mutateAsync: importPlayers, isPending: importingPlayers } = useAdminImportPlayersCsv();
   const { mutateAsync: importBoxScores, isPending: importingBoxScores } = useAdminImportBoxScoresCsv();
   const { mutateAsync: importSchedule, isPending: importingSchedule } = useAdminImportScheduleCsv();
 
   const handleImportPlayers = async () => {
     if (!playersCsv.trim()) { toast({ title: "Paste CSV data first", variant: "destructive" }); return; }
+    setPlayerErrors([]);
     try {
       const result = await importPlayers({ data: { csvData: playersCsv } }) as any;
-      toast({ title: `Imported: ${result.inserted} players, ${result.errors} errors` });
-      if (result.messages?.length) console.log(result.messages);
+      toast({ title: `Imported: ${result.inserted} players`, description: result.errors ? `${result.errors} rows had errors — see details below` : undefined, variant: result.errors ? "destructive" : "default" });
+      if (result.messages?.length) setPlayerErrors(result.messages);
     } catch (e: any) { toast({ title: "Import failed", description: e?.message, variant: "destructive" }); }
   };
 
@@ -518,16 +521,21 @@ function ImportTab() {
     if (!boxScoresCsv.trim()) { toast({ title: "Paste CSV data first", variant: "destructive" }); return; }
     try {
       const result = await importBoxScores({ data: { csvData: boxScoresCsv } }) as any;
-      toast({ title: `Imported: ${result.inserted} box scores, ${result.errors} errors` });
+      toast({ title: `Imported: ${result.inserted} box scores`, description: result.errors ? `${result.errors} rows had errors` : undefined, variant: result.errors ? "destructive" : "default" });
     } catch (e: any) { toast({ title: "Import failed", description: e?.message, variant: "destructive" }); }
   };
 
   const handleImportSchedule = async () => {
     if (!scheduleCsv.trim()) { toast({ title: "Paste CSV data first", variant: "destructive" }); return; }
+    setScheduleErrors([]);
     try {
       const result = await importSchedule({ data: { csvData: scheduleCsv } }) as any;
-      toast({ title: `Imported: ${result.inserted} games, ${result.updated} updated, ${result.errors} errors` });
-      if (result.messages?.length) console.log(result.messages);
+      toast({
+        title: `Schedule import complete`,
+        description: `${result.inserted} inserted · ${result.updated} updated${result.errors ? ` · ${result.errors} errors — see details below` : ""}`,
+        variant: result.errors ? "destructive" : "default",
+      });
+      if (result.messages?.length) setScheduleErrors(result.messages);
     } catch (e: any) { toast({ title: "Import failed", description: e?.message, variant: "destructive" }); }
   };
 
@@ -545,6 +553,14 @@ function ImportTab() {
         <Button onClick={handleImportPlayers} disabled={importingPlayers} size="sm" className="gap-2">
           <Upload className="w-4 h-4" />{importingPlayers ? "Importing..." : "Import Players"}
         </Button>
+        {playerErrors.length > 0 && (
+          <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 space-y-1">
+            <p className="text-xs font-semibold text-destructive">Row errors ({playerErrors.length})</p>
+            {playerErrors.map((msg, idx) => (
+              <p key={idx} className="text-xs text-destructive/80 font-mono">{msg}</p>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="bg-card border border-border rounded-xl p-4 space-y-3">
@@ -565,7 +581,7 @@ function ImportTab() {
         <h4 className="text-sm font-semibold text-foreground">Import Schedule (CSV)</h4>
         <p className="text-xs text-muted-foreground">
           Required: <span className="font-mono text-foreground">sport, date, homeTeam, awayTeam</span> · Optional: <span className="font-mono text-foreground">time, location, status, homeScore, awayScore, isCompleted</span><br />
-          Same game (sport + date + teams) auto-merges — safe to re-import with updates.
+          Date accepts <span className="font-mono text-foreground">YYYY-MM-DD</span> or <span className="font-mono text-foreground">MM/DD/YYYY</span>. Same game auto-merges — only provided columns are updated.
         </p>
         <Textarea
           placeholder={"sport,date,time,homeTeam,awayTeam,location\nNBA,2025-01-15,19:30,LAL,GSW,Crypto.com Arena\nNFL,2025-09-08,20:00,KC,BAL,Arrowhead Stadium"}
@@ -576,6 +592,14 @@ function ImportTab() {
         <Button onClick={handleImportSchedule} disabled={importingSchedule} size="sm" className="gap-2">
           <Upload className="w-4 h-4" />{importingSchedule ? "Importing..." : "Import Schedule"}
         </Button>
+        {scheduleErrors.length > 0 && (
+          <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 space-y-1">
+            <p className="text-xs font-semibold text-destructive">Row errors ({scheduleErrors.length})</p>
+            {scheduleErrors.map((msg, idx) => (
+              <p key={idx} className="text-xs text-destructive/80 font-mono">{msg}</p>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
