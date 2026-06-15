@@ -15,6 +15,7 @@ import paymentsRouter from "./payments";
 import betsRouter from "./bets";
 import teamMatchupRouter from "./teamMatchup";
 import aiSeedRouter from "./aiSeed";
+import playerDedupRouter from "./playerDedup";
 
 const router: IRouter = Router();
 
@@ -34,5 +35,6 @@ router.use(paymentsRouter);
 router.use(betsRouter);
 router.use(teamMatchupRouter);
 router.use(aiSeedRouter);
+router.use(playerDedupRouter);
 
 export default router;

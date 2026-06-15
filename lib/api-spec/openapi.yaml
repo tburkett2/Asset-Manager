@@ -656,6 +656,40 @@ paths:
         "204":
           description: Deleted
 
+  /admin/players/duplicates:
+    get:
+      operationId: adminGetDuplicatePlayers
+      tags: [admin]
+      summary: Find duplicate players by name
+      responses:
+        "200":
+          description: Groups of players sharing the same name
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DuplicatePlayerGroup"
+
+  /admin/players/merge:
+    post:
+      operationId: adminMergePlayers
+      tags: [admin]
+      summary: Merge duplicate players into one canonical record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayerMergeBody"
+      responses:
+        "200":
+          description: Merge result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerMergeResult"
+
   /admin/players:
     post:
       operationId: adminCreatePlayer
@@ -1978,6 +2012,46 @@ components:
           type: array
           items:
             type: object
+
+    DuplicatePlayerGroup:
+      type: object
+      required: [name, players]
+      properties:
+        name:
+          type: string
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/Player"
+
+    PlayerMergeBody:
+      type: object
+      required: [keepPlayerId, mergePlayerIds]
+      properties:
+        keepPlayerId:
+          type: integer
+        mergePlayerIds:
+          type: array
+          items:
+            type: integer
+        teamOverride:
+          type: string
+          nullable: true
+
+    PlayerMergeResult:
+      type: object
+      required: [kept, deleted, logsReassigned, propsReassigned, savedReassigned]
+      properties:
+        kept:
+          type: integer
+        deleted:
+          type: integer
+        logsReassigned:
+          type: integer
+        propsReassigned:
+          type: integer
+        savedReassigned:
+          type: integer
 
     SharedBetStats:
       type: object

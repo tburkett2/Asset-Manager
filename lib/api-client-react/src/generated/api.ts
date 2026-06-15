@@ -34,6 +34,7 @@ import type {
   CreateShareToken200,
   CsvImportInput,
   DashboardSummary,
+  DuplicatePlayerGroup,
   Game,
   GetHotPlayersParams,
   GetPaymentStatus200,
@@ -56,6 +57,8 @@ import type {
   PaypalCaptureInput,
   Player,
   PlayerGameLog,
+  PlayerMergeBody,
+  PlayerMergeResult,
   PlayerTrend,
   PropLine,
   PropLineWithPlayer,
@@ -2528,6 +2531,154 @@ export const useAdminDeleteTeam = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAdminDeleteTeamMutationOptions(options));
+    }
+
+export const getAdminGetDuplicatePlayersUrl = () => {
+
+
+
+
+  return `/api/admin/players/duplicates`
+}
+
+/**
+ * @summary Find duplicate players by name
+ */
+export const adminGetDuplicatePlayers = async ( options?: RequestInit): Promise<DuplicatePlayerGroup[]> => {
+
+  return customFetch<DuplicatePlayerGroup[]>(getAdminGetDuplicatePlayersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminGetDuplicatePlayersQueryKey = () => {
+    return [
+    `/api/admin/players/duplicates`
+    ] as const;
+    }
+
+
+export const getAdminGetDuplicatePlayersQueryOptions = <TData = Awaited<ReturnType<typeof adminGetDuplicatePlayers>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminGetDuplicatePlayers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminGetDuplicatePlayersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetDuplicatePlayers>>> = ({ signal }) => adminGetDuplicatePlayers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminGetDuplicatePlayers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type AdminGetDuplicatePlayersQueryResult = NonNullable<Awaited<ReturnType<typeof adminGetDuplicatePlayers>>>
+export type AdminGetDuplicatePlayersQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Find duplicate players by name
+ */
+
+export function useAdminGetDuplicatePlayers<TData = Awaited<ReturnType<typeof adminGetDuplicatePlayers>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminGetDuplicatePlayers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getAdminGetDuplicatePlayersQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getAdminMergePlayersUrl = () => {
+
+
+
+
+  return `/api/admin/players/merge`
+}
+
+/**
+ * @summary Merge duplicate players into one canonical record
+ */
+export const adminMergePlayers = async (playerMergeBody: PlayerMergeBody, options?: RequestInit): Promise<PlayerMergeResult> => {
+
+  return customFetch<PlayerMergeResult>(getAdminMergePlayersUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      playerMergeBody,)
+  }
+);}
+
+
+
+
+export const getAdminMergePlayersMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminMergePlayers>>, TError,{data: BodyType<PlayerMergeBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminMergePlayers>>, TError,{data: BodyType<PlayerMergeBody>}, TContext> => {
+
+const mutationKey = ['adminMergePlayers'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminMergePlayers>>, {data: BodyType<PlayerMergeBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminMergePlayers(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminMergePlayersMutationResult = NonNullable<Awaited<ReturnType<typeof adminMergePlayers>>>
+    export type AdminMergePlayersMutationBody = BodyType<PlayerMergeBody>
+    export type AdminMergePlayersMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Merge duplicate players into one canonical record
+ */
+export const useAdminMergePlayers = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminMergePlayers>>, TError,{data: BodyType<PlayerMergeBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminMergePlayers>>,
+        TError,
+        {data: BodyType<PlayerMergeBody>},
+        TContext
+      > => {
+      return useMutation(getAdminMergePlayersMutationOptions(options));
     }
 
 export const getAdminCreatePlayerUrl = () => {

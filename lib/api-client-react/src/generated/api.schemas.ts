@@ -620,6 +620,25 @@ export interface BetSummary {
   bySport: BetSummaryBySportItem[];
 }
 
+export interface DuplicatePlayerGroup {
+  name: string;
+  players: Player[];
+}
+
+export interface PlayerMergeBody {
+  keepPlayerId: number;
+  mergePlayerIds: number[];
+  teamOverride?: string | null;
+}
+
+export interface PlayerMergeResult {
+  kept: number;
+  deleted: number;
+  logsReassigned: number;
+  propsReassigned: number;
+  savedReassigned: number;
+}
+
 export type SharedBetStatsByDateItem = { [key: string]: unknown };
 
 export type SharedBetStatsBySportItem = { [key: string]: unknown };

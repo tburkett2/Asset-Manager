@@ -7,7 +7,9 @@ import {
   useAdminImportPlayersCsv, useAdminImportBoxScoresCsv,
   useAdminRecalcProps, useRefreshOdds,
   useAdminAiSeedPreview, useAdminAiSeedCommit,
+  useAdminGetDuplicatePlayers, useAdminMergePlayers,
   type AiSeedPreviewData, type AiSeedTeam, type AiSeedPlayer, type AiSeedGame,
+  type DuplicatePlayerGroup,
 } from "@workspace/api-client-react";
 import { useListPlayers } from "@workspace/api-client-react";
 import { useMyRole } from "@/hooks/useMyRole";
@@ -16,7 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Shield, Users, Building2, Trophy, Upload, RefreshCw,
-  Trash2, Plus, ChevronDown, Database, Activity, Sparkles, CheckCircle2,
+  Trash2, Plus, ChevronDown, Database, Activity, Sparkles, CheckCircle2, GitMerge,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,10 +26,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 
-type AdminTab = "users" | "players" | "leagues" | "teams" | "import" | "tools" | "ai-seed";
+type AdminTab = "users" | "players" | "leagues" | "teams" | "import" | "tools" | "ai-seed" | "dedup";
 
 const TABS: { key: AdminTab; label: string; icon: any }[] = [
   { key: "ai-seed", label: "AI Seed", icon: Sparkles },
+  { key: "dedup", label: "Dedup", icon: GitMerge },
   { key: "users", label: "Users", icon: Users },
   { key: "players", label: "Players", icon: Activity },
   { key: "leagues", label: "Leagues", icon: Trophy },
@@ -711,6 +714,156 @@ function AiSeedTab() {
   );
 }
 
+// ─── Dedup Tab ────────────────────────────────────────────────────────────────
+function DedupTab() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { data: groups = [], isLoading, refetch } = useAdminGetDuplicatePlayers() as { data: DuplicatePlayerGroup[]; isLoading: boolean; refetch: () => void };
+  const { mutateAsync: merge } = useAdminMergePlayers();
+
+  // Per-group state: which player is the keeper + optional team override
+  const [keepers, setKeepers] = useState<Record<string, number>>({});
+  const [teamOverrides, setTeamOverrides] = useState<Record<string, string>>({});
+  const [merging, setMerging] = useState<Record<string, boolean>>({});
+
+  const handleMerge = async (group: DuplicatePlayerGroup) => {
+    const keepId = keepers[group.name] ?? group.players[0]?.id;
+    if (!keepId) return;
+    const mergeIds = group.players.map(p => p.id).filter(id => id !== keepId);
+    if (!mergeIds.length) { toast({ title: "Nothing to merge", description: "Select a different keeper", variant: "destructive" }); return; }
+
+    setMerging(m => ({ ...m, [group.name]: true }));
+    try {
+      const res = await merge({ data: { keepPlayerId: keepId, mergePlayerIds: mergeIds, teamOverride: teamOverrides[group.name] || null } }) as any;
+      toast({ title: `Merged "${group.name}"`, description: `${res.deleted} duplicate(s) removed · ${res.logsReassigned} logs · ${res.propsReassigned} props reassigned` });
+      qc.invalidateQueries();
+      refetch();
+    } catch (e: any) {
+      toast({ title: "Merge failed", description: e?.message, variant: "destructive" });
+    } finally {
+      setMerging(m => ({ ...m, [group.name]: false }));
+    }
+  };
+
+  if (isLoading) return <div className="flex items-center justify-center h-40"><div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" /></div>;
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-card border border-border rounded-xl p-5">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-amber-500/20 flex items-center justify-center shrink-0">
+              <GitMerge className="w-5 h-5 text-amber-400" />
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-foreground">Player Deduplication</h3>
+              <p className="text-xs text-muted-foreground">
+                {groups.length === 0 ? "No duplicates found — your player table is clean." : `${groups.length} duplicate group${groups.length === 1 ? "" : "s"} found. Pick the keeper for each group and merge.`}
+              </p>
+            </div>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => refetch()} className="gap-2">
+            <RefreshCw className="w-4 h-4" />Refresh
+          </Button>
+        </div>
+      </div>
+
+      {groups.length === 0 && (
+        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-6 text-center">
+          <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto mb-2" />
+          <p className="text-sm font-medium text-emerald-300">All clear — no duplicate players detected.</p>
+        </div>
+      )}
+
+      {groups.map(group => {
+        const keepId = keepers[group.name] ?? group.players[0]?.id;
+        const isBusy = merging[group.name] ?? false;
+        return (
+          <div key={group.name} className="bg-card border border-border rounded-xl overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/20 flex-wrap gap-2">
+              <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <GitMerge className="w-4 h-4 text-amber-400" />
+                <span className="text-amber-300">"{group.name}"</span>
+                <Badge variant="outline" className="text-xs border-amber-500/30 text-amber-400">{group.players.length} copies</Badge>
+              </h4>
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs text-muted-foreground">Override team:</span>
+                  <Input
+                    value={teamOverrides[group.name] ?? ""}
+                    onChange={e => setTeamOverrides(o => ({ ...o, [group.name]: e.target.value }))}
+                    placeholder={group.players.find(p => p.id === keepId)?.team ?? "Same as keeper"}
+                    className="h-7 w-44 text-xs bg-muted/30 border-border/50"
+                  />
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => handleMerge(group)}
+                  disabled={isBusy}
+                  className="gap-2 bg-amber-600 hover:bg-amber-700 text-white h-7 text-xs"
+                >
+                  {isBusy
+                    ? <><div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />Merging…</>
+                    : <><GitMerge className="w-3.5 h-3.5" />Merge into keeper</>}
+                </Button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-border/50 bg-muted/10">
+                    <th className="text-left px-3 py-2 text-muted-foreground font-medium w-10">Keeper</th>
+                    <th className="text-left px-3 py-2 text-muted-foreground font-medium">Name</th>
+                    <th className="text-left px-3 py-2 text-muted-foreground font-medium">Team</th>
+                    <th className="text-left px-3 py-2 text-muted-foreground font-medium">Sport</th>
+                    <th className="text-left px-3 py-2 text-muted-foreground font-medium">Pos</th>
+                    <th className="text-left px-3 py-2 text-muted-foreground font-medium">GP</th>
+                    <th className="text-left px-3 py-2 text-muted-foreground font-medium">Active</th>
+                    <th className="text-left px-3 py-2 text-muted-foreground font-medium">ID</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {group.players.map(p => {
+                    const isKeeper = p.id === keepId;
+                    return (
+                      <tr
+                        key={p.id}
+                        className={`border-b border-border/30 cursor-pointer transition-colors ${isKeeper ? "bg-emerald-500/10" : "hover:bg-muted/10"}`}
+                        onClick={() => setKeepers(k => ({ ...k, [group.name]: p.id }))}
+                      >
+                        <td className="px-3 py-2 text-center">
+                          <div className={`w-4 h-4 rounded-full border-2 mx-auto flex items-center justify-center ${isKeeper ? "border-emerald-500 bg-emerald-500" : "border-border"}`}>
+                            {isKeeper && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 font-medium text-foreground">{p.name}</td>
+                        <td className="px-3 py-2 text-muted-foreground">{p.team}</td>
+                        <td className="px-3 py-2"><Badge variant="outline" className="text-xs">{p.sport}</Badge></td>
+                        <td className="px-3 py-2 text-muted-foreground">{p.position}</td>
+                        <td className="px-3 py-2 text-muted-foreground">{p.gamesPlayed ?? 0}</td>
+                        <td className="px-3 py-2">
+                          <span className={`text-xs font-medium ${p.activeStatus ? "text-emerald-400" : "text-muted-foreground"}`}>
+                            {p.activeStatus ? "Active" : "Inactive"}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-muted-foreground/60 font-mono">#{p.id}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="px-4 py-2 bg-muted/5 text-xs text-muted-foreground">
+              Click any row to select it as the keeper. All game logs, prop lines, and saved records from the other copies will be merged into the keeper, then the duplicates will be deleted.
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 // ─── Tools Tab ────────────────────────────────────────────────────────────────
 function ToolsTab() {
   const { toast } = useToast();
@@ -798,6 +951,7 @@ export default function AdminPanel() {
         {/* Content */}
         <div>
           {activeTab === "ai-seed" && <AiSeedTab />}
+          {activeTab === "dedup" && <DedupTab />}
           {activeTab === "users" && <UsersTab />}
           {activeTab === "players" && <PlayersTab />}
           {activeTab === "leagues" && <LeaguesTab />}

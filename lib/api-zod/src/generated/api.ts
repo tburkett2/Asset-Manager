@@ -853,6 +853,52 @@ export const AdminDeleteTeamParams = zod.object({
 
 
 /**
+ * @summary Find duplicate players by name
+ */
+export const AdminGetDuplicatePlayersResponseItem = zod.object({
+  "name": zod.string(),
+  "players": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "team": zod.string(),
+  "sport": zod.string(),
+  "position": zod.string(),
+  "activeStatus": zod.boolean(),
+  "jerseyNumber": zod.string().nullish(),
+  "imageUrl": zod.string().nullish(),
+  "avgPoints": zod.number().nullish(),
+  "avgRebounds": zod.number().nullish(),
+  "avgAssists": zod.number().nullish(),
+  "avgPassingYards": zod.number().nullish(),
+  "avgRushingYards": zod.number().nullish(),
+  "avgReceivingYards": zod.number().nullish(),
+  "avgStrikeouts": zod.number().nullish(),
+  "avgHits": zod.number().nullish(),
+  "gamesPlayed": zod.number().nullish()
+}))
+})
+export const AdminGetDuplicatePlayersResponse = zod.array(AdminGetDuplicatePlayersResponseItem)
+
+
+/**
+ * @summary Merge duplicate players into one canonical record
+ */
+export const AdminMergePlayersBody = zod.object({
+  "keepPlayerId": zod.number(),
+  "mergePlayerIds": zod.array(zod.number()),
+  "teamOverride": zod.string().nullish()
+})
+
+export const AdminMergePlayersResponse = zod.object({
+  "kept": zod.number(),
+  "deleted": zod.number(),
+  "logsReassigned": zod.number(),
+  "propsReassigned": zod.number(),
+  "savedReassigned": zod.number()
+})
+
+
+/**
  * @summary Create player (admin)
  */
 export const AdminCreatePlayerBody = zod.object({
