@@ -235,7 +235,9 @@ export default function Schedule() {
   const completed = filtered.filter((g) => g.isCompleted).sort(
     (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
   );
-  const ordered = statusFilter === "Upcoming" ? upcoming : statusFilter === "Completed" ? completed : [...upcoming, ...completed];
+  const combined = statusFilter === "Upcoming" ? upcoming : statusFilter === "Completed" ? completed : [...upcoming, ...completed];
+  const seenIds = new Set<number>();
+  const ordered = combined.filter((g) => { if (seenIds.has(g.id)) return false; seenIds.add(g.id); return true; });
 
   return (
     <div className="space-y-6">

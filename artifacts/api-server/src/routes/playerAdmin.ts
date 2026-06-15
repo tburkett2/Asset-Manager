@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, sql } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { db, playersTable, playerGameLogsTable, propLinesTable, gamesTable } from "@workspace/db";
 import { requireAdmin } from "../lib/roleAuth";
 import {
@@ -158,44 +158,78 @@ router.post("/admin/import/box-scores", requireAdmin, async (req, res): Promise<
   res.json({ inserted, updated: 0, errors, messages });
 });
 
+/** RFC 4180-compatible CSV row parser — handles quoted fields containing commas or newlines */
+function parseCsvRow(line: string): string[] {
+  const result: string[] = [];
+  let current = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') { current += '"'; i++; } // escaped quote
+      else { inQuotes = !inQuotes; }
+    } else if (ch === "," && !inQuotes) {
+      result.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
 // CSV import schedule (games) — always upserts on sport+date+homeTeam+awayTeam
 router.post("/admin/import/schedule-csv", requireAdmin, async (req, res): Promise<void> => {
   const parsed = AdminImportScheduleCsvBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
-  const lines = parsed.data.csvData.trim().split("\n");
-  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase().replace(/[\s_-]/g, ""));
+  // Normalise CRLF → LF then split on newlines
+  const lines = parsed.data.csvData.trim().replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+  const headers = parseCsvRow(lines[0]).map((h) => h.toLowerCase().replace(/[\s_-]/g, ""));
   let inserted = 0, updated = 0, errors = 0;
   const messages: string[] = [];
 
   for (let i = 1; i < lines.length; i++) {
     const raw = lines[i];
     if (!raw.trim()) continue;
-    const vals = raw.split(",").map((v) => v.trim().replace(/^"|"$/g, ""));
+
+    // Use proper CSV parser so venues like "Chase Center, SF" don't break column alignment
+    const vals = parseCsvRow(raw);
     const row: Record<string, string> = {};
     headers.forEach((h, j) => { row[h] = vals[j] ?? ""; });
 
-    const sport = (row.sport ?? "").toUpperCase();
-    const date = row.date ?? row.gamedate ?? "";
-    const homeTeam = row.hometeam ?? row.home ?? "";
-    const awayTeam = row.awayteam ?? row.away ?? "";
+    const sport = (row["sport"] ?? "").toUpperCase();
+    const date = row["date"] ?? row["gamedate"] ?? "";
+    const homeTeam = row["hometeam"] ?? row["home"] ?? "";
+    const awayTeam = row["awayteam"] ?? row["away"] ?? "";
 
     if (!sport || !date || !homeTeam || !awayTeam) {
       errors++;
-      messages.push(`Row ${i}: missing required field (sport, date, homeTeam, awayTeam)`);
+      messages.push(`Row ${i}: missing required field — got sport="${sport}" date="${date}" homeTeam="${homeTeam}" awayTeam="${awayTeam}"`);
       continue;
     }
 
     // time column → startTime; location column → venue
-    const timeStr = row.time ?? row.starttime ?? row.gametime ?? "";
-    const venue = row.location ?? row.venue ?? null;
-    const externalId = row.externalid ?? null;
-    const status = row.status || "scheduled";
-    const isCompleted = row.iscompleted === "true" || row.iscompleted === "1";
-    const homeScore = row.homescore ? parseInt(row.homescore) : null;
-    const awayScore = row.awayscore ? parseInt(row.awayscore) : null;
+    const timeStr = row["time"] ?? row["starttime"] ?? row["gametime"] ?? "";
+    const venue   = row["location"] ?? row["venue"] ?? null;
+    const externalId = row["externalid"] ?? null;
 
-    // Build startTime from date + time if both provided; fall back to time as ISO if standalone
+    // Only update status if explicitly provided — don't overwrite "final" with "scheduled"
+    const rawStatus = row["status"] ?? "";
+    const status = rawStatus || "scheduled";
+
+    // isCompleted: accept "true", "1", "yes", "final"
+    const rawCompleted = (row["iscompleted"] ?? row["completed"] ?? "").toLowerCase();
+    const isCompleted = rawCompleted === "true" || rawCompleted === "1" || rawCompleted === "yes" || rawCompleted === "final" || rawStatus.toLowerCase() === "final";
+
+    // Scores: only set when explicitly provided — never wipe existing scores
+    const homeScoreRaw = row["homescore"] ?? row["home_score"] ?? "";
+    const awayScoreRaw = row["awayscore"] ?? row["away_score"] ?? "";
+    const homeScore = homeScoreRaw !== "" ? parseInt(homeScoreRaw) : null;
+    const awayScore = awayScoreRaw !== "" ? parseInt(awayScoreRaw) : null;
+
+    // Build startTime from date + time if both provided
     let startTime: Date | null = null;
     if (timeStr) {
       const combined = timeStr.includes("T") || timeStr.includes(" ") ? timeStr : `${date}T${timeStr}`;
@@ -204,22 +238,29 @@ router.post("/admin/import/schedule-csv", requireAdmin, async (req, res): Promis
     }
 
     try {
-      // Check if game already exists to distinguish insert vs update in the count
-      const existing = await db.select({ id: gamesTable.id }).from(gamesTable)
-        .where(
-          eq(gamesTable.sport, sport) &&
-          eq(gamesTable.date, date) &&
-          eq(gamesTable.homeTeam, homeTeam) &&
-          eq(gamesTable.awayTeam, awayTeam) as any
-        ).limit(1);
+      const existing = await db
+        .select({ id: gamesTable.id })
+        .from(gamesTable)
+        .where(and(
+          eq(gamesTable.sport, sport),
+          eq(gamesTable.date, date),
+          eq(gamesTable.homeTeam, homeTeam),
+          eq(gamesTable.awayTeam, awayTeam),
+        ))
+        .limit(1);
 
-      const updateSet: Record<string, unknown> = { venue, status, isCompleted, homeScore, awayScore };
-      if (startTime) updateSet.startTime = startTime;
-      if (externalId) updateSet.externalId = externalId;
+      // Build update set carefully — never overwrite scores with null if not provided
+      const updateSet: Record<string, unknown> = { venue, status, isCompleted };
+      if (homeScore !== null) updateSet["homeScore"] = homeScore;
+      if (awayScore !== null) updateSet["awayScore"] = awayScore;
+      if (startTime)   updateSet["startTime"]  = startTime;
+      if (externalId)  updateSet["externalId"] = externalId;
 
       await db.insert(gamesTable).values({
-        sport, date, homeTeam, awayTeam, venue, status, isCompleted, homeScore, awayScore,
-        ...(startTime ? { startTime } : {}),
+        sport, date, homeTeam, awayTeam, venue, status, isCompleted,
+        ...(homeScore !== null ? { homeScore } : {}),
+        ...(awayScore !== null ? { awayScore } : {}),
+        ...(startTime  ? { startTime }  : {}),
         ...(externalId ? { externalId } : {}),
       }).onConflictDoUpdate({
         target: [gamesTable.sport, gamesTable.date, gamesTable.homeTeam, gamesTable.awayTeam],
