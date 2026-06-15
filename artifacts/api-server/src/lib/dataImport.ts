@@ -1,5 +1,5 @@
-import { db, playersTable, gamesTable } from "@workspace/db";
-import { sql } from "drizzle-orm";
+import { db, playersTable, gamesTable, playerGameLogsTable } from "@workspace/db";
+import { sql, eq, and, gte, desc, inArray } from "drizzle-orm";
 
 export interface SportImportResult {
   sport: string;
@@ -461,4 +461,308 @@ export async function importAll(): Promise<{
     totalSynced: results.reduce((s, r) => s + r.synced, 0),
     totalErrors: results.reduce((s, r) => s + r.errors, 0),
   };
+}
+
+// ─── Boxscore helpers ─────────────────────────────────────────────────────────
+
+async function upsertGameLogs(rows: any[]): Promise<number> {
+  if (!rows.length) return 0;
+  const gameIds = [...new Set(rows.map(r => r.gameId as number))];
+  await db.delete(playerGameLogsTable).where(inArray(playerGameLogsTable.gameId, gameIds));
+  const BATCH = 100;
+  let count = 0;
+  for (let i = 0; i < rows.length; i += BATCH) {
+    const batch = rows.slice(i, i + BATCH);
+    await db.insert(playerGameLogsTable).values(batch);
+    count += batch.length;
+  }
+  return count;
+}
+
+function parseMins(s: string | undefined): number | null {
+  if (!s || s === "--") return null;
+  const parts = s.split(":");
+  if (parts.length === 2) {
+    const m = parseInt(parts[0]);
+    const sec = parseInt(parts[1]);
+    return isNaN(m) ? null : m + sec / 60;
+  }
+  const n = parseFloat(s);
+  return isNaN(n) ? null : n;
+}
+
+function parseFraction(s: string | undefined): [number | null, number | null] {
+  if (!s || s === "--") return [null, null];
+  const parts = s.split(/[-\/]/);
+  if (parts.length >= 2) {
+    const a = parseFloat(parts[0]);
+    const b = parseFloat(parts[1]);
+    return [isNaN(a) ? null : a, isNaN(b) ? null : b];
+  }
+  const n = parseFloat(s);
+  return [isNaN(n) ? null : n, null];
+}
+
+function parseNum(s: string | undefined): number | null {
+  if (!s || s === "--") return null;
+  const n = parseFloat(s);
+  return isNaN(n) ? null : n;
+}
+
+// ─── MLB Boxscores ────────────────────────────────────────────────────────────
+
+export async function importMlbBoxScores(fromDate?: string, gameLimit = 10): Promise<SportImportResult> {
+  let errors = 0;
+  try {
+    const limit = Math.min(gameLimit, 50);
+    const games = await db.select().from(gamesTable)
+      .where(and(
+        eq(gamesTable.sport, "MLB"),
+        eq(gamesTable.isCompleted, true),
+        fromDate ? gte(gamesTable.date, fromDate) : undefined,
+      ))
+      .orderBy(desc(gamesTable.date))
+      .limit(limit);
+
+    const dbPlayers = await db.select({ id: playersTable.id, externalId: playersTable.externalId })
+      .from(playersTable).where(eq(playersTable.sport, "MLB"));
+    const playerMap = new Map(dbPlayers.filter(p => p.externalId).map(p => [p.externalId!, p.id]));
+
+    const allLogs: any[] = [];
+
+    for (const game of games) {
+      if (!game.externalId) continue;
+      const gamePk = game.externalId.replace("mlb-", "");
+      try {
+        const res = await fetch(`https://statsapi.mlb.com/api/v1/game/${gamePk}/boxscore`, {
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (!res.ok) { errors++; continue; }
+        const data = await res.json() as any;
+
+        for (const [side, homeAway] of [["home", "home"], ["away", "away"]] as [string, string][]) {
+          const teamData = data.teams?.[side];
+          if (!teamData) continue;
+          const opponent = side === "home" ? game.awayTeam : game.homeTeam;
+
+          for (const pd of Object.values(teamData.players ?? {}) as any[]) {
+            const mlbId = `mlb-${pd.person?.id}`;
+            const playerId = playerMap.get(mlbId);
+            if (!playerId) continue;
+            const bat = pd.stats?.batting ?? {};
+            const pit = pd.stats?.pitching ?? {};
+            const hasBatting = bat.atBats != null || bat.hits != null;
+            const hasPitching = pit.inningsPitched != null;
+            if (!hasBatting && !hasPitching) continue;
+            allLogs.push({
+              playerId, gameId: game.id, gameDate: game.date, opponent, homeAway,
+              minutesPlayed: null,
+              atBats:              bat.atBats         ?? null,
+              hits:                bat.hits            ?? null,
+              homeRuns:            bat.homeRuns        ?? null,
+              rbi:                 bat.rbi             ?? null,
+              strikeoutsAsHitter:  bat.strikeOuts      ?? null,
+              walks:               bat.baseOnBalls     ?? null,
+              inningsPitched:      pit.inningsPitched ? parseFloat(pit.inningsPitched) : null,
+              strikeoutsAsPitcher: pit.strikeOuts      ?? null,
+              earnedRuns:          pit.earnedRuns      ?? null,
+            });
+          }
+        }
+      } catch { errors++; }
+    }
+
+    const synced = await upsertGameLogs(allLogs);
+    return { sport: "MLB", type: "boxscores", synced, errors };
+  } catch (e: any) {
+    return { sport: "MLB", type: "boxscores", synced: 0, errors: errors + 1, message: e.message };
+  }
+}
+
+// ─── NBA / WNBA Boxscores (ESPN summary) ─────────────────────────────────────
+
+async function importEspnBoxScores(
+  espnSport: string, espnLeague: string, dbSport: string,
+  fromDate?: string, gameLimit = 10
+): Promise<SportImportResult> {
+  let errors = 0;
+  const limit = Math.min(gameLimit, 50);
+  try {
+    const games = await db.select().from(gamesTable)
+      .where(and(
+        eq(gamesTable.sport, dbSport),
+        eq(gamesTable.isCompleted, true),
+        fromDate ? gte(gamesTable.date, fromDate) : undefined,
+      ))
+      .orderBy(desc(gamesTable.date))
+      .limit(limit);
+
+    const dbPlayers = await db.select({ id: playersTable.id, externalId: playersTable.externalId, name: playersTable.name })
+      .from(playersTable).where(eq(playersTable.sport, dbSport));
+
+    const espnIdMap = new Map<string, number>();
+    const nameMap = new Map<string, number>();
+    for (const p of dbPlayers) {
+      if (p.externalId) espnIdMap.set(p.externalId, p.id);
+      nameMap.set(p.name.toLowerCase().trim(), p.id);
+    }
+
+    const allLogs: any[] = [];
+
+    for (const game of games) {
+      if (!game.externalId) continue;
+      const eventId = game.externalId.replace(`${dbSport.toLowerCase()}-`, "");
+      try {
+        const res = await fetch(
+          `https://site.api.espn.com/apis/site/v2/sports/${espnSport}/${espnLeague}/summary?event=${eventId}`,
+          { headers: ESPN_HEADERS, signal: AbortSignal.timeout(15_000) }
+        );
+        if (!res.ok) { errors++; continue; }
+        const data = await res.json() as any;
+
+        for (const group of data.boxscore?.players ?? []) {
+          const teamAbbr: string = group.team?.abbreviation ?? "";
+          const isHome = teamAbbr === game.homeTeam;
+          const homeAway = isHome ? "home" : "away";
+          const opponent = isHome ? game.awayTeam : game.homeTeam;
+
+          for (const stat of group.statistics ?? []) {
+            const keys: string[] = stat.keys ?? [];
+            const idxMap: Record<string, number> = Object.fromEntries(keys.map((k, i) => [k, i]));
+
+            for (const ath of stat.athletes ?? []) {
+              const athlete = ath.athlete;
+              const rawStats: string[] = ath.stats ?? [];
+              if (!athlete || !rawStats.length) continue;
+
+              // NBA players stored as espn-nba-{id}; WNBA via Sleeper → name match
+              const espnKey = dbSport === "NBA" ? `espn-nba-${athlete.id}` : undefined;
+              let playerId = espnKey ? espnIdMap.get(espnKey) : undefined;
+              if (!playerId) playerId = nameMap.get((athlete.displayName ?? "").toLowerCase().trim());
+              if (!playerId) continue;
+
+              const get = (k: string) => parseNum(rawStats[idxMap[k]]);
+              const minsRaw = rawStats[idxMap["minutes"]];
+              const [fgMade, fgAtt] = parseFraction(rawStats[idxMap["fg"]]);
+              const [threeMade] = parseFraction(rawStats[idxMap["3pt"]]);
+
+              allLogs.push({
+                playerId, gameId: game.id, gameDate: game.date, opponent, homeAway,
+                minutesPlayed:      parseMins(minsRaw),
+                points:             get("pts"),
+                rebounds:           get("reb"),
+                assists:            get("ast"),
+                steals:             get("stl"),
+                blocks:             get("blk"),
+                turnovers:          get("to"),
+                threePointersMade:  threeMade,
+                fieldGoalsMade:     fgMade,
+                fieldGoalAttempts:  fgAtt,
+              });
+            }
+          }
+        }
+      } catch { errors++; }
+    }
+
+    const synced = await upsertGameLogs(allLogs);
+    return { sport: dbSport, type: "boxscores", synced, errors };
+  } catch (e: any) {
+    return { sport: dbSport, type: "boxscores", synced: 0, errors: errors + 1,
+      message: `ESPN may be blocked in production. ${e.message}` };
+  }
+}
+
+export async function importNbaBoxScores(fromDate?: string, gameLimit = 10): Promise<SportImportResult> {
+  return importEspnBoxScores("basketball", "nba", "NBA", fromDate, gameLimit);
+}
+
+export async function importWnbaBoxScores(fromDate?: string, gameLimit = 10): Promise<SportImportResult> {
+  return importEspnBoxScores("basketball", "wnba", "WNBA", fromDate, gameLimit);
+}
+
+// ─── NFL Boxscores (ESPN summary) ─────────────────────────────────────────────
+
+export async function importNflBoxScores(fromDate?: string, gameLimit = 10): Promise<SportImportResult> {
+  let errors = 0;
+  const limit = Math.min(gameLimit, 50);
+  try {
+    const games = await db.select().from(gamesTable)
+      .where(and(
+        eq(gamesTable.sport, "NFL"),
+        eq(gamesTable.isCompleted, true),
+        fromDate ? gte(gamesTable.date, fromDate) : undefined,
+      ))
+      .orderBy(desc(gamesTable.date))
+      .limit(limit);
+
+    const dbPlayers = await db.select({ id: playersTable.id, name: playersTable.name })
+      .from(playersTable).where(eq(playersTable.sport, "NFL"));
+    const nameMap = new Map(dbPlayers.map(p => [p.name.toLowerCase().trim(), p.id]));
+
+    const allLogs: any[] = [];
+
+    for (const game of games) {
+      if (!game.externalId) continue;
+      const eventId = game.externalId.replace("nfl-", "");
+      try {
+        const res = await fetch(
+          `https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${eventId}`,
+          { headers: ESPN_HEADERS, signal: AbortSignal.timeout(15_000) }
+        );
+        if (!res.ok) { errors++; continue; }
+        const data = await res.json() as any;
+
+        const playerStats = new Map<number, any>();
+
+        for (const group of data.boxscore?.players ?? []) {
+          const teamAbbr: string = group.team?.abbreviation ?? "";
+          const isHome = teamAbbr === game.homeTeam;
+          const homeAway = isHome ? "home" : "away";
+          const opponent = isHome ? game.awayTeam : game.homeTeam;
+
+          for (const stat of group.statistics ?? []) {
+            const statType: string = stat.type?.abbreviation?.toLowerCase() ?? "";
+            const keys: string[] = stat.keys ?? [];
+            const idxMap: Record<string, number> = Object.fromEntries(keys.map((k, i) => [k, i]));
+
+            for (const ath of stat.athletes ?? []) {
+              const athlete = ath.athlete;
+              const rawStats: string[] = ath.stats ?? [];
+              if (!athlete || !rawStats.length) continue;
+
+              const playerId = nameMap.get((athlete.displayName ?? "").toLowerCase().trim());
+              if (!playerId) continue;
+
+              if (!playerStats.has(playerId)) {
+                playerStats.set(playerId, { playerId, gameId: game.id, gameDate: game.date, opponent, homeAway });
+              }
+              const row = playerStats.get(playerId)!;
+              const get = (k: string) => parseNum(rawStats[idxMap[k]]);
+
+              if (statType === "pass") {
+                row.passingYards        = get("passingYards");
+                row.passingTouchdowns   = get("passingTouchdowns");
+                row.interceptions       = get("interceptions");
+              } else if (statType === "rush") {
+                row.rushingYards        = get("rushingYards");
+                row.rushingTouchdowns   = get("rushingTouchdowns");
+              } else if (statType === "rec") {
+                row.receivingYards      = get("receivingYards");
+                row.receivingTouchdowns = get("receivingTouchdowns");
+                row.receptions          = get("receptions");
+              }
+            }
+          }
+        }
+
+        allLogs.push(...playerStats.values());
+      } catch { errors++; }
+    }
+
+    const synced = await upsertGameLogs(allLogs);
+    return { sport: "NFL", type: "boxscores", synced, errors };
+  } catch (e: any) {
+    return { sport: "NFL", type: "boxscores", synced: 0, errors: errors + 1, message: e.message };
+  }
 }

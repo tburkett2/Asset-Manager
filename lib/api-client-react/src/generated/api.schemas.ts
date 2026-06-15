@@ -415,6 +415,13 @@ export interface ScheduleImportInput {
   defaultSport?: string;
 }
 
+export interface BoxScoreImportOptions {
+  /** Only import box scores for games on or after this date (YYYY-MM-DD) */
+  fromDate?: string;
+  /** Max number of completed games to process (default 10, max 50) */
+  gameLimit?: number;
+}
+
 export interface LiveScheduleImportOptions {
   /** Import games on or after this date (YYYY-MM-DD). Defaults to the sport's built-in window if omitted. */
   fromDate?: string;

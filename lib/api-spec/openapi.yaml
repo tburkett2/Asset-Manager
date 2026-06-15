@@ -976,6 +976,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/LiveImportResult"
 
+  /admin/import/box-scores/live/{sport}:
+    post:
+      operationId: adminImportLiveBoxScores
+      tags: [admin]
+      summary: Import player box scores from live APIs for a sport (admin)
+      parameters:
+        - name: sport
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BoxScoreImportOptions"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveImportResult"
+
   /admin/import/all:
     post:
       operationId: adminImportAll
@@ -1871,6 +1896,16 @@ components:
         defaultSport:
           type: string
           description: "Fallback sport (NBA/NFL/MLB/WNBA) for CSVs that have no sport column"
+
+    BoxScoreImportOptions:
+      type: object
+      properties:
+        fromDate:
+          type: string
+          description: Only import box scores for games on or after this date (YYYY-MM-DD)
+        gameLimit:
+          type: integer
+          description: Max number of completed games to process (default 10, max 50)
 
     LiveScheduleImportOptions:
       type: object

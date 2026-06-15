@@ -27,6 +27,7 @@ import type {
   AiSeedResult,
   BetRecord,
   BetSummary,
+  BoxScoreImportOptions,
   BoxScoreInput,
   BoxScoreResult,
   CapturePaypalOrder200,
@@ -3777,6 +3778,78 @@ export const useAdminImportLiveSchedule = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAdminImportLiveScheduleMutationOptions(options));
+    }
+
+export const getAdminImportLiveBoxScoresUrl = (sport: string,) => {
+
+
+
+
+  return `/api/admin/import/box-scores/live/${sport}`
+}
+
+/**
+ * @summary Import player box scores from live APIs for a sport (admin)
+ */
+export const adminImportLiveBoxScores = async (sport: string,
+    boxScoreImportOptions?: BoxScoreImportOptions, options?: RequestInit): Promise<LiveImportResult> => {
+
+  return customFetch<LiveImportResult>(getAdminImportLiveBoxScoresUrl(sport),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      boxScoreImportOptions,)
+  }
+);}
+
+
+
+
+export const getAdminImportLiveBoxScoresMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminImportLiveBoxScores>>, TError,{sport: string;data?: BodyType<BoxScoreImportOptions>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminImportLiveBoxScores>>, TError,{sport: string;data?: BodyType<BoxScoreImportOptions>}, TContext> => {
+
+const mutationKey = ['adminImportLiveBoxScores'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminImportLiveBoxScores>>, {sport: string;data?: BodyType<BoxScoreImportOptions>}> = (props) => {
+          const {sport,data} = props ?? {};
+
+          return  adminImportLiveBoxScores(sport,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminImportLiveBoxScoresMutationResult = NonNullable<Awaited<ReturnType<typeof adminImportLiveBoxScores>>>
+    export type AdminImportLiveBoxScoresMutationBody = BodyType<BoxScoreImportOptions> | undefined
+    export type AdminImportLiveBoxScoresMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Import player box scores from live APIs for a sport (admin)
+ */
+export const useAdminImportLiveBoxScores = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminImportLiveBoxScores>>, TError,{sport: string;data?: BodyType<BoxScoreImportOptions>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminImportLiveBoxScores>>,
+        TError,
+        {sport: string;data?: BodyType<BoxScoreImportOptions>},
+        TContext
+      > => {
+      return useMutation(getAdminImportLiveBoxScoresMutationOptions(options));
     }
 
 export const getAdminImportAllUrl = () => {

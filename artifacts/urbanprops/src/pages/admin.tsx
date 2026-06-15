@@ -9,7 +9,7 @@ import {
   useAdminAiSeedPreview, useAdminAiSeedCommit,
   useAdminGetDuplicatePlayers, useAdminMergePlayers,
   useAdminEspnRosterPreview, useAdminEspnRosterCommit,
-  useAdminImportLivePlayers, useAdminImportLiveSchedule, useAdminImportAll,
+  useAdminImportLivePlayers, useAdminImportLiveSchedule, useAdminImportLiveBoxScores, useAdminImportAll,
   type AiSeedPreviewData, type AiSeedTeam, type AiSeedPlayer, type AiSeedGame,
   type DuplicatePlayerGroup,
   type EspnRosterPreviewData, type EspnRosterEntry, type EspnRosterDeactivateEntry,
@@ -24,7 +24,7 @@ import {
   Shield, Users, Building2, Trophy, Upload, RefreshCw,
   Trash2, Plus, ChevronDown, Database, Activity, Sparkles, CheckCircle2, GitMerge,
   Link, UserPlus, UserCheck, UserMinus, AlertCircle, CloudDownload, Loader2,
-  Image, Check, X,
+  Image, Check, X, BarChart2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -371,10 +371,13 @@ function LiveImportTab() {
 
   const { mutateAsync: importPlayers, isPending: loadingPlayers } = useAdminImportLivePlayers();
   const { mutateAsync: importSchedule, isPending: loadingSchedule } = useAdminImportLiveSchedule();
+  const { mutateAsync: importBoxScores, isPending: loadingBoxScores } = useAdminImportLiveBoxScores();
   const { mutateAsync: importAllMut, isPending: loadingAll } = useAdminImportAll();
 
   const [activeSport, setActiveSport] = useState<Sport>("MLB");
   const [scheduleFromDate, setScheduleFromDate] = useState("");
+  const [boxscoreFromDate, setBoxscoreFromDate] = useState("");
+  const [boxscoreGameLimit, setBoxscoreGameLimit] = useState("10");
 
   const handleImportPlayers = async (sport: Sport) => {
     try {
@@ -400,6 +403,21 @@ function LiveImportTab() {
     }
   };
 
+  const handleImportBoxScores = async (sport: Sport) => {
+    try {
+      const limit = parseInt(boxscoreGameLimit) || 10;
+      const r = await importBoxScores({
+        sport,
+        data: (boxscoreFromDate || limit !== 10) ? { fromDate: boxscoreFromDate || undefined, gameLimit: limit } : undefined,
+      }) as LiveImportResult;
+      setResults(prev => [r, ...prev.filter(x => !(x.sport === r.sport && x.type === r.type))]);
+      const dateNote = boxscoreFromDate ? ` from ${boxscoreFromDate}` : "";
+      toast({ title: `${sport} box scores${dateNote}: ${r.synced} logs synced${r.errors ? `, ${r.errors} errors` : ""}` });
+    } catch (e: any) {
+      toast({ title: "Import failed", description: e?.message, variant: "destructive" });
+    }
+  };
+
   const handleImportAll = async () => {
     try {
       const data = await importAllMut() as any;
@@ -411,7 +429,7 @@ function LiveImportTab() {
     }
   };
 
-  const anyLoading = loadingPlayers || loadingSchedule || loadingAll;
+  const anyLoading = loadingPlayers || loadingSchedule || loadingBoxScores || loadingAll;
 
   return (
     <div className="space-y-6">
@@ -477,7 +495,7 @@ function LiveImportTab() {
           )}
         </div>
 
-        <div className="flex gap-3">
+        <div className="flex gap-3 flex-wrap">
           <Button
             size="sm"
             variant="outline"
@@ -499,9 +517,66 @@ function LiveImportTab() {
             {loadingSchedule ? "Importing…" : `${activeSport} Schedule${scheduleFromDate ? ` from ${scheduleFromDate}` : ""}`}
           </Button>
         </div>
+
+        {/* Box score import controls */}
+        <div className="border-t border-border pt-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <BarChart2 className="w-3.5 h-3.5 text-muted-foreground" />
+            <span className="text-xs font-medium text-foreground">Box Scores</span>
+            <span className="text-xs text-muted-foreground">— import player game logs from completed games</span>
+          </div>
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex items-center gap-2">
+              <label className="text-xs text-muted-foreground whitespace-nowrap">From date</label>
+              <Input
+                type="date"
+                value={boxscoreFromDate}
+                onChange={(e) => setBoxscoreFromDate(e.target.value)}
+                className="h-8 text-xs w-36"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="text-xs text-muted-foreground whitespace-nowrap">Game limit</label>
+              <Input
+                type="number"
+                min="1"
+                max="50"
+                value={boxscoreGameLimit}
+                onChange={(e) => setBoxscoreGameLimit(e.target.value)}
+                className="h-8 text-xs w-16"
+              />
+            </div>
+            {(boxscoreFromDate || boxscoreGameLimit !== "10") && (
+              <button
+                onClick={() => { setBoxscoreFromDate(""); setBoxscoreGameLimit("10"); }}
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => handleImportBoxScores(activeSport)}
+            disabled={anyLoading}
+            className="gap-2"
+          >
+            {loadingBoxScores ? <Loader2 className="w-3 h-3 animate-spin" /> : <BarChart2 className="w-3 h-3" />}
+            {loadingBoxScores
+              ? "Importing…"
+              : `${activeSport} Box Scores (last ${boxscoreGameLimit || 10} games${boxscoreFromDate ? ` from ${boxscoreFromDate}` : ""})`}
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            {activeSport === "MLB" && "Fetches from statsapi.mlb.com — works in dev and production."}
+            {(activeSport === "NBA" || activeSport === "WNBA") && "⚠ Fetches from ESPN — works from dev environment. May be blocked in production."}
+            {activeSport === "NFL" && "⚠ Fetches from ESPN — matches players by name (Sleeper IDs ≠ ESPN IDs). Works from dev."}
+          </p>
+        </div>
+
         {activeSport === "NBA" && (
           <p className="text-xs text-amber-400/80">
-            ⚠ NBA uses ESPN — works from dev environment. In production it may be blocked; data cached from dev will still serve correctly.
+            ⚠ NBA schedule uses ESPN — works from dev environment. In production it may be blocked; data cached from dev will still serve correctly.
           </p>
         )}
       </div>

@@ -1363,6 +1363,27 @@ export const AdminImportLiveScheduleResponse = zod.object({
 
 
 /**
+ * @summary Import player box scores from live APIs for a sport (admin)
+ */
+export const AdminImportLiveBoxScoresParams = zod.object({
+  "sport": zod.coerce.string()
+})
+
+export const AdminImportLiveBoxScoresBody = zod.object({
+  "fromDate": zod.string().optional().describe('Only import box scores for games on or after this date (YYYY-MM-DD)'),
+  "gameLimit": zod.number().optional().describe('Max number of completed games to process (default 10, max 50)')
+})
+
+export const AdminImportLiveBoxScoresResponse = zod.object({
+  "sport": zod.string(),
+  "type": zod.string(),
+  "synced": zod.number(),
+  "errors": zod.number(),
+  "message": zod.string().nullish()
+})
+
+
+/**
  * @summary Import all live data — players and schedules for every sport (admin)
  */
 export const AdminImportAllResponse = zod.object({
