@@ -13,6 +13,8 @@ export const playersTable = pgTable("players", {
   jerseyNumber: text("jersey_number"),
   imageUrl: text("image_url"),
   gamesPlayed: integer("games_played").default(0),
+  injuryStatus: text("injury_status").default("active"), // active | questionable | doubtful | out | day-to-day
+  injuryNote: text("injury_note"),
   // Basketball averages (NBA/WNBA)
   avgPoints: real("avg_points"),
   avgRebounds: real("avg_rebounds"),

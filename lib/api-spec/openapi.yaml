@@ -194,6 +194,66 @@ paths:
                 items:
                   $ref: "#/components/schemas/Game"
 
+  /games/{id}/box-score:
+    get:
+      operationId: getGameBoxScore
+      tags: [games]
+      summary: Get box score (player logs) for a specific game
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Box score
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoxScoreResult"
+
+  /standings/{sport}:
+    get:
+      operationId: getStandings
+      tags: [games]
+      summary: Get standings for a sport derived from completed games
+      parameters:
+        - name: sport
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Standings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StandingsEntry"
+
+  /teams/{sport}/{abbr}:
+    get:
+      operationId: getTeamDetail
+      tags: [games]
+      summary: Get team detail — roster, schedule, stats, top performers, injury report
+      parameters:
+        - name: sport
+          in: path
+          required: true
+          schema: { type: string }
+        - name: abbr
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Team detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamDetailResult"
+
   /prop-lines:
     get:
       operationId: listPropLines
@@ -1284,6 +1344,10 @@ components:
           type: ["number", "null"]
         gamesPlayed:
           type: ["integer", "null"]
+        injuryStatus:
+          type: ["string", "null"]
+        injuryNote:
+          type: ["string", "null"]
 
     UpsertPlayerInput:
       type: object
@@ -1342,6 +1406,12 @@ components:
           type: ["integer", "null"]
         isCompleted:
           type: boolean
+        status:
+          type: ["string", "null"]
+        venue:
+          type: ["string", "null"]
+        startTime:
+          type: ["string", "null"]
 
     PlayerGameLog:
       type: object
@@ -2290,6 +2360,152 @@ components:
           type: integer
         totalErrors:
           type: integer
+
+    BoxScoreResult:
+      type: object
+      required: [game, homePlayers, awayPlayers]
+      properties:
+        game:
+          $ref: "#/components/schemas/Game"
+        homePlayers:
+          type: array
+          items:
+            $ref: "#/components/schemas/BoxScorePlayer"
+        awayPlayers:
+          type: array
+          items:
+            $ref: "#/components/schemas/BoxScorePlayer"
+
+    BoxScorePlayer:
+      type: object
+      required: [playerId, playerName, team]
+      properties:
+        playerId:
+          type: integer
+        playerName:
+          type: string
+        team:
+          type: string
+        position:
+          type: ["string", "null"]
+        points:
+          type: ["number", "null"]
+        rebounds:
+          type: ["number", "null"]
+        assists:
+          type: ["number", "null"]
+        steals:
+          type: ["number", "null"]
+        blocks:
+          type: ["number", "null"]
+        threePointersMade:
+          type: ["number", "null"]
+        turnovers:
+          type: ["number", "null"]
+        passingYards:
+          type: ["number", "null"]
+        rushingYards:
+          type: ["number", "null"]
+        receivingYards:
+          type: ["number", "null"]
+        receptions:
+          type: ["number", "null"]
+        hits:
+          type: ["number", "null"]
+        homeRuns:
+          type: ["number", "null"]
+        rbi:
+          type: ["number", "null"]
+        strikeoutsAsPitcher:
+          type: ["number", "null"]
+
+    StandingsEntry:
+      type: object
+      required: [team, sport, wins, losses, gamesPlayed, winPct]
+      properties:
+        team:
+          type: string
+        sport:
+          type: string
+        wins:
+          type: integer
+        losses:
+          type: integer
+        gamesPlayed:
+          type: integer
+        winPct:
+          type: number
+        pointsFor:
+          type: number
+        pointsAgainst:
+          type: number
+        streak:
+          type: string
+
+    TeamRecord:
+      type: object
+      required: [wins, losses, gamesPlayed]
+      properties:
+        wins:
+          type: integer
+        losses:
+          type: integer
+        gamesPlayed:
+          type: integer
+
+    TopPerformerEntry:
+      type: object
+      required: [playerId, playerName, team, statType, value, gamesPlayed]
+      properties:
+        playerId:
+          type: integer
+        playerName:
+          type: string
+        team:
+          type: string
+        imageUrl:
+          type: ["string", "null"]
+        statType:
+          type: string
+        value:
+          type: number
+        gamesPlayed:
+          type: integer
+
+    TeamDetailResult:
+      type: object
+      required: [team, sport, record, upcomingGames, recentGames, roster, topPerformers, leagueTopPerformers]
+      properties:
+        team:
+          type: string
+        sport:
+          type: string
+        record:
+          $ref: "#/components/schemas/TeamRecord"
+        upcomingGames:
+          type: array
+          items:
+            $ref: "#/components/schemas/Game"
+        recentGames:
+          type: array
+          items:
+            $ref: "#/components/schemas/Game"
+        roster:
+          type: array
+          items:
+            $ref: "#/components/schemas/Player"
+        topPerformers:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopPerformerEntry"
+        leagueTopPerformers:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopPerformerEntry"
+        injuredPlayers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Player"
 
     SharedBetStats:
       type: object

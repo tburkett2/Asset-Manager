@@ -97,6 +97,10 @@ export interface Player {
   avgHits?: number | null;
   /** @nullable */
   gamesPlayed?: number | null;
+  /** @nullable */
+  injuryStatus?: string | null;
+  /** @nullable */
+  injuryNote?: string | null;
 }
 
 export interface UpsertPlayerInput {
@@ -129,6 +133,12 @@ export interface Game {
   /** @nullable */
   awayScore?: number | null;
   isCompleted?: boolean;
+  /** @nullable */
+  status?: string | null;
+  /** @nullable */
+  venue?: string | null;
+  /** @nullable */
+  startTime?: string | null;
 }
 
 export interface PlayerGameLog {
@@ -710,6 +720,91 @@ export interface LiveImportAllResult {
   results: LiveImportResult[];
   totalSynced: number;
   totalErrors: number;
+}
+
+export interface BoxScorePlayer {
+  playerId: number;
+  playerName: string;
+  team: string;
+  /** @nullable */
+  position?: string | null;
+  /** @nullable */
+  points?: number | null;
+  /** @nullable */
+  rebounds?: number | null;
+  /** @nullable */
+  assists?: number | null;
+  /** @nullable */
+  steals?: number | null;
+  /** @nullable */
+  blocks?: number | null;
+  /** @nullable */
+  threePointersMade?: number | null;
+  /** @nullable */
+  turnovers?: number | null;
+  /** @nullable */
+  passingYards?: number | null;
+  /** @nullable */
+  rushingYards?: number | null;
+  /** @nullable */
+  receivingYards?: number | null;
+  /** @nullable */
+  receptions?: number | null;
+  /** @nullable */
+  hits?: number | null;
+  /** @nullable */
+  homeRuns?: number | null;
+  /** @nullable */
+  rbi?: number | null;
+  /** @nullable */
+  strikeoutsAsPitcher?: number | null;
+}
+
+export interface BoxScoreResult {
+  game: Game;
+  homePlayers: BoxScorePlayer[];
+  awayPlayers: BoxScorePlayer[];
+}
+
+export interface StandingsEntry {
+  team: string;
+  sport: string;
+  wins: number;
+  losses: number;
+  gamesPlayed: number;
+  winPct: number;
+  pointsFor?: number;
+  pointsAgainst?: number;
+  streak?: string;
+}
+
+export interface TeamRecord {
+  wins: number;
+  losses: number;
+  gamesPlayed: number;
+}
+
+export interface TopPerformerEntry {
+  playerId: number;
+  playerName: string;
+  team: string;
+  /** @nullable */
+  imageUrl?: string | null;
+  statType: string;
+  value: number;
+  gamesPlayed: number;
+}
+
+export interface TeamDetailResult {
+  team: string;
+  sport: string;
+  record: TeamRecord;
+  upcomingGames: Game[];
+  recentGames: Game[];
+  roster: Player[];
+  topPerformers: TopPerformerEntry[];
+  leagueTopPerformers: TopPerformerEntry[];
+  injuredPlayers?: Player[];
 }
 
 export type SharedBetStatsByDateItem = { [key: string]: unknown };

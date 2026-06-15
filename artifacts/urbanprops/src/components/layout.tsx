@@ -3,7 +3,7 @@ import { useClerk, useUser } from "@clerk/react";
 import {
   LayoutDashboard, Users, Activity, Bookmark, LogOut,
   TrendingUp, Trophy, Zap, Brain, Shield, Crown, Menu, X,
-  DollarSign, CalendarDays, Swords,
+  DollarSign, CalendarDays, Swords, Calendar, BarChart2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMyRole } from "@/hooks/useMyRole";
@@ -11,6 +11,8 @@ import { useState } from "react";
 
 const FREE_NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/schedule", label: "Schedule", icon: Calendar },
+  { href: "/standings", label: "Standings", icon: BarChart2 },
   { href: "/players", label: "Players", icon: Users },
   { href: "/props", label: "Prop Lines", icon: Activity },
   { href: "/leaderboards", label: "Leaderboards", icon: Trophy },

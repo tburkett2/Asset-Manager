@@ -35,4 +35,8 @@ export interface Player {
   avgHits?: number | null;
   /** @nullable */
   gamesPlayed?: number | null;
+  /** @nullable */
+  injuryStatus?: string | null;
+  /** @nullable */
+  injuryNote?: string | null;
 }

@@ -59,7 +59,9 @@ export const ListPlayersResponseItem = zod.object({
   "avgReceivingYards": zod.number().nullish(),
   "avgStrikeouts": zod.number().nullish(),
   "avgHits": zod.number().nullish(),
-  "gamesPlayed": zod.number().nullish()
+  "gamesPlayed": zod.number().nullish(),
+  "injuryStatus": zod.string().nullish(),
+  "injuryNote": zod.string().nullish()
 })
 export const ListPlayersResponse = zod.array(ListPlayersResponseItem)
 
@@ -88,7 +90,9 @@ export const GetPlayerResponse = zod.object({
   "avgReceivingYards": zod.number().nullish(),
   "avgStrikeouts": zod.number().nullish(),
   "avgHits": zod.number().nullish(),
-  "gamesPlayed": zod.number().nullish()
+  "gamesPlayed": zod.number().nullish(),
+  "injuryStatus": zod.string().nullish(),
+  "injuryNote": zod.string().nullish()
 })
 
 
@@ -205,9 +209,204 @@ export const ListGamesResponseItem = zod.object({
   "awayTeam": zod.string(),
   "homeScore": zod.number().nullish(),
   "awayScore": zod.number().nullish(),
-  "isCompleted": zod.boolean().optional()
+  "isCompleted": zod.boolean().optional(),
+  "status": zod.string().nullish(),
+  "venue": zod.string().nullish(),
+  "startTime": zod.string().nullish()
 })
 export const ListGamesResponse = zod.array(ListGamesResponseItem)
+
+
+/**
+ * @summary Get box score (player logs) for a specific game
+ */
+export const GetGameBoxScoreParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetGameBoxScoreResponse = zod.object({
+  "game": zod.object({
+  "id": zod.number(),
+  "sport": zod.string(),
+  "date": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "homeScore": zod.number().nullish(),
+  "awayScore": zod.number().nullish(),
+  "isCompleted": zod.boolean().optional(),
+  "status": zod.string().nullish(),
+  "venue": zod.string().nullish(),
+  "startTime": zod.string().nullish()
+}),
+  "homePlayers": zod.array(zod.object({
+  "playerId": zod.number(),
+  "playerName": zod.string(),
+  "team": zod.string(),
+  "position": zod.string().nullish(),
+  "points": zod.number().nullish(),
+  "rebounds": zod.number().nullish(),
+  "assists": zod.number().nullish(),
+  "steals": zod.number().nullish(),
+  "blocks": zod.number().nullish(),
+  "threePointersMade": zod.number().nullish(),
+  "turnovers": zod.number().nullish(),
+  "passingYards": zod.number().nullish(),
+  "rushingYards": zod.number().nullish(),
+  "receivingYards": zod.number().nullish(),
+  "receptions": zod.number().nullish(),
+  "hits": zod.number().nullish(),
+  "homeRuns": zod.number().nullish(),
+  "rbi": zod.number().nullish(),
+  "strikeoutsAsPitcher": zod.number().nullish()
+})),
+  "awayPlayers": zod.array(zod.object({
+  "playerId": zod.number(),
+  "playerName": zod.string(),
+  "team": zod.string(),
+  "position": zod.string().nullish(),
+  "points": zod.number().nullish(),
+  "rebounds": zod.number().nullish(),
+  "assists": zod.number().nullish(),
+  "steals": zod.number().nullish(),
+  "blocks": zod.number().nullish(),
+  "threePointersMade": zod.number().nullish(),
+  "turnovers": zod.number().nullish(),
+  "passingYards": zod.number().nullish(),
+  "rushingYards": zod.number().nullish(),
+  "receivingYards": zod.number().nullish(),
+  "receptions": zod.number().nullish(),
+  "hits": zod.number().nullish(),
+  "homeRuns": zod.number().nullish(),
+  "rbi": zod.number().nullish(),
+  "strikeoutsAsPitcher": zod.number().nullish()
+}))
+})
+
+
+/**
+ * @summary Get standings for a sport derived from completed games
+ */
+export const GetStandingsParams = zod.object({
+  "sport": zod.coerce.string()
+})
+
+export const GetStandingsResponseItem = zod.object({
+  "team": zod.string(),
+  "sport": zod.string(),
+  "wins": zod.number(),
+  "losses": zod.number(),
+  "gamesPlayed": zod.number(),
+  "winPct": zod.number(),
+  "pointsFor": zod.number().optional(),
+  "pointsAgainst": zod.number().optional(),
+  "streak": zod.string().optional()
+})
+export const GetStandingsResponse = zod.array(GetStandingsResponseItem)
+
+
+/**
+ * @summary Get team detail — roster, schedule, stats, top performers, injury report
+ */
+export const GetTeamDetailParams = zod.object({
+  "sport": zod.coerce.string(),
+  "abbr": zod.coerce.string()
+})
+
+export const GetTeamDetailResponse = zod.object({
+  "team": zod.string(),
+  "sport": zod.string(),
+  "record": zod.object({
+  "wins": zod.number(),
+  "losses": zod.number(),
+  "gamesPlayed": zod.number()
+}),
+  "upcomingGames": zod.array(zod.object({
+  "id": zod.number(),
+  "sport": zod.string(),
+  "date": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "homeScore": zod.number().nullish(),
+  "awayScore": zod.number().nullish(),
+  "isCompleted": zod.boolean().optional(),
+  "status": zod.string().nullish(),
+  "venue": zod.string().nullish(),
+  "startTime": zod.string().nullish()
+})),
+  "recentGames": zod.array(zod.object({
+  "id": zod.number(),
+  "sport": zod.string(),
+  "date": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "homeScore": zod.number().nullish(),
+  "awayScore": zod.number().nullish(),
+  "isCompleted": zod.boolean().optional(),
+  "status": zod.string().nullish(),
+  "venue": zod.string().nullish(),
+  "startTime": zod.string().nullish()
+})),
+  "roster": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "team": zod.string(),
+  "sport": zod.string(),
+  "position": zod.string(),
+  "activeStatus": zod.boolean(),
+  "jerseyNumber": zod.string().nullish(),
+  "imageUrl": zod.string().nullish(),
+  "avgPoints": zod.number().nullish(),
+  "avgRebounds": zod.number().nullish(),
+  "avgAssists": zod.number().nullish(),
+  "avgPassingYards": zod.number().nullish(),
+  "avgRushingYards": zod.number().nullish(),
+  "avgReceivingYards": zod.number().nullish(),
+  "avgStrikeouts": zod.number().nullish(),
+  "avgHits": zod.number().nullish(),
+  "gamesPlayed": zod.number().nullish(),
+  "injuryStatus": zod.string().nullish(),
+  "injuryNote": zod.string().nullish()
+})),
+  "topPerformers": zod.array(zod.object({
+  "playerId": zod.number(),
+  "playerName": zod.string(),
+  "team": zod.string(),
+  "imageUrl": zod.string().nullish(),
+  "statType": zod.string(),
+  "value": zod.number(),
+  "gamesPlayed": zod.number()
+})),
+  "leagueTopPerformers": zod.array(zod.object({
+  "playerId": zod.number(),
+  "playerName": zod.string(),
+  "team": zod.string(),
+  "imageUrl": zod.string().nullish(),
+  "statType": zod.string(),
+  "value": zod.number(),
+  "gamesPlayed": zod.number()
+})),
+  "injuredPlayers": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "team": zod.string(),
+  "sport": zod.string(),
+  "position": zod.string(),
+  "activeStatus": zod.boolean(),
+  "jerseyNumber": zod.string().nullish(),
+  "imageUrl": zod.string().nullish(),
+  "avgPoints": zod.number().nullish(),
+  "avgRebounds": zod.number().nullish(),
+  "avgAssists": zod.number().nullish(),
+  "avgPassingYards": zod.number().nullish(),
+  "avgRushingYards": zod.number().nullish(),
+  "avgReceivingYards": zod.number().nullish(),
+  "avgStrikeouts": zod.number().nullish(),
+  "avgHits": zod.number().nullish(),
+  "gamesPlayed": zod.number().nullish(),
+  "injuryStatus": zod.string().nullish(),
+  "injuryNote": zod.string().nullish()
+})).optional()
+})
 
 
 /**
@@ -255,7 +454,9 @@ export const ListPropLinesResponseItem = zod.object({
   "avgReceivingYards": zod.number().nullish(),
   "avgStrikeouts": zod.number().nullish(),
   "avgHits": zod.number().nullish(),
-  "gamesPlayed": zod.number().nullish()
+  "gamesPlayed": zod.number().nullish(),
+  "injuryStatus": zod.string().nullish(),
+  "injuryNote": zod.string().nullish()
 })
 })
 export const ListPropLinesResponse = zod.array(ListPropLinesResponseItem)
@@ -319,7 +520,9 @@ export const GetTopPropsResponseItem = zod.object({
   "avgReceivingYards": zod.number().nullish(),
   "avgStrikeouts": zod.number().nullish(),
   "avgHits": zod.number().nullish(),
-  "gamesPlayed": zod.number().nullish()
+  "gamesPlayed": zod.number().nullish(),
+  "injuryStatus": zod.string().nullish(),
+  "injuryNote": zod.string().nullish()
 })
 })
 export const GetTopPropsResponse = zod.array(GetTopPropsResponseItem)
@@ -352,7 +555,9 @@ export const GetHotPlayersResponseItem = zod.object({
   "avgReceivingYards": zod.number().nullish(),
   "avgStrikeouts": zod.number().nullish(),
   "avgHits": zod.number().nullish(),
-  "gamesPlayed": zod.number().nullish()
+  "gamesPlayed": zod.number().nullish(),
+  "injuryStatus": zod.string().nullish(),
+  "injuryNote": zod.string().nullish()
 })
 export const GetHotPlayersResponse = zod.array(GetHotPlayersResponseItem)
 
@@ -377,7 +582,9 @@ export const GetSavedPlayersResponseItem = zod.object({
   "avgReceivingYards": zod.number().nullish(),
   "avgStrikeouts": zod.number().nullish(),
   "avgHits": zod.number().nullish(),
-  "gamesPlayed": zod.number().nullish()
+  "gamesPlayed": zod.number().nullish(),
+  "injuryStatus": zod.string().nullish(),
+  "injuryNote": zod.string().nullish()
 })
 export const GetSavedPlayersResponse = zod.array(GetSavedPlayersResponseItem)
 
@@ -874,7 +1081,9 @@ export const AdminGetDuplicatePlayersResponseItem = zod.object({
   "avgReceivingYards": zod.number().nullish(),
   "avgStrikeouts": zod.number().nullish(),
   "avgHits": zod.number().nullish(),
-  "gamesPlayed": zod.number().nullish()
+  "gamesPlayed": zod.number().nullish(),
+  "injuryStatus": zod.string().nullish(),
+  "injuryNote": zod.string().nullish()
 }))
 })
 export const AdminGetDuplicatePlayersResponse = zod.array(AdminGetDuplicatePlayersResponseItem)
@@ -964,7 +1173,9 @@ export const AdminUpdatePlayerResponse = zod.object({
   "avgReceivingYards": zod.number().nullish(),
   "avgStrikeouts": zod.number().nullish(),
   "avgHits": zod.number().nullish(),
-  "gamesPlayed": zod.number().nullish()
+  "gamesPlayed": zod.number().nullish(),
+  "injuryStatus": zod.string().nullish(),
+  "injuryNote": zod.string().nullish()
 })
 
 

@@ -1,0 +1,308 @@
+import { useState } from "react";
+import { useListGames, useGetGameBoxScore } from "@workspace/api-client-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Link } from "wouter";
+import {
+  ChevronDown, ChevronUp, Calendar, MapPin, Clock,
+  Trophy, Users,
+} from "lucide-react";
+
+const SPORTS = ["All", "NBA", "NFL", "MLB", "WNBA"] as const;
+type Sport = typeof SPORTS[number];
+type StatusFilter = "All" | "Upcoming" | "Completed";
+
+const SPORT_COLORS: Record<string, string> = {
+  NBA: "text-orange-400",
+  NFL: "text-emerald-400",
+  MLB: "text-blue-400",
+  WNBA: "text-pink-400",
+};
+
+function StatusBadge({ status, isCompleted }: { status: string | null; isCompleted: boolean }) {
+  if (isCompleted) return <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px]">Final</Badge>;
+  if (status === "live") return <Badge className="bg-red-500/20 text-red-400 border-red-500/30 text-[10px] animate-pulse">Live</Badge>;
+  return <Badge className="bg-slate-700/50 text-slate-400 border-slate-600 text-[10px]">Scheduled</Badge>;
+}
+
+function BoxScoreTable({ gameId, sport }: { gameId: number; sport: string }) {
+  const { data, isLoading } = useGetGameBoxScore(gameId);
+
+  if (isLoading) return (
+    <div className="p-4 space-y-2">
+      {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-8 w-full" />)}
+    </div>
+  );
+
+  if (!data) return <div className="p-4 text-muted-foreground text-sm">No box score data available.</div>;
+
+  const isBasketball = sport === "NBA" || sport === "WNBA";
+  const isNFL = sport === "NFL";
+  const isMLB = sport === "MLB";
+
+  const cols = isBasketball
+    ? [
+        { key: "points", label: "PTS" },
+        { key: "rebounds", label: "REB" },
+        { key: "assists", label: "AST" },
+        { key: "steals", label: "STL" },
+        { key: "blocks", label: "BLK" },
+        { key: "threePointersMade", label: "3PM" },
+        { key: "turnovers", label: "TO" },
+      ]
+    : isNFL
+    ? [
+        { key: "passingYards", label: "PASS YDS" },
+        { key: "rushingYards", label: "RUSH YDS" },
+        { key: "receivingYards", label: "REC YDS" },
+        { key: "receptions", label: "REC" },
+      ]
+    : [
+        { key: "hits", label: "H" },
+        { key: "homeRuns", label: "HR" },
+        { key: "rbi", label: "RBI" },
+        { key: "strikeoutsAsPitcher", label: "K" },
+      ];
+
+  const renderTeamTable = (players: typeof data.homePlayers, teamName: string) => {
+    if (players.length === 0) return null;
+    return (
+      <div>
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-4 py-2 bg-muted/30">{teamName}</p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-border/50">
+                <th className="text-left px-4 py-2 text-muted-foreground font-medium">Player</th>
+                {cols.map((c) => (
+                  <th key={c.key} className="text-right px-2 py-2 text-muted-foreground font-medium">{c.label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {players.map((p) => (
+                <tr key={p.playerId} className="border-b border-border/30 hover:bg-muted/20 transition-colors">
+                  <td className="px-4 py-2 font-medium text-foreground">
+                    <Link href={`/players/${p.playerId}`} className="hover:text-primary transition-colors">
+                      {p.playerName}
+                    </Link>
+                    {p.position && <span className="text-muted-foreground ml-1 text-[10px]">{p.position}</span>}
+                  </td>
+                  {cols.map((c) => (
+                    <td key={c.key} className="text-right px-2 py-2 text-muted-foreground">
+                      {(p as unknown as Record<string, unknown>)[c.key] != null
+                        ? String(Number((p as unknown as Record<string, unknown>)[c.key]))
+                        : "—"}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="border-t border-border/50 divide-y divide-border/30">
+      {renderTeamTable(data.homePlayers, data.game.homeTeam)}
+      {renderTeamTable(data.awayPlayers, data.game.awayTeam)}
+      {data.homePlayers.length === 0 && data.awayPlayers.length === 0 && (
+        <div className="p-4 text-muted-foreground text-sm text-center">No player stats logged for this game yet.</div>
+      )}
+    </div>
+  );
+}
+
+function GameCard({ game }: { game: {
+  id: number; sport: string; date: string; homeTeam: string; awayTeam: string;
+  homeScore?: number | null; awayScore?: number | null; isCompleted: boolean;
+  status?: string | null; venue?: string | null; startTime?: string | null;
+}}) {
+  const [expanded, setExpanded] = useState(false);
+
+  const homeWon = game.isCompleted && game.homeScore != null && game.awayScore != null && game.homeScore > game.awayScore;
+  const awayWon = game.isCompleted && game.homeScore != null && game.awayScore != null && game.awayScore > game.homeScore;
+
+  return (
+    <div className="border border-border rounded-lg overflow-hidden bg-card hover:border-primary/30 transition-colors">
+      <div className="p-4">
+        <div className="flex items-center justify-between gap-3">
+          {/* Meta */}
+          <div className="flex items-center gap-2 min-w-0">
+            <span className={`text-[10px] font-bold uppercase tracking-wider ${SPORT_COLORS[game.sport] ?? "text-muted-foreground"}`}>
+              {game.sport}
+            </span>
+            <span className="text-muted-foreground/40">·</span>
+            <span className="text-xs text-muted-foreground">{game.date}</span>
+            {game.venue && (
+              <>
+                <span className="text-muted-foreground/40 hidden sm:inline">·</span>
+                <span className="text-xs text-muted-foreground hidden sm:flex items-center gap-1">
+                  <MapPin className="w-3 h-3" />{game.venue}
+                </span>
+              </>
+            )}
+          </div>
+          <StatusBadge status={game.status ?? null} isCompleted={game.isCompleted} />
+        </div>
+
+        {/* Teams + Score */}
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <div className="flex-1 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Link href={`/teams/${game.sport}/${game.homeTeam}`} className="font-semibold text-sm hover:text-primary transition-colors">
+                  {game.homeTeam}
+                </Link>
+                <span className="text-[10px] text-muted-foreground/60 uppercase">Home</span>
+              </div>
+              {game.isCompleted && game.homeScore != null && (
+                <span className={`text-lg font-bold tabular-nums ${homeWon ? "text-foreground" : "text-muted-foreground"}`}>
+                  {game.homeScore}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Link href={`/teams/${game.sport}/${game.awayTeam}`} className="font-semibold text-sm hover:text-primary transition-colors">
+                  {game.awayTeam}
+                </Link>
+                <span className="text-[10px] text-muted-foreground/60 uppercase">Away</span>
+              </div>
+              {game.isCompleted && game.awayScore != null && (
+                <span className={`text-lg font-bold tabular-nums ${awayWon ? "text-foreground" : "text-muted-foreground"}`}>
+                  {game.awayScore}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {!game.isCompleted && (
+            <div className="text-right">
+              {game.startTime ? (
+                <div className="flex items-center gap-1 text-muted-foreground text-xs">
+                  <Clock className="w-3 h-3" />
+                  {new Date(game.startTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                </div>
+              ) : (
+                <div className="flex items-center gap-1 text-muted-foreground text-xs">
+                  <Calendar className="w-3 h-3" />TBD
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Box score toggle */}
+        {game.isCompleted && (
+          <button
+            onClick={() => setExpanded(!expanded)}
+            className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors"
+          >
+            <Users className="w-3 h-3" />
+            {expanded ? "Hide" : "View"} Box Score
+            {expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+          </button>
+        )}
+      </div>
+
+      {expanded && <BoxScoreTable gameId={game.id} sport={game.sport} />}
+    </div>
+  );
+}
+
+export default function Schedule() {
+  const [sport, setSport] = useState<Sport>("All");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
+
+  const { data: games, isLoading } = useListGames({
+    sport: sport !== "All" ? sport : undefined,
+    limit: 100,
+  });
+
+  const filtered = (games ?? []).filter((g) => {
+    if (statusFilter === "Upcoming") return !g.isCompleted;
+    if (statusFilter === "Completed") return g.isCompleted;
+    return true;
+  });
+
+  const upcoming = filtered.filter((g) => !g.isCompleted).sort(
+    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+  );
+  const completed = filtered.filter((g) => g.isCompleted).sort(
+    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+  );
+  const ordered = statusFilter === "Upcoming" ? upcoming : statusFilter === "Completed" ? completed : [...upcoming, ...completed];
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-foreground">Schedule</h1>
+        <p className="text-muted-foreground text-sm mt-1">Game schedule, results, and box scores across all leagues</p>
+      </div>
+
+      {/* Sport tabs */}
+      <div className="flex gap-1.5 flex-wrap">
+        {SPORTS.map((s) => (
+          <button
+            key={s}
+            onClick={() => setSport(s)}
+            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+              sport === s
+                ? "bg-primary text-primary-foreground"
+                : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+            }`}
+          >
+            {s}
+          </button>
+        ))}
+      </div>
+
+      {/* Status tabs */}
+      <div className="flex gap-1 bg-muted/30 p-1 rounded-lg w-fit">
+        {(["All", "Upcoming", "Completed"] as StatusFilter[]).map((s) => (
+          <button
+            key={s}
+            onClick={() => setStatusFilter(s)}
+            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+              statusFilter === s
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {s}
+            {s !== "All" && (
+              <span className="ml-1.5 text-[10px] text-muted-foreground/70">
+                ({s === "Upcoming" ? upcoming.length : completed.length})
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* Game list */}
+      {isLoading ? (
+        <div className="space-y-3">
+          {[...Array(6)].map((_, i) => (
+            <Skeleton key={i} className="h-28 w-full rounded-lg" />
+          ))}
+        </div>
+      ) : ordered.length === 0 ? (
+        <div className="text-center py-16 text-muted-foreground">
+          <Calendar className="w-10 h-10 mx-auto mb-3 opacity-40" />
+          <p className="text-sm">No games found for the selected filters.</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {ordered.map((game) => (
+            <GameCard key={game.id} game={game as Parameters<typeof GameCard>[0]["game"]} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

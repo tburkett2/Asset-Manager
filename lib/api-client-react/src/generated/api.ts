@@ -28,6 +28,7 @@ import type {
   BetRecord,
   BetSummary,
   BoxScoreInput,
+  BoxScoreResult,
   CapturePaypalOrder200,
   CreateBetInput,
   CreatePaypalOrder200,
@@ -71,7 +72,9 @@ import type {
   SavePlayerInput,
   SavedPlayer,
   SharedBetStats,
+  StandingsEntry,
   Team,
+  TeamDetailResult,
   TeamMatchupInput,
   TeamMatchupResult,
   UpdateBetInput,
@@ -717,6 +720,242 @@ export function useListGames<TData = Awaited<ReturnType<typeof listGames>>, TErr
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListGamesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetGameBoxScoreUrl = (id: number,) => {
+
+
+
+
+  return `/api/games/${id}/box-score`
+}
+
+/**
+ * @summary Get box score (player logs) for a specific game
+ */
+export const getGameBoxScore = async (id: number, options?: RequestInit): Promise<BoxScoreResult> => {
+
+  return customFetch<BoxScoreResult>(getGetGameBoxScoreUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGameBoxScoreQueryKey = (id: number,) => {
+    return [
+    `/api/games/${id}/box-score`
+    ] as const;
+    }
+
+
+export const getGetGameBoxScoreQueryOptions = <TData = Awaited<ReturnType<typeof getGameBoxScore>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGameBoxScore>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGameBoxScoreQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGameBoxScore>>> = ({ signal }) => getGameBoxScore(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGameBoxScore>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetGameBoxScoreQueryResult = NonNullable<Awaited<ReturnType<typeof getGameBoxScore>>>
+export type GetGameBoxScoreQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get box score (player logs) for a specific game
+ */
+
+export function useGetGameBoxScore<TData = Awaited<ReturnType<typeof getGameBoxScore>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGameBoxScore>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetGameBoxScoreQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetStandingsUrl = (sport: string,) => {
+
+
+
+
+  return `/api/standings/${sport}`
+}
+
+/**
+ * @summary Get standings for a sport derived from completed games
+ */
+export const getStandings = async (sport: string, options?: RequestInit): Promise<StandingsEntry[]> => {
+
+  return customFetch<StandingsEntry[]>(getGetStandingsUrl(sport),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStandingsQueryKey = (sport: string,) => {
+    return [
+    `/api/standings/${sport}`
+    ] as const;
+    }
+
+
+export const getGetStandingsQueryOptions = <TData = Awaited<ReturnType<typeof getStandings>>, TError = ErrorType<unknown>>(sport: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStandings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStandingsQueryKey(sport);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStandings>>> = ({ signal }) => getStandings(sport, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(sport), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStandings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetStandingsQueryResult = NonNullable<Awaited<ReturnType<typeof getStandings>>>
+export type GetStandingsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get standings for a sport derived from completed games
+ */
+
+export function useGetStandings<TData = Awaited<ReturnType<typeof getStandings>>, TError = ErrorType<unknown>>(
+ sport: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStandings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetStandingsQueryOptions(sport,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetTeamDetailUrl = (sport: string,
+    abbr: string,) => {
+
+
+
+
+  return `/api/teams/${sport}/${abbr}`
+}
+
+/**
+ * @summary Get team detail — roster, schedule, stats, top performers, injury report
+ */
+export const getTeamDetail = async (sport: string,
+    abbr: string, options?: RequestInit): Promise<TeamDetailResult> => {
+
+  return customFetch<TeamDetailResult>(getGetTeamDetailUrl(sport,abbr),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTeamDetailQueryKey = (sport: string,
+    abbr: string,) => {
+    return [
+    `/api/teams/${sport}/${abbr}`
+    ] as const;
+    }
+
+
+export const getGetTeamDetailQueryOptions = <TData = Awaited<ReturnType<typeof getTeamDetail>>, TError = ErrorType<unknown>>(sport: string,
+    abbr: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTeamDetail>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTeamDetailQueryKey(sport,abbr);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTeamDetail>>> = ({ signal }) => getTeamDetail(sport,abbr, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(sport && abbr), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTeamDetail>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTeamDetailQueryResult = NonNullable<Awaited<ReturnType<typeof getTeamDetail>>>
+export type GetTeamDetailQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get team detail — roster, schedule, stats, top performers, injury report
+ */
+
+export function useGetTeamDetail<TData = Awaited<ReturnType<typeof getTeamDetail>>, TError = ErrorType<unknown>>(
+ sport: string,
+    abbr: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTeamDetail>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTeamDetailQueryOptions(sport,abbr,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

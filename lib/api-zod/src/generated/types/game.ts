@@ -17,4 +17,10 @@ export interface Game {
   /** @nullable */
   awayScore?: number | null;
   isCompleted?: boolean;
+  /** @nullable */
+  status?: string | null;
+  /** @nullable */
+  venue?: string | null;
+  /** @nullable */
+  startTime?: string | null;
 }
