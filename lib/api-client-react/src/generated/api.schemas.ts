@@ -408,6 +408,13 @@ export interface CsvImportInput {
   csvData: string;
 }
 
+export interface ScheduleImportInput {
+  /** Raw CSV string */
+  csvData: string;
+  /** Fallback sport (NBA/NFL/MLB/WNBA) for CSVs that have no sport column */
+  defaultSport?: string;
+}
+
 export interface ImportResult {
   inserted: number;
   updated: number;

@@ -872,7 +872,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CsvImportInput"
+              $ref: "#/components/schemas/ScheduleImportInput"
       responses:
         "200":
           description: Import result
@@ -1854,6 +1854,17 @@ components:
         csvData:
           type: string
           description: Raw CSV string
+
+    ScheduleImportInput:
+      type: object
+      required: [csvData]
+      properties:
+        csvData:
+          type: string
+          description: Raw CSV string
+        defaultSport:
+          type: string
+          description: "Fallback sport (NBA/NFL/MLB/WNBA) for CSVs that have no sport column"
 
     ImportResult:
       type: object

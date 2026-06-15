@@ -501,6 +501,7 @@ function ImportTab() {
   const [playersCsv, setPlayersCsv] = useState("");
   const [boxScoresCsv, setBoxScoresCsv] = useState("");
   const [scheduleCsv, setScheduleCsv] = useState("");
+  const [scheduleDefaultSport, setScheduleDefaultSport] = useState("");
   const [scheduleErrors, setScheduleErrors] = useState<string[]>([]);
   const [playerErrors, setPlayerErrors] = useState<string[]>([]);
   const { mutateAsync: importPlayers, isPending: importingPlayers } = useAdminImportPlayersCsv();
@@ -529,7 +530,9 @@ function ImportTab() {
     if (!scheduleCsv.trim()) { toast({ title: "Paste CSV data first", variant: "destructive" }); return; }
     setScheduleErrors([]);
     try {
-      const result = await importSchedule({ data: { csvData: scheduleCsv } }) as any;
+      const payload: Record<string, string> = { csvData: scheduleCsv };
+      if (scheduleDefaultSport) payload["defaultSport"] = scheduleDefaultSport;
+      const result = await importSchedule({ data: payload as any }) as any;
       toast({
         title: `Schedule import complete`,
         description: `${result.inserted} inserted · ${result.updated} updated${result.errors ? ` · ${result.errors} errors — see details below` : ""}`,
@@ -581,8 +584,23 @@ function ImportTab() {
         <h4 className="text-sm font-semibold text-foreground">Import Schedule (CSV)</h4>
         <p className="text-xs text-muted-foreground">
           Required: <span className="font-mono text-foreground">sport, date, homeTeam, awayTeam</span> · Optional: <span className="font-mono text-foreground">time, location, status, homeScore, awayScore, isCompleted</span><br />
-          Date accepts <span className="font-mono text-foreground">YYYY-MM-DD</span> or <span className="font-mono text-foreground">MM/DD/YYYY</span>. Same game auto-merges — only provided columns are updated.
+          Date accepts <span className="font-mono text-foreground">YYYY-MM-DD</span>, <span className="font-mono text-foreground">MM/DD/YYYY</span>, or verbose formats. Same game auto-merges.
         </p>
+        <div className="flex items-center gap-3">
+          <label className="text-xs text-muted-foreground whitespace-nowrap">Default sport <span className="text-muted-foreground/60">(if no sport column)</span></label>
+          <Select value={scheduleDefaultSport} onValueChange={setScheduleDefaultSport}>
+            <SelectTrigger className="w-36 h-8 text-xs">
+              <SelectValue placeholder="Detect from CSV" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">Detect from CSV</SelectItem>
+              <SelectItem value="NBA">NBA</SelectItem>
+              <SelectItem value="WNBA">WNBA</SelectItem>
+              <SelectItem value="NFL">NFL</SelectItem>
+              <SelectItem value="MLB">MLB</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         <Textarea
           placeholder={"sport,date,time,homeTeam,awayTeam,location\nNBA,2025-01-15,19:30,LAL,GSW,Crypto.com Arena\nNFL,2025-09-08,20:00,KC,BAL,Arrowhead Stadium"}
           value={scheduleCsv}

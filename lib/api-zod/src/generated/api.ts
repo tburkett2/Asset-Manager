@@ -1251,7 +1251,8 @@ export const AdminImportBoxScoresCsvResponse = zod.object({
  * @summary Bulk import games/schedule from CSV (admin)
  */
 export const AdminImportScheduleCsvBody = zod.object({
-  "csvData": zod.string().describe('Raw CSV string')
+  "csvData": zod.string().describe('Raw CSV string'),
+  "defaultSport": zod.string().optional().describe('Fallback sport (NBA\/NFL\/MLB\/WNBA) for CSVs that have no sport column')
 })
 
 export const AdminImportScheduleCsvResponse = zod.object({

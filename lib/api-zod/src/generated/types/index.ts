@@ -75,6 +75,7 @@ export * from './propLine';
 export * from './propLineWithPlayer';
 export * from './savedPlayer';
 export * from './savePlayerInput';
+export * from './scheduleImportInput';
 export * from './sharedBetStats';
 export * from './sharedBetStatsByDateItem';
 export * from './sharedBetStatsBySportItem';

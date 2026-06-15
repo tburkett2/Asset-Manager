@@ -181,20 +181,43 @@ function parseCsvRow(line: string): string[] {
 
 /**
  * Normalise date strings to YYYY-MM-DD so PostgreSQL date type always accepts them.
- * Passes through ISO 8601 (YYYY-MM-DD) unchanged.
+ * Handles: ISO 8601, YYYY/MM/DD, MM/DD/YYYY, M/D/YYYY, MM/DD/YY, MM-DD-YYYY,
+ *          verbose month names ("January 15, 2026"), abbreviated ("Jan 15, 2026"),
+ *          day-of-week prefixes ("Mon, Jan 15, 2026").
  */
 function normalizeDate(raw: string): string {
   const trimmed = raw.trim();
+  if (!trimmed) return trimmed;
+
+  // Already ISO 8601 YYYY-MM-DD → fast path (most common)
+  if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(trimmed)) {
+    const [y, m, d] = trimmed.split("-");
+    return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+  }
+  // YYYY/MM/DD
+  const yyyySlash = trimmed.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+  if (yyyySlash) return `${yyyySlash[1]}-${yyyySlash[2].padStart(2, "0")}-${yyyySlash[3].padStart(2, "0")}`;
   // MM/DD/YYYY or M/D/YYYY
   const mdy4 = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (mdy4) return `${mdy4[3]}-${mdy4[1].padStart(2, "0")}-${mdy4[2].padStart(2, "0")}`;
   // MM/DD/YY or M/D/YY — assume 2000s
   const mdy2 = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/);
   if (mdy2) return `20${mdy2[3]}-${mdy2[1].padStart(2, "0")}-${mdy2[2].padStart(2, "0")}`;
-  // MM-DD-YYYY (dash separator, MDY)
+  // MM-DD-YYYY (dash separator, MDY order)
   const mdyDash = trimmed.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
   if (mdyDash) return `${mdyDash[3]}-${mdyDash[1].padStart(2, "0")}-${mdyDash[2].padStart(2, "0")}`;
-  return trimmed; // pass through — YYYY-MM-DD and verbose formats are handled by PostgreSQL
+
+  // Strip optional leading day-of-week: "Mon, Jan 15, 2026" → "Jan 15, 2026"
+  const stripped = trimmed.replace(/^\w{2,3},\s*/, "");
+
+  // JS Date catch-all (handles verbose month names, abbreviated months, etc.)
+  // Use UTC-noon to avoid DST/timezone off-by-one
+  const d = new Date(`${stripped} 12:00:00 UTC`);
+  if (!isNaN(d.getTime())) {
+    return d.toISOString().slice(0, 10);
+  }
+  // Last resort — pass through and let PostgreSQL attempt the parse
+  return trimmed;
 }
 
 /** Safe integer parse — returns null for empty, non-numeric, or NaN values. */
@@ -209,9 +232,15 @@ router.post("/admin/import/schedule-csv", requireAdmin, async (req, res): Promis
   const parsed = AdminImportScheduleCsvBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
+  // defaultSport is used when the CSV has no "sport" column (e.g. single-sport schedule exports)
+  const defaultSport = (parsed.data.defaultSport ?? "").toUpperCase();
+  // Strip UTF-8 BOM (Excel/Google Sheets CSV exports often include this)
+  const rawCsv = parsed.data.csvData.replace(/^\uFEFF/, "");
   // Normalise CRLF → LF then split on newlines
-  const lines = parsed.data.csvData.trim().replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
-  const headers = parseCsvRow(lines[0]).map((h) => h.toLowerCase().replace(/[\s_-]/g, ""));
+  const lines = rawCsv.trim().replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+  // Strip spaces, underscores, dashes, slashes, dots — handles "Visitor/Neutral", "Home.Team", etc.
+  const normalizeHeader = (h: string) => h.trim().toLowerCase().replace(/[\s_\-\/\.]+/g, "");
+  const headers = parseCsvRow(lines[0]).map(normalizeHeader);
   let inserted = 0, updated = 0, errors = 0;
   const messages: string[] = [];
 
@@ -230,11 +259,12 @@ router.post("/admin/import/schedule-csv", requireAdmin, async (req, res): Promis
     const row: Record<string, string> = {};
     headers.forEach((h, j) => { row[h] = vals[j] ?? ""; });
 
-    const sport    = (row["sport"] ?? "").toUpperCase();
-    const rawDate  = row["date"] ?? row["gamedate"] ?? "";
+    const sport    = ((row["sport"] ?? row["league"] ?? "").toUpperCase()) || defaultSport;
+    const rawDate  = row["date"] ?? row["gamedate"] ?? row["gametime"] ?? "";
     const date     = normalizeDate(rawDate);
-    const homeTeam = row["hometeam"] ?? row["home"] ?? "";
-    const awayTeam = row["awayteam"] ?? row["away"] ?? "";
+    // Accept many common column name variants (Basketball-Reference, ESPN, custom sheets, etc.)
+    const homeTeam = row["hometeam"] ?? row["homeneutral"] ?? row["home"] ?? row["homeclubname"] ?? row["host"] ?? row["hostteam"] ?? "";
+    const awayTeam = row["awayteam"] ?? row["visitorneutral"] ?? row["visitor"] ?? row["visitorclubname"] ?? row["away"] ?? row["road"] ?? row["roadteam"] ?? "";
 
     if (!sport || !rawDate || !homeTeam || !awayTeam) {
       errors++;
@@ -301,10 +331,15 @@ router.post("/admin/import/schedule-csv", requireAdmin, async (req, res): Promis
       if (existing.length > 0) updated++; else inserted++;
     } catch (e: any) {
       errors++;
-      messages.push(`Row ${i} (${sport} ${date} ${homeTeam} vs ${awayTeam}): ${e.message}`);
+      const msg = `Row ${i} (${sport} ${date} ${homeTeam} vs ${awayTeam}): ${e.message}`;
+      messages.push(msg);
+      req.log.warn({ importError: msg }, "schedule-csv import row error");
     }
   }
 
+  if (errors > 0) {
+    req.log.warn({ inserted, updated, errors, messages }, "schedule-csv import completed with errors");
+  }
   res.json({ inserted, updated, errors, messages });
 });
 
