@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.2.0
  */
 
+export * from './adminGameLog';
+export * from './adminListGamesParams';
 export * from './adminListTeamsParams';
 export * from './adminListUsersParams';
 export * from './aiSeedGame';
@@ -41,6 +43,8 @@ export * from './espnRosterEntryAction';
 export * from './espnRosterPreviewData';
 export * from './espnRosterPreviewInput';
 export * from './game';
+export * from './gameEditInput';
+export * from './gameLogEditInput';
 export * from './getHotPlayersParams';
 export * from './getPaymentStatus200';
 export * from './getPaymentStatus200PaymentsItem';

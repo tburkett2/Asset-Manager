@@ -1,0 +1,469 @@
+import { useState } from "react";
+import {
+  useAdminListGames, useAdminUpdateGame, useAdminDeleteGame,
+  useAdminGetGameLogs, useAdminUpdateGameLog, useAdminDeleteGameLog,
+  type Game, type AdminGameLog,
+} from "@workspace/api-client-react";
+import { useToast } from "@/hooks/use-toast";
+import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import {
+  Pencil, Trash2, CalendarDays, RefreshCw, CheckCircle2, X, Loader2, ClipboardList,
+} from "lucide-react";
+
+const SPORTS = ["NBA", "NFL", "MLB", "WNBA"] as const;
+
+function num(v: string): number | null {
+  const n = parseFloat(v);
+  return isNaN(n) ? null : n;
+}
+
+// ─── Sport-specific stat columns ─────────────────────────────────────────────
+type StatCol = { key: keyof AdminGameLog; label: string };
+
+function statCols(sport: string): StatCol[] {
+  const s = sport.toUpperCase();
+  if (s === "NBA" || s === "WNBA") {
+    return [
+      { key: "points",           label: "PTS" },
+      { key: "rebounds",         label: "REB" },
+      { key: "assists",          label: "AST" },
+      { key: "steals",           label: "STL" },
+      { key: "blocks",           label: "BLK" },
+      { key: "turnovers",        label: "TO"  },
+      { key: "threePointersMade",label: "3PM" },
+      { key: "fieldGoalsMade",   label: "FGM" },
+      { key: "fieldGoalAttempts",label: "FGA" },
+      { key: "minutesPlayed",    label: "MIN" },
+    ];
+  }
+  if (s === "NFL") {
+    return [
+      { key: "passingYards",      label: "PASS YDS" },
+      { key: "passingTouchdowns", label: "PASS TD"  },
+      { key: "rushingYards",      label: "RUSH YDS" },
+      { key: "rushingTouchdowns", label: "RUSH TD"  },
+      { key: "receivingYards",    label: "REC YDS"  },
+      { key: "receptions",        label: "REC"       },
+      { key: "interceptions",     label: "INT"       },
+    ];
+  }
+  if (s === "MLB") {
+    return [
+      { key: "atBats",              label: "AB"   },
+      { key: "hits",                label: "H"    },
+      { key: "homeRuns",            label: "HR"   },
+      { key: "rbi",                 label: "RBI"  },
+      { key: "strikeoutsAsPitcher", label: "K(P)" },
+    ];
+  }
+  return [{ key: "points", label: "PTS" }];
+}
+
+// ─── Edit Game Modal ──────────────────────────────────────────────────────────
+function EditGameModal({ game, onClose }: { game: Game; onClose: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const update = useAdminUpdateGame();
+
+  const [homeTeam,   setHomeTeam]   = useState(game.homeTeam);
+  const [awayTeam,   setAwayTeam]   = useState(game.awayTeam);
+  const [homeScore,  setHomeScore]  = useState(game.homeScore?.toString() ?? "");
+  const [awayScore,  setAwayScore]  = useState(game.awayScore?.toString() ?? "");
+  const [date,       setDate]       = useState(game.date);
+  const [status,     setStatus]     = useState(game.status ?? "");
+  const [completed,  setCompleted]  = useState(game.isCompleted);
+
+  const save = async () => {
+    await update.mutateAsync({
+      gameId: game.id,
+      data: {
+        homeTeam,
+        awayTeam,
+        homeScore: homeScore !== "" ? parseInt(homeScore, 10) : null,
+        awayScore: awayScore !== "" ? parseInt(awayScore, 10) : null,
+        date,
+        status: status || null,
+        isCompleted: completed,
+      },
+    });
+    toast({ title: "Game updated" });
+    await qc.invalidateQueries({ queryKey: ["adminListGames"] });
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+      <div className="bg-card border border-border rounded-xl p-6 w-full max-w-lg space-y-4 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold text-foreground">Edit Game</h2>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="w-5 h-5" /></button>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground">Home Team</label>
+            <Input value={homeTeam} onChange={e => setHomeTeam(e.target.value)} className="h-8 text-sm" />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground">Away Team</label>
+            <Input value={awayTeam} onChange={e => setAwayTeam(e.target.value)} className="h-8 text-sm" />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground">Home Score</label>
+            <Input type="number" value={homeScore} onChange={e => setHomeScore(e.target.value)} className="h-8 text-sm" placeholder="—" />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground">Away Score</label>
+            <Input type="number" value={awayScore} onChange={e => setAwayScore(e.target.value)} className="h-8 text-sm" placeholder="—" />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground">Date</label>
+            <Input type="date" value={date} onChange={e => setDate(e.target.value)} className="h-8 text-sm" />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground">Status</label>
+            <Input value={status} onChange={e => setStatus(e.target.value)} className="h-8 text-sm" placeholder="final / scheduled" />
+          </div>
+        </div>
+        <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
+          <input type="checkbox" checked={completed} onChange={e => setCompleted(e.target.checked)} className="w-4 h-4 accent-primary" />
+          <span className="text-foreground">Completed</span>
+        </label>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
+          <Button size="sm" onClick={save} disabled={update.isPending}>
+            {update.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+            Save Changes
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Edit Log Row (inline) ────────────────────────────────────────────────────
+function EditLogRow({
+  log, sport, onDone,
+}: { log: AdminGameLog; sport: string; onDone: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const update = useAdminUpdateGameLog();
+  const cols = statCols(sport);
+
+  const [vals, setVals] = useState<Record<string, string>>(() => {
+    const init: Record<string, string> = {};
+    for (const c of cols) {
+      const v = log[c.key];
+      init[c.key] = v != null ? String(v) : "";
+    }
+    return init;
+  });
+
+  const save = async () => {
+    const data: Record<string, number | null> = {};
+    for (const c of cols) data[c.key] = num(vals[c.key]);
+    await update.mutateAsync({ logId: log.id, data: data as any });
+    toast({ title: "Log updated" });
+    await qc.invalidateQueries({ queryKey: ["adminGetGameLogs"] });
+    onDone();
+  };
+
+  return (
+    <tr className="bg-primary/5">
+      <td colSpan={2} className="px-3 py-2 text-xs text-muted-foreground font-medium">
+        {log.playerName} <span className="opacity-60">({log.playerTeam})</span>
+      </td>
+      {cols.map(c => (
+        <td key={c.key} className="px-1 py-2">
+          <Input
+            type="number"
+            step="0.1"
+            value={vals[c.key]}
+            onChange={e => setVals(v => ({ ...v, [c.key]: e.target.value }))}
+            className="h-7 w-16 text-xs text-center px-1"
+            placeholder="—"
+          />
+        </td>
+      ))}
+      <td className="px-2 py-2">
+        <div className="flex gap-1">
+          <Button size="sm" className="h-7 px-2 text-xs" onClick={save} disabled={update.isPending}>
+            {update.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Save"}
+          </Button>
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onDone}>×</Button>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+// ─── Boxscore Modal ───────────────────────────────────────────────────────────
+function BoxscoreModal({ game, onClose }: { game: Game; onClose: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { data: logs, isLoading } = useAdminGetGameLogs(game.id);
+  const delLog = useAdminDeleteGameLog();
+  const [editingId, setEditingId] = useState<number | null>(null);
+
+  const sport = game.sport;
+  const cols = statCols(sport);
+
+  const handleDelete = async (logId: number, name: string) => {
+    if (!confirm(`Delete log for ${name}?`)) return;
+    await delLog.mutateAsync({ logId });
+    toast({ title: `Log for ${name} deleted` });
+    await qc.invalidateQueries({ queryKey: ["adminGetGameLogs"] });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+      <div className="bg-card border border-border rounded-xl w-full max-w-5xl max-h-[90vh] flex flex-col shadow-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
+          <div>
+            <h2 className="text-lg font-bold text-foreground">
+              Boxscore — {game.homeTeam} vs {game.awayTeam}
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {game.date} · {game.sport}
+              {game.homeScore != null && ` · ${game.homeScore}–${game.awayScore}`}
+            </p>
+          </div>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Table */}
+        <div className="overflow-auto flex-1 p-2">
+          {isLoading ? (
+            <div className="flex justify-center py-10">
+              <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : !logs?.length ? (
+            <div className="text-center py-10 text-muted-foreground text-sm">
+              No player logs for this game yet.
+            </div>
+          ) : (
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className="text-left px-3 py-2 text-muted-foreground">Player</th>
+                  <th className="text-left px-3 py-2 text-muted-foreground">Team</th>
+                  {cols.map(c => (
+                    <th key={c.key} className="text-right px-2 py-2 text-muted-foreground">{c.label}</th>
+                  ))}
+                  <th className="text-right px-2 py-2 text-muted-foreground">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/30">
+                {logs.map(log => (
+                  <>
+                    <tr key={log.id} className={`hover:bg-muted/20 ${editingId === log.id ? "opacity-30" : ""}`}>
+                      <td className="px-3 py-2 font-medium text-foreground">{log.playerName}</td>
+                      <td className="px-3 py-2 text-muted-foreground">{log.playerTeam ?? "—"}</td>
+                      {cols.map(c => (
+                        <td key={c.key} className="text-right px-2 py-2 tabular-nums text-foreground">
+                          {log[c.key] != null ? String(log[c.key]) : <span className="text-muted-foreground/40">—</span>}
+                        </td>
+                      ))}
+                      <td className="text-right px-2 py-2">
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            onClick={() => setEditingId(editingId === log.id ? null : log.id)}
+                            className="p-1 rounded hover:bg-primary/20 text-primary"
+                            title="Edit"
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(log.id, log.playerName)}
+                            className="p-1 rounded hover:bg-red-500/20 text-red-400"
+                            title="Delete"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                    {editingId === log.id && (
+                      <EditLogRow
+                        key={`edit-${log.id}`}
+                        log={log}
+                        sport={sport}
+                        onDone={() => setEditingId(null)}
+                      />
+                    )}
+                  </>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        <div className="px-5 py-3 border-t border-border shrink-0 flex justify-end">
+          <Button variant="ghost" size="sm" onClick={onClose}>Close</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Schedule Tab (main) ──────────────────────────────────────────────────────
+export function ScheduleTab() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+
+  const [sport,    setSport]    = useState("WNBA");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo,   setDateTo]   = useState("");
+  const [loaded,   setLoaded]   = useState(false);
+
+  const { data: games, isLoading, refetch } = useAdminListGames(
+    loaded ? { sport, dateFrom: dateFrom || undefined, dateTo: dateTo || undefined, limit: 200 } : undefined,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    { query: { enabled: loaded } as any }
+  );
+
+  const delGame  = useAdminDeleteGame();
+  const [editGame,      setEditGame]      = useState<Game | null>(null);
+  const [boxscoreGame,  setBoxscoreGame]  = useState<Game | null>(null);
+
+  const handleDelete = async (game: Game) => {
+    if (!confirm(`Delete game: ${game.homeTeam} vs ${game.awayTeam} (${game.date}) and all its logs?`)) return;
+    await delGame.mutateAsync({ gameId: game.id });
+    toast({ title: "Game deleted" });
+    await qc.invalidateQueries({ queryKey: ["adminListGames"] });
+  };
+
+  const load = () => {
+    setLoaded(true);
+    if (loaded) refetch();
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Filters */}
+      <div className="flex flex-wrap gap-2 items-end">
+        <div className="space-y-1">
+          <label className="text-xs text-muted-foreground">Sport</label>
+          <Select value={sport} onValueChange={setSport}>
+            <SelectTrigger className="h-8 w-28 text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SPORTS.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <label className="text-xs text-muted-foreground">From</label>
+          <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="h-8 text-sm w-36" />
+        </div>
+        <div className="space-y-1">
+          <label className="text-xs text-muted-foreground">To</label>
+          <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="h-8 text-sm w-36" />
+        </div>
+        <Button size="sm" onClick={load} className="h-8">
+          {isLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <RefreshCw className="w-4 h-4 mr-2" />}
+          Load Games
+        </Button>
+      </div>
+
+      {/* Table */}
+      {!loaded ? (
+        <div className="text-center py-12 text-muted-foreground text-sm border border-dashed border-border rounded-lg">
+          <CalendarDays className="w-8 h-8 mx-auto mb-2 opacity-30" />
+          Select filters and click Load Games to view schedule
+        </div>
+      ) : isLoading ? (
+        <div className="flex justify-center py-12">
+          <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+        </div>
+      ) : !games?.length ? (
+        <div className="text-center py-12 text-muted-foreground text-sm border border-dashed border-border rounded-lg">
+          No games found for the selected filters.
+        </div>
+      ) : (
+        <div className="border border-border rounded-lg overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/20">
+                  <th className="text-left px-4 py-3 text-xs text-muted-foreground font-medium uppercase tracking-wider">Date</th>
+                  <th className="text-left px-4 py-3 text-xs text-muted-foreground font-medium uppercase tracking-wider">Match</th>
+                  <th className="text-center px-3 py-3 text-xs text-muted-foreground font-medium uppercase tracking-wider">Score</th>
+                  <th className="text-center px-3 py-3 text-xs text-muted-foreground font-medium uppercase tracking-wider">Status</th>
+                  <th className="text-center px-3 py-3 text-xs text-muted-foreground font-medium uppercase tracking-wider">Done</th>
+                  <th className="text-right px-4 py-3 text-xs text-muted-foreground font-medium uppercase tracking-wider">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/40">
+                {games.map(game => (
+                  <tr key={game.id} className="hover:bg-muted/10 transition-colors">
+                    <td className="px-4 py-3 text-muted-foreground tabular-nums text-xs">{game.date}</td>
+                    <td className="px-4 py-3">
+                      <span className="font-semibold text-foreground">{game.homeTeam}</span>
+                      <span className="text-muted-foreground mx-2">vs</span>
+                      <span className="font-semibold text-foreground">{game.awayTeam}</span>
+                    </td>
+                    <td className="px-3 py-3 text-center tabular-nums font-mono text-sm">
+                      {game.homeScore != null
+                        ? <span className="text-foreground">{game.homeScore}–{game.awayScore}</span>
+                        : <span className="text-muted-foreground/40">—</span>}
+                    </td>
+                    <td className="px-3 py-3 text-center">
+                      {game.status
+                        ? <Badge variant="outline" className="text-[10px] capitalize">{game.status}</Badge>
+                        : <span className="text-muted-foreground/40 text-xs">—</span>}
+                    </td>
+                    <td className="px-3 py-3 text-center">
+                      {game.isCompleted
+                        ? <CheckCircle2 className="w-4 h-4 text-emerald-400 mx-auto" />
+                        : <span className="text-muted-foreground/30 text-xs">–</span>}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          onClick={() => setBoxscoreGame(game)}
+                          className="p-1.5 rounded hover:bg-blue-500/20 text-blue-400"
+                          title="View/Edit Boxscore"
+                        >
+                          <ClipboardList className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => setEditGame(game)}
+                          className="p-1.5 rounded hover:bg-primary/20 text-primary"
+                          title="Edit Game"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(game)}
+                          className="p-1.5 rounded hover:bg-red-500/20 text-red-400"
+                          title="Delete Game"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="px-4 py-2 border-t border-border text-xs text-muted-foreground">
+            {games.length} game{games.length !== 1 ? "s" : ""}
+          </div>
+        </div>
+      )}
+
+      {/* Modals */}
+      {editGame     && <EditGameModal  game={editGame}     onClose={() => setEditGame(null)} />}
+      {boxscoreGame && <BoxscoreModal  game={boxscoreGame} onClose={() => setBoxscoreGame(null)} />}
+    </div>
+  );
+}

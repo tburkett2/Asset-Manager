@@ -1400,6 +1400,195 @@ export const AdminImportAllResponse = zod.object({
 
 
 /**
+ * @summary List games with filters (admin)
+ */
+export const AdminListGamesQueryParams = zod.object({
+  "sport": zod.coerce.string().optional(),
+  "dateFrom": zod.coerce.string().optional(),
+  "dateTo": zod.coerce.string().optional(),
+  "limit": zod.coerce.number().optional()
+})
+
+export const AdminListGamesResponseItem = zod.object({
+  "id": zod.number(),
+  "sport": zod.string(),
+  "date": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "homeScore": zod.number().nullish(),
+  "awayScore": zod.number().nullish(),
+  "isCompleted": zod.boolean().optional(),
+  "status": zod.string().nullish(),
+  "venue": zod.string().nullish(),
+  "startTime": zod.string().nullish()
+})
+export const AdminListGamesResponse = zod.array(AdminListGamesResponseItem)
+
+
+/**
+ * @summary Update game scores and status (admin)
+ */
+export const AdminUpdateGameParams = zod.object({
+  "gameId": zod.coerce.number()
+})
+
+export const AdminUpdateGameBody = zod.object({
+  "homeTeam": zod.string().optional(),
+  "awayTeam": zod.string().optional(),
+  "homeScore": zod.number().nullish(),
+  "awayScore": zod.number().nullish(),
+  "isCompleted": zod.boolean().optional(),
+  "status": zod.string().nullish(),
+  "date": zod.string().optional(),
+  "venue": zod.string().nullish()
+})
+
+export const AdminUpdateGameResponse = zod.object({
+  "id": zod.number(),
+  "sport": zod.string(),
+  "date": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "homeScore": zod.number().nullish(),
+  "awayScore": zod.number().nullish(),
+  "isCompleted": zod.boolean().optional(),
+  "status": zod.string().nullish(),
+  "venue": zod.string().nullish(),
+  "startTime": zod.string().nullish()
+})
+
+
+/**
+ * @summary Delete a game and all its player logs (admin)
+ */
+export const AdminDeleteGameParams = zod.object({
+  "gameId": zod.coerce.number()
+})
+
+
+/**
+ * @summary Get all player logs for a game (admin)
+ */
+export const AdminGetGameLogsParams = zod.object({
+  "gameId": zod.coerce.number()
+})
+
+export const AdminGetGameLogsResponseItem = zod.object({
+  "id": zod.number(),
+  "playerId": zod.number(),
+  "playerName": zod.string(),
+  "playerTeam": zod.string().nullish(),
+  "gameId": zod.number(),
+  "gameDate": zod.string(),
+  "opponent": zod.string(),
+  "homeAway": zod.string().nullish(),
+  "minutesPlayed": zod.number().nullish(),
+  "points": zod.number().nullish(),
+  "rebounds": zod.number().nullish(),
+  "assists": zod.number().nullish(),
+  "steals": zod.number().nullish(),
+  "blocks": zod.number().nullish(),
+  "turnovers": zod.number().nullish(),
+  "threePointersMade": zod.number().nullish(),
+  "fieldGoalsMade": zod.number().nullish(),
+  "fieldGoalAttempts": zod.number().nullish(),
+  "passingYards": zod.number().nullish(),
+  "passingTouchdowns": zod.number().nullish(),
+  "rushingYards": zod.number().nullish(),
+  "rushingTouchdowns": zod.number().nullish(),
+  "receivingYards": zod.number().nullish(),
+  "receptions": zod.number().nullish(),
+  "receivingTouchdowns": zod.number().nullish(),
+  "interceptions": zod.number().nullish(),
+  "hits": zod.number().nullish(),
+  "homeRuns": zod.number().nullish(),
+  "rbi": zod.number().nullish(),
+  "strikeoutsAsPitcher": zod.number().nullish(),
+  "atBats": zod.number().nullish()
+})
+export const AdminGetGameLogsResponse = zod.array(AdminGetGameLogsResponseItem)
+
+
+/**
+ * @summary Update a single player game log (admin)
+ */
+export const AdminUpdateGameLogParams = zod.object({
+  "logId": zod.coerce.number()
+})
+
+export const AdminUpdateGameLogBody = zod.object({
+  "opponent": zod.string().optional(),
+  "homeAway": zod.string().optional(),
+  "gameDate": zod.string().optional(),
+  "minutesPlayed": zod.number().nullish(),
+  "points": zod.number().nullish(),
+  "rebounds": zod.number().nullish(),
+  "assists": zod.number().nullish(),
+  "steals": zod.number().nullish(),
+  "blocks": zod.number().nullish(),
+  "turnovers": zod.number().nullish(),
+  "threePointersMade": zod.number().nullish(),
+  "fieldGoalsMade": zod.number().nullish(),
+  "fieldGoalAttempts": zod.number().nullish(),
+  "passingYards": zod.number().nullish(),
+  "passingTouchdowns": zod.number().nullish(),
+  "rushingYards": zod.number().nullish(),
+  "rushingTouchdowns": zod.number().nullish(),
+  "receivingYards": zod.number().nullish(),
+  "receptions": zod.number().nullish(),
+  "receivingTouchdowns": zod.number().nullish(),
+  "interceptions": zod.number().nullish(),
+  "hits": zod.number().nullish(),
+  "homeRuns": zod.number().nullish(),
+  "rbi": zod.number().nullish(),
+  "strikeoutsAsPitcher": zod.number().nullish(),
+  "atBats": zod.number().nullish()
+})
+
+export const AdminUpdateGameLogResponse = zod.object({
+  "id": zod.number(),
+  "playerId": zod.number(),
+  "playerName": zod.string(),
+  "playerTeam": zod.string().nullish(),
+  "gameId": zod.number(),
+  "gameDate": zod.string(),
+  "opponent": zod.string(),
+  "homeAway": zod.string().nullish(),
+  "minutesPlayed": zod.number().nullish(),
+  "points": zod.number().nullish(),
+  "rebounds": zod.number().nullish(),
+  "assists": zod.number().nullish(),
+  "steals": zod.number().nullish(),
+  "blocks": zod.number().nullish(),
+  "turnovers": zod.number().nullish(),
+  "threePointersMade": zod.number().nullish(),
+  "fieldGoalsMade": zod.number().nullish(),
+  "fieldGoalAttempts": zod.number().nullish(),
+  "passingYards": zod.number().nullish(),
+  "passingTouchdowns": zod.number().nullish(),
+  "rushingYards": zod.number().nullish(),
+  "rushingTouchdowns": zod.number().nullish(),
+  "receivingYards": zod.number().nullish(),
+  "receptions": zod.number().nullish(),
+  "receivingTouchdowns": zod.number().nullish(),
+  "interceptions": zod.number().nullish(),
+  "hits": zod.number().nullish(),
+  "homeRuns": zod.number().nullish(),
+  "rbi": zod.number().nullish(),
+  "strikeoutsAsPitcher": zod.number().nullish(),
+  "atBats": zod.number().nullish()
+})
+
+
+/**
+ * @summary Delete a player game log (admin)
+ */
+export const AdminDeleteGameLogParams = zod.object({
+  "logId": zod.coerce.number()
+})
+
+
+/**
  * @summary Predict team matchup winner (premium)
  */
 export const PredictTeamMatchupBody = zod.object({

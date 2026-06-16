@@ -826,6 +826,132 @@ export interface TeamDetailResult {
   injuredPlayers?: Player[];
 }
 
+export interface GameEditInput {
+  homeTeam?: string;
+  awayTeam?: string;
+  /** @nullable */
+  homeScore?: number | null;
+  /** @nullable */
+  awayScore?: number | null;
+  isCompleted?: boolean;
+  /** @nullable */
+  status?: string | null;
+  date?: string;
+  /** @nullable */
+  venue?: string | null;
+}
+
+export interface AdminGameLog {
+  id: number;
+  playerId: number;
+  playerName: string;
+  /** @nullable */
+  playerTeam?: string | null;
+  gameId: number;
+  gameDate: string;
+  opponent: string;
+  /** @nullable */
+  homeAway?: string | null;
+  /** @nullable */
+  minutesPlayed?: number | null;
+  /** @nullable */
+  points?: number | null;
+  /** @nullable */
+  rebounds?: number | null;
+  /** @nullable */
+  assists?: number | null;
+  /** @nullable */
+  steals?: number | null;
+  /** @nullable */
+  blocks?: number | null;
+  /** @nullable */
+  turnovers?: number | null;
+  /** @nullable */
+  threePointersMade?: number | null;
+  /** @nullable */
+  fieldGoalsMade?: number | null;
+  /** @nullable */
+  fieldGoalAttempts?: number | null;
+  /** @nullable */
+  passingYards?: number | null;
+  /** @nullable */
+  passingTouchdowns?: number | null;
+  /** @nullable */
+  rushingYards?: number | null;
+  /** @nullable */
+  rushingTouchdowns?: number | null;
+  /** @nullable */
+  receivingYards?: number | null;
+  /** @nullable */
+  receptions?: number | null;
+  /** @nullable */
+  receivingTouchdowns?: number | null;
+  /** @nullable */
+  interceptions?: number | null;
+  /** @nullable */
+  hits?: number | null;
+  /** @nullable */
+  homeRuns?: number | null;
+  /** @nullable */
+  rbi?: number | null;
+  /** @nullable */
+  strikeoutsAsPitcher?: number | null;
+  /** @nullable */
+  atBats?: number | null;
+}
+
+export interface GameLogEditInput {
+  opponent?: string;
+  homeAway?: string;
+  gameDate?: string;
+  /** @nullable */
+  minutesPlayed?: number | null;
+  /** @nullable */
+  points?: number | null;
+  /** @nullable */
+  rebounds?: number | null;
+  /** @nullable */
+  assists?: number | null;
+  /** @nullable */
+  steals?: number | null;
+  /** @nullable */
+  blocks?: number | null;
+  /** @nullable */
+  turnovers?: number | null;
+  /** @nullable */
+  threePointersMade?: number | null;
+  /** @nullable */
+  fieldGoalsMade?: number | null;
+  /** @nullable */
+  fieldGoalAttempts?: number | null;
+  /** @nullable */
+  passingYards?: number | null;
+  /** @nullable */
+  passingTouchdowns?: number | null;
+  /** @nullable */
+  rushingYards?: number | null;
+  /** @nullable */
+  rushingTouchdowns?: number | null;
+  /** @nullable */
+  receivingYards?: number | null;
+  /** @nullable */
+  receptions?: number | null;
+  /** @nullable */
+  receivingTouchdowns?: number | null;
+  /** @nullable */
+  interceptions?: number | null;
+  /** @nullable */
+  hits?: number | null;
+  /** @nullable */
+  homeRuns?: number | null;
+  /** @nullable */
+  rbi?: number | null;
+  /** @nullable */
+  strikeoutsAsPitcher?: number | null;
+  /** @nullable */
+  atBats?: number | null;
+}
+
 export type SharedBetStatsByDateItem = { [key: string]: unknown };
 
 export type SharedBetStatsBySportItem = { [key: string]: unknown };
@@ -892,6 +1018,13 @@ tier?: string;
 
 export type AdminListTeamsParams = {
 leagueId?: number;
+};
+
+export type AdminListGamesParams = {
+sport?: string;
+dateFrom?: string;
+dateTo?: string;
+limit?: number;
 };
 
 export type ListBetsParams = {

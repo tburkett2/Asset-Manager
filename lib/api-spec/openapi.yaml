@@ -1014,6 +1014,126 @@ paths:
               schema:
                 $ref: "#/components/schemas/LiveImportAllResult"
 
+  /admin/games:
+    get:
+      operationId: adminListGames
+      tags: [admin]
+      summary: List games with filters (admin)
+      parameters:
+        - name: sport
+          in: query
+          schema: { type: string }
+        - name: dateFrom
+          in: query
+          schema: { type: string }
+        - name: dateTo
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Games list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Game"
+
+  /admin/games/{gameId}:
+    patch:
+      operationId: adminUpdateGame
+      tags: [admin]
+      summary: Update game scores and status (admin)
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GameEditInput"
+      responses:
+        "200":
+          description: Updated game
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Game"
+    delete:
+      operationId: adminDeleteGame
+      tags: [admin]
+      summary: Delete a game and all its player logs (admin)
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+
+  /admin/games/{gameId}/logs:
+    get:
+      operationId: adminGetGameLogs
+      tags: [admin]
+      summary: Get all player logs for a game (admin)
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Player logs with name and team
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminGameLog"
+
+  /admin/game-logs/{logId}:
+    patch:
+      operationId: adminUpdateGameLog
+      tags: [admin]
+      summary: Update a single player game log (admin)
+      parameters:
+        - name: logId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GameLogEditInput"
+      responses:
+        "200":
+          description: Updated log
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminGameLog"
+    delete:
+      operationId: adminDeleteGameLog
+      tags: [admin]
+      summary: Delete a player game log (admin)
+      parameters:
+        - name: logId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+
   /ai/team-matchup:
     post:
       operationId: predictTeamMatchup
@@ -2565,6 +2685,149 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Player"
+
+    GameEditInput:
+      type: object
+      properties:
+        homeTeam:
+          type: string
+        awayTeam:
+          type: string
+        homeScore:
+          type: ["integer", "null"]
+        awayScore:
+          type: ["integer", "null"]
+        isCompleted:
+          type: boolean
+        status:
+          type: ["string", "null"]
+        date:
+          type: string
+        venue:
+          type: ["string", "null"]
+
+    AdminGameLog:
+      type: object
+      required: [id, playerId, playerName, gameId, gameDate, opponent]
+      properties:
+        id:
+          type: integer
+        playerId:
+          type: integer
+        playerName:
+          type: string
+        playerTeam:
+          type: ["string", "null"]
+        gameId:
+          type: integer
+        gameDate:
+          type: string
+        opponent:
+          type: string
+        homeAway:
+          type: ["string", "null"]
+        minutesPlayed:
+          type: ["number", "null"]
+        points:
+          type: ["number", "null"]
+        rebounds:
+          type: ["number", "null"]
+        assists:
+          type: ["number", "null"]
+        steals:
+          type: ["number", "null"]
+        blocks:
+          type: ["number", "null"]
+        turnovers:
+          type: ["number", "null"]
+        threePointersMade:
+          type: ["number", "null"]
+        fieldGoalsMade:
+          type: ["number", "null"]
+        fieldGoalAttempts:
+          type: ["number", "null"]
+        passingYards:
+          type: ["number", "null"]
+        passingTouchdowns:
+          type: ["number", "null"]
+        rushingYards:
+          type: ["number", "null"]
+        rushingTouchdowns:
+          type: ["number", "null"]
+        receivingYards:
+          type: ["number", "null"]
+        receptions:
+          type: ["number", "null"]
+        receivingTouchdowns:
+          type: ["number", "null"]
+        interceptions:
+          type: ["number", "null"]
+        hits:
+          type: ["number", "null"]
+        homeRuns:
+          type: ["number", "null"]
+        rbi:
+          type: ["number", "null"]
+        strikeoutsAsPitcher:
+          type: ["number", "null"]
+        atBats:
+          type: ["number", "null"]
+
+    GameLogEditInput:
+      type: object
+      properties:
+        opponent:
+          type: string
+        homeAway:
+          type: string
+        gameDate:
+          type: string
+        minutesPlayed:
+          type: ["number", "null"]
+        points:
+          type: ["number", "null"]
+        rebounds:
+          type: ["number", "null"]
+        assists:
+          type: ["number", "null"]
+        steals:
+          type: ["number", "null"]
+        blocks:
+          type: ["number", "null"]
+        turnovers:
+          type: ["number", "null"]
+        threePointersMade:
+          type: ["number", "null"]
+        fieldGoalsMade:
+          type: ["number", "null"]
+        fieldGoalAttempts:
+          type: ["number", "null"]
+        passingYards:
+          type: ["number", "null"]
+        passingTouchdowns:
+          type: ["number", "null"]
+        rushingYards:
+          type: ["number", "null"]
+        rushingTouchdowns:
+          type: ["number", "null"]
+        receivingYards:
+          type: ["number", "null"]
+        receptions:
+          type: ["number", "null"]
+        receivingTouchdowns:
+          type: ["number", "null"]
+        interceptions:
+          type: ["number", "null"]
+        hits:
+          type: ["number", "null"]
+        homeRuns:
+          type: ["number", "null"]
+        rbi:
+          type: ["number", "null"]
+        strikeoutsAsPitcher:
+          type: ["number", "null"]
+        atBats:
+          type: ["number", "null"]
 
     SharedBetStats:
       type: object

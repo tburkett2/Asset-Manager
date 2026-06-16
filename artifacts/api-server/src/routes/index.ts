@@ -20,6 +20,7 @@ import espnRosterRouter from "./espnRoster";
 import dataImportRouter from "./dataImport";
 import standingsRouter from "./standings";
 import teamDetailRouter from "./teamDetail";
+import gameAdminRouter from "./gameAdmin";
 
 const router: IRouter = Router();
 
@@ -44,5 +45,6 @@ router.use(espnRosterRouter);
 router.use(dataImportRouter);
 router.use(standingsRouter);
 router.use(teamDetailRouter);
+router.use(gameAdminRouter);
 
 export default router;

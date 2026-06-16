@@ -24,18 +24,20 @@ import {
   Shield, Users, Building2, Trophy, Upload, RefreshCw,
   Trash2, Plus, ChevronDown, Database, Activity, Sparkles, CheckCircle2, GitMerge,
   Link, UserPlus, UserCheck, UserMinus, AlertCircle, CloudDownload, Loader2,
-  Image, Check, X, BarChart2,
+  Image, Check, X, BarChart2, CalendarDays,
 } from "lucide-react";
+import { ScheduleTab } from "./admin-schedule-tab";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 
-type AdminTab = "users" | "players" | "leagues" | "teams" | "import" | "tools" | "ai-seed" | "dedup" | "espn-roster" | "live-import";
+type AdminTab = "users" | "players" | "leagues" | "teams" | "import" | "tools" | "ai-seed" | "dedup" | "espn-roster" | "live-import" | "schedule";
 
 const TABS: { key: AdminTab; label: string; icon: any }[] = [
   { key: "live-import", label: "Live Import", icon: CloudDownload },
+  { key: "schedule",    label: "Schedule",    icon: CalendarDays },
   { key: "ai-seed", label: "AI Seed", icon: Sparkles },
   { key: "espn-roster", label: "ESPN Roster", icon: Link },
   { key: "dedup", label: "Dedup", icon: GitMerge },
@@ -1587,6 +1589,7 @@ export default function AdminPanel() {
         {/* Content */}
         <div>
           {activeTab === "live-import" && <LiveImportTab />}
+          {activeTab === "schedule"    && <ScheduleTab />}
           {activeTab === "ai-seed" && <AiSeedTab />}
           {activeTab === "espn-roster" && <EspnRosterTab />}
           {activeTab === "dedup" && <DedupTab />}

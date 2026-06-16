@@ -20,6 +20,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdminGameLog,
+  AdminListGamesParams,
   AdminListTeamsParams,
   AdminListUsersParams,
   AiSeedInput,
@@ -42,6 +44,8 @@ import type {
   EspnRosterPreviewData,
   EspnRosterPreviewInput,
   Game,
+  GameEditInput,
+  GameLogEditInput,
   GetHotPlayersParams,
   GetPaymentStatus200,
   GetTopPropsParams,
@@ -3920,6 +3924,451 @@ export const useAdminImportAll = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAdminImportAllMutationOptions(options));
+    }
+
+export const getAdminListGamesUrl = (params?: AdminListGamesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/games?${stringifiedParams}` : `/api/admin/games`
+}
+
+/**
+ * @summary List games with filters (admin)
+ */
+export const adminListGames = async (params?: AdminListGamesParams, options?: RequestInit): Promise<Game[]> => {
+
+  return customFetch<Game[]>(getAdminListGamesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminListGamesQueryKey = (params?: AdminListGamesParams,) => {
+    return [
+    `/api/admin/games`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getAdminListGamesQueryOptions = <TData = Awaited<ReturnType<typeof adminListGames>>, TError = ErrorType<unknown>>(params?: AdminListGamesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminListGames>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminListGamesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminListGames>>> = ({ signal }) => adminListGames(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminListGames>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type AdminListGamesQueryResult = NonNullable<Awaited<ReturnType<typeof adminListGames>>>
+export type AdminListGamesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List games with filters (admin)
+ */
+
+export function useAdminListGames<TData = Awaited<ReturnType<typeof adminListGames>>, TError = ErrorType<unknown>>(
+ params?: AdminListGamesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminListGames>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getAdminListGamesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getAdminUpdateGameUrl = (gameId: number,) => {
+
+
+
+
+  return `/api/admin/games/${gameId}`
+}
+
+/**
+ * @summary Update game scores and status (admin)
+ */
+export const adminUpdateGame = async (gameId: number,
+    gameEditInput: GameEditInput, options?: RequestInit): Promise<Game> => {
+
+  return customFetch<Game>(getAdminUpdateGameUrl(gameId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      gameEditInput,)
+  }
+);}
+
+
+
+
+export const getAdminUpdateGameMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateGame>>, TError,{gameId: number;data: BodyType<GameEditInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminUpdateGame>>, TError,{gameId: number;data: BodyType<GameEditInput>}, TContext> => {
+
+const mutationKey = ['adminUpdateGame'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminUpdateGame>>, {gameId: number;data: BodyType<GameEditInput>}> = (props) => {
+          const {gameId,data} = props ?? {};
+
+          return  adminUpdateGame(gameId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminUpdateGameMutationResult = NonNullable<Awaited<ReturnType<typeof adminUpdateGame>>>
+    export type AdminUpdateGameMutationBody = BodyType<GameEditInput>
+    export type AdminUpdateGameMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update game scores and status (admin)
+ */
+export const useAdminUpdateGame = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateGame>>, TError,{gameId: number;data: BodyType<GameEditInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminUpdateGame>>,
+        TError,
+        {gameId: number;data: BodyType<GameEditInput>},
+        TContext
+      > => {
+      return useMutation(getAdminUpdateGameMutationOptions(options));
+    }
+
+export const getAdminDeleteGameUrl = (gameId: number,) => {
+
+
+
+
+  return `/api/admin/games/${gameId}`
+}
+
+/**
+ * @summary Delete a game and all its player logs (admin)
+ */
+export const adminDeleteGame = async (gameId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getAdminDeleteGameUrl(gameId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getAdminDeleteGameMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteGame>>, TError,{gameId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminDeleteGame>>, TError,{gameId: number}, TContext> => {
+
+const mutationKey = ['adminDeleteGame'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminDeleteGame>>, {gameId: number}> = (props) => {
+          const {gameId} = props ?? {};
+
+          return  adminDeleteGame(gameId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminDeleteGameMutationResult = NonNullable<Awaited<ReturnType<typeof adminDeleteGame>>>
+
+    export type AdminDeleteGameMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Delete a game and all its player logs (admin)
+ */
+export const useAdminDeleteGame = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteGame>>, TError,{gameId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminDeleteGame>>,
+        TError,
+        {gameId: number},
+        TContext
+      > => {
+      return useMutation(getAdminDeleteGameMutationOptions(options));
+    }
+
+export const getAdminGetGameLogsUrl = (gameId: number,) => {
+
+
+
+
+  return `/api/admin/games/${gameId}/logs`
+}
+
+/**
+ * @summary Get all player logs for a game (admin)
+ */
+export const adminGetGameLogs = async (gameId: number, options?: RequestInit): Promise<AdminGameLog[]> => {
+
+  return customFetch<AdminGameLog[]>(getAdminGetGameLogsUrl(gameId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminGetGameLogsQueryKey = (gameId: number,) => {
+    return [
+    `/api/admin/games/${gameId}/logs`
+    ] as const;
+    }
+
+
+export const getAdminGetGameLogsQueryOptions = <TData = Awaited<ReturnType<typeof adminGetGameLogs>>, TError = ErrorType<unknown>>(gameId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminGetGameLogs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminGetGameLogsQueryKey(gameId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetGameLogs>>> = ({ signal }) => adminGetGameLogs(gameId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(gameId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminGetGameLogs>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type AdminGetGameLogsQueryResult = NonNullable<Awaited<ReturnType<typeof adminGetGameLogs>>>
+export type AdminGetGameLogsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get all player logs for a game (admin)
+ */
+
+export function useAdminGetGameLogs<TData = Awaited<ReturnType<typeof adminGetGameLogs>>, TError = ErrorType<unknown>>(
+ gameId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminGetGameLogs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getAdminGetGameLogsQueryOptions(gameId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getAdminUpdateGameLogUrl = (logId: number,) => {
+
+
+
+
+  return `/api/admin/game-logs/${logId}`
+}
+
+/**
+ * @summary Update a single player game log (admin)
+ */
+export const adminUpdateGameLog = async (logId: number,
+    gameLogEditInput: GameLogEditInput, options?: RequestInit): Promise<AdminGameLog> => {
+
+  return customFetch<AdminGameLog>(getAdminUpdateGameLogUrl(logId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      gameLogEditInput,)
+  }
+);}
+
+
+
+
+export const getAdminUpdateGameLogMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateGameLog>>, TError,{logId: number;data: BodyType<GameLogEditInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminUpdateGameLog>>, TError,{logId: number;data: BodyType<GameLogEditInput>}, TContext> => {
+
+const mutationKey = ['adminUpdateGameLog'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminUpdateGameLog>>, {logId: number;data: BodyType<GameLogEditInput>}> = (props) => {
+          const {logId,data} = props ?? {};
+
+          return  adminUpdateGameLog(logId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminUpdateGameLogMutationResult = NonNullable<Awaited<ReturnType<typeof adminUpdateGameLog>>>
+    export type AdminUpdateGameLogMutationBody = BodyType<GameLogEditInput>
+    export type AdminUpdateGameLogMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update a single player game log (admin)
+ */
+export const useAdminUpdateGameLog = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateGameLog>>, TError,{logId: number;data: BodyType<GameLogEditInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminUpdateGameLog>>,
+        TError,
+        {logId: number;data: BodyType<GameLogEditInput>},
+        TContext
+      > => {
+      return useMutation(getAdminUpdateGameLogMutationOptions(options));
+    }
+
+export const getAdminDeleteGameLogUrl = (logId: number,) => {
+
+
+
+
+  return `/api/admin/game-logs/${logId}`
+}
+
+/**
+ * @summary Delete a player game log (admin)
+ */
+export const adminDeleteGameLog = async (logId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getAdminDeleteGameLogUrl(logId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getAdminDeleteGameLogMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteGameLog>>, TError,{logId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminDeleteGameLog>>, TError,{logId: number}, TContext> => {
+
+const mutationKey = ['adminDeleteGameLog'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminDeleteGameLog>>, {logId: number}> = (props) => {
+          const {logId} = props ?? {};
+
+          return  adminDeleteGameLog(logId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminDeleteGameLogMutationResult = NonNullable<Awaited<ReturnType<typeof adminDeleteGameLog>>>
+
+    export type AdminDeleteGameLogMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Delete a player game log (admin)
+ */
+export const useAdminDeleteGameLog = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteGameLog>>, TError,{logId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminDeleteGameLog>>,
+        TError,
+        {logId: number},
+        TContext
+      > => {
+      return useMutation(getAdminDeleteGameLogMutationOptions(options));
     }
 
 export const getPredictTeamMatchupUrl = () => {
