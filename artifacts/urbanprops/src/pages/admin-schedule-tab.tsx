@@ -30,8 +30,8 @@ const TEAMS_BY_SPORT: Record<string, string[]> = {
   WNBA: [
     "Atlanta Dream", "Chicago Sky", "Connecticut Sun", "Dallas Wings",
     "Golden State Valkyries", "Indiana Fever", "Las Vegas Aces", "Los Angeles Sparks",
-    "Minnesota Lynx", "New York Liberty", "Phoenix Mercury", "Seattle Storm",
-    "Washington Mystics",
+    "Minnesota Lynx", "New York Liberty", "Phoenix Mercury", "Portland Fire",
+    "Seattle Storm", "Toronto Tempo", "Washington Mystics",
   ],
   NFL: [
     "Arizona Cardinals", "Atlanta Falcons", "Baltimore Ravens", "Buffalo Bills",
