@@ -16,6 +16,68 @@ import {
 
 const SPORTS = ["NBA", "NFL", "MLB", "WNBA"] as const;
 
+const TEAMS_BY_SPORT: Record<string, string[]> = {
+  NBA: [
+    "Atlanta Hawks", "Boston Celtics", "Brooklyn Nets", "Charlotte Hornets",
+    "Chicago Bulls", "Cleveland Cavaliers", "Dallas Mavericks", "Denver Nuggets",
+    "Detroit Pistons", "Golden State Warriors", "Houston Rockets", "Indiana Pacers",
+    "Los Angeles Clippers", "Los Angeles Lakers", "Memphis Grizzlies", "Miami Heat",
+    "Milwaukee Bucks", "Minnesota Timberwolves", "New Orleans Pelicans", "New York Knicks",
+    "Oklahoma City Thunder", "Orlando Magic", "Philadelphia 76ers", "Phoenix Suns",
+    "Portland Trail Blazers", "Sacramento Kings", "San Antonio Spurs", "Toronto Raptors",
+    "Utah Jazz", "Washington Wizards",
+  ],
+  WNBA: [
+    "Atlanta Dream", "Chicago Sky", "Connecticut Sun", "Dallas Wings",
+    "Golden State Valkyries", "Indiana Fever", "Las Vegas Aces", "Los Angeles Sparks",
+    "Minnesota Lynx", "New York Liberty", "Phoenix Mercury", "Seattle Storm",
+    "Washington Mystics",
+  ],
+  NFL: [
+    "Arizona Cardinals", "Atlanta Falcons", "Baltimore Ravens", "Buffalo Bills",
+    "Carolina Panthers", "Chicago Bears", "Cincinnati Bengals", "Cleveland Browns",
+    "Dallas Cowboys", "Denver Broncos", "Detroit Lions", "Green Bay Packers",
+    "Houston Texans", "Indianapolis Colts", "Jacksonville Jaguars", "Kansas City Chiefs",
+    "Las Vegas Raiders", "Los Angeles Chargers", "Los Angeles Rams", "Miami Dolphins",
+    "Minnesota Vikings", "New England Patriots", "New Orleans Saints", "New York Giants",
+    "New York Jets", "Philadelphia Eagles", "Pittsburgh Steelers", "San Francisco 49ers",
+    "Seattle Seahawks", "Tampa Bay Buccaneers", "Tennessee Titans", "Washington Commanders",
+  ],
+  MLB: [
+    "Arizona Diamondbacks", "Atlanta Braves", "Baltimore Orioles", "Boston Red Sox",
+    "Chicago Cubs", "Chicago White Sox", "Cincinnati Reds", "Cleveland Guardians",
+    "Colorado Rockies", "Detroit Tigers", "Houston Astros", "Kansas City Royals",
+    "Los Angeles Angels", "Los Angeles Dodgers", "Miami Marlins", "Milwaukee Brewers",
+    "Minnesota Twins", "New York Mets", "New York Yankees", "Oakland Athletics",
+    "Philadelphia Phillies", "Pittsburgh Pirates", "San Diego Padres", "San Francisco Giants",
+    "Seattle Mariners", "St. Louis Cardinals", "Tampa Bay Rays", "Texas Rangers",
+    "Toronto Blue Jays", "Washington Nationals",
+  ],
+};
+
+function TeamSelect({
+  sport, value, onChange, label,
+}: { sport: string; value: string; onChange: (v: string) => void; label: string }) {
+  const teams = TEAMS_BY_SPORT[sport.toUpperCase()] ?? [];
+  const options = teams.includes(value) ? teams : [value, ...teams].filter(Boolean);
+
+  return (
+    <div className="space-y-1">
+      <label className="text-xs text-muted-foreground">{label}</label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger className="h-8 text-sm w-full">
+          <SelectValue placeholder="Select team…" />
+        </SelectTrigger>
+        <SelectContent className="max-h-60">
+          {options.map(t => (
+            <SelectItem key={t} value={t}>{t}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 function num(v: string): number | null {
   const n = parseFloat(v);
   return isNaN(n) ? null : n;
@@ -103,14 +165,8 @@ function EditGameModal({ game, onClose }: { game: Game; onClose: () => void }) {
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="w-5 h-5" /></button>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <label className="text-xs text-muted-foreground">Home Team</label>
-            <Input value={homeTeam} onChange={e => setHomeTeam(e.target.value)} className="h-8 text-sm" />
-          </div>
-          <div className="space-y-1">
-            <label className="text-xs text-muted-foreground">Away Team</label>
-            <Input value={awayTeam} onChange={e => setAwayTeam(e.target.value)} className="h-8 text-sm" />
-          </div>
+          <TeamSelect sport={game.sport} value={homeTeam} onChange={setHomeTeam} label="Home Team" />
+          <TeamSelect sport={game.sport} value={awayTeam} onChange={setAwayTeam} label="Away Team" />
           <div className="space-y-1">
             <label className="text-xs text-muted-foreground">Home Score</label>
             <Input type="number" value={homeScore} onChange={e => setHomeScore(e.target.value)} className="h-8 text-sm" placeholder="—" />
