@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   useAdminListGames, useAdminUpdateGame, useAdminDeleteGame,
   useAdminGetGameLogs, useAdminUpdateGameLog, useAdminDeleteGameLog,
+  getAdminListGamesQueryKey, getAdminGetGameLogsQueryKey,
   type Game, type AdminGameLog,
 } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
@@ -140,21 +141,26 @@ function EditGameModal({ game, onClose }: { game: Game; onClose: () => void }) {
   const [completed,  setCompleted]  = useState(game.isCompleted);
 
   const save = async () => {
-    await update.mutateAsync({
-      gameId: game.id,
-      data: {
-        homeTeam,
-        awayTeam,
-        homeScore: homeScore !== "" ? parseInt(homeScore, 10) : null,
-        awayScore: awayScore !== "" ? parseInt(awayScore, 10) : null,
-        date,
-        status: status || null,
-        isCompleted: completed,
-      },
-    });
-    toast({ title: "Game updated" });
-    await qc.invalidateQueries({ queryKey: ["adminListGames"] });
-    onClose();
+    try {
+      await update.mutateAsync({
+        gameId: game.id,
+        data: {
+          homeTeam,
+          awayTeam,
+          homeScore: homeScore !== "" ? parseInt(homeScore, 10) : null,
+          awayScore: awayScore !== "" ? parseInt(awayScore, 10) : null,
+          date,
+          status: status || null,
+          isCompleted: completed,
+        },
+      });
+      toast({ title: "Game updated" });
+      await qc.invalidateQueries({ queryKey: getAdminListGamesQueryKey() });
+      onClose();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to update game";
+      toast({ title: "Error", description: msg, variant: "destructive" });
+    }
   };
 
   return (
@@ -219,12 +225,17 @@ function EditLogRow({
   });
 
   const save = async () => {
-    const data: Record<string, number | null> = {};
-    for (const c of cols) data[c.key] = num(vals[c.key]);
-    await update.mutateAsync({ logId: log.id, data: data as any });
-    toast({ title: "Log updated" });
-    await qc.invalidateQueries({ queryKey: ["adminGetGameLogs"] });
-    onDone();
+    try {
+      const data: Record<string, number | null> = {};
+      for (const c of cols) data[c.key] = num(vals[c.key]);
+      await update.mutateAsync({ logId: log.id, data: data as any });
+      toast({ title: "Log updated" });
+      await qc.invalidateQueries({ queryKey: getAdminGetGameLogsQueryKey(log.gameId) });
+      onDone();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to update log";
+      toast({ title: "Error", description: msg, variant: "destructive" });
+    }
   };
 
   return (
@@ -269,9 +280,14 @@ function BoxscoreModal({ game, onClose }: { game: Game; onClose: () => void }) {
 
   const handleDelete = async (logId: number, name: string) => {
     if (!confirm(`Delete log for ${name}?`)) return;
-    await delLog.mutateAsync({ logId });
-    toast({ title: `Log for ${name} deleted` });
-    await qc.invalidateQueries({ queryKey: ["adminGetGameLogs"] });
+    try {
+      await delLog.mutateAsync({ logId });
+      toast({ title: `Log for ${name} deleted` });
+      await qc.invalidateQueries({ queryKey: getAdminGetGameLogsQueryKey(game.id) });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to delete log";
+      toast({ title: "Error", description: msg, variant: "destructive" });
+    }
   };
 
   return (
@@ -390,9 +406,14 @@ export function ScheduleTab() {
 
   const handleDelete = async (game: Game) => {
     if (!confirm(`Delete game: ${game.homeTeam} vs ${game.awayTeam} (${game.date}) and all its logs?`)) return;
-    await delGame.mutateAsync({ gameId: game.id });
-    toast({ title: "Game deleted" });
-    await qc.invalidateQueries({ queryKey: ["adminListGames"] });
+    try {
+      await delGame.mutateAsync({ gameId: game.id });
+      toast({ title: "Game deleted" });
+      await qc.invalidateQueries({ queryKey: getAdminListGamesQueryKey() });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to delete game";
+      toast({ title: "Error", description: msg, variant: "destructive" });
+    }
   };
 
   const load = () => {
