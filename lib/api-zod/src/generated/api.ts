@@ -1426,6 +1426,23 @@ export const AdminListGamesResponse = zod.array(AdminListGamesResponseItem)
 
 
 /**
+ * @summary Create a new game (admin)
+ */
+export const AdminCreateGameBody = zod.object({
+  "sport": zod.string(),
+  "date": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "homeScore": zod.number().nullish(),
+  "awayScore": zod.number().nullish(),
+  "isCompleted": zod.boolean().optional(),
+  "status": zod.string().nullish(),
+  "venue": zod.string().nullish(),
+  "startTime": zod.string().nullish()
+})
+
+
+/**
  * @summary Update game scores and status (admin)
  */
 export const AdminUpdateGameParams = zod.object({
@@ -1463,6 +1480,24 @@ export const AdminUpdateGameResponse = zod.object({
  */
 export const AdminDeleteGameParams = zod.object({
   "gameId": zod.coerce.number()
+})
+
+
+/**
+ * @summary Import CSV box score rows for a specific game by player name (admin)
+ */
+export const AdminImportGameBoxscoreParams = zod.object({
+  "gameId": zod.coerce.number()
+})
+
+export const AdminImportGameBoxscoreBody = zod.object({
+  "csvData": zod.string()
+})
+
+export const AdminImportGameBoxscoreResponse = zod.object({
+  "inserted": zod.number().optional(),
+  "errors": zod.number().optional(),
+  "messages": zod.array(zod.string()).optional()
 })
 
 

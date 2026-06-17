@@ -1,10 +1,11 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import {
   useAdminListUsers, useAdminUpdateUserTier,
   useAdminListLeagues, useAdminCreateLeague, useAdminDeleteLeague,
   useAdminListTeams, useAdminCreateTeam, useAdminDeleteTeam,
   useAdminCreatePlayer, useAdminDeletePlayer, useAdminUpdatePlayer,
-  useAdminImportPlayersCsv, useAdminImportBoxScoresCsv, useAdminImportScheduleCsv,
+  useAdminListGames, useAdminImportGameBoxscore,
+  useAdminImportPlayersCsv, useAdminImportScheduleCsv,
   useAdminRecalcProps, useRefreshOdds,
   useAdminAiSeedPreview, useAdminAiSeedCommit,
   useAdminGetDuplicatePlayers, useAdminMergePlayers,
@@ -596,17 +597,130 @@ function LiveImportTab() {
   );
 }
 
+// ─── Game-linked Boxscore Import (3-step) ─────────────────────────────────────
+const SPORT_CSV_HINTS: Record<string, string> = {
+  NBA:  "playerName,points,rebounds,assists,steals,blocks,turnovers,3pm,minutesPlayed",
+  WNBA: "playerName,points,rebounds,assists,steals,blocks,turnovers,3pm,minutesPlayed",
+  NFL:  "playerName,team,passingYards,passingTouchdowns,rushingYards,rushingTouchdowns,receivingYards,receptions,interceptions",
+  MLB:  "playerName,team,atBats,hits,homeRuns,rbi,strikeoutsAsPitcher",
+};
+
+function GameBoxscoreImportSection() {
+  const { toast } = useToast();
+  const [sport,      setSport]      = useState("NBA");
+  const [gameId,     setGameId]     = useState<string>("");
+  const [csvData,    setCsvData]    = useState("");
+  const [importErrs, setImportErrs] = useState<string[]>([]);
+
+  const { data: games = [], isLoading: loadingGames } = useAdminListGames(
+    { sport, limit: 200 },
+    { query: { enabled: true } as any }
+  );
+  const { mutateAsync: importBoxscore, isPending: importing } = useAdminImportGameBoxscore();
+
+  const selectedGame = (games as any[]).find((g: any) => String(g.id) === gameId);
+
+  const handleImport = async () => {
+    if (!gameId) { toast({ title: "Select a game first", variant: "destructive" }); return; }
+    if (!csvData.trim()) { toast({ title: "Paste CSV data first", variant: "destructive" }); return; }
+    setImportErrs([]);
+    try {
+      const result = await importBoxscore({ gameId: parseInt(gameId, 10), data: { csvData } }) as any;
+      toast({
+        title: `Imported ${result.inserted} row${result.inserted !== 1 ? "s" : ""}`,
+        description: result.errors ? `${result.errors} rows had errors — see details below` : undefined,
+        variant: result.errors ? "destructive" : "default",
+      });
+      if (result.messages?.length) setImportErrs(result.messages);
+    } catch (e: any) { toast({ title: "Import failed", description: e?.message, variant: "destructive" }); }
+  };
+
+  return (
+    <div className="bg-card border border-border rounded-xl p-4 space-y-4">
+      <h4 className="text-sm font-semibold text-foreground">Import Box Scores (by Game)</h4>
+
+      {/* Step 1 — Sport */}
+      <div className="space-y-1.5">
+        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Step 1 · Select sport</p>
+        <div className="flex gap-2">
+          {["NBA","WNBA","NFL","MLB"].map(s => (
+            <button
+              key={s}
+              onClick={() => { setSport(s); setGameId(""); }}
+              className={`px-3 py-1.5 rounded text-sm font-medium transition-colors ${
+                sport === s ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"
+              }`}
+            >{s}</button>
+          ))}
+        </div>
+      </div>
+
+      {/* Step 2 — Game */}
+      <div className="space-y-1.5">
+        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Step 2 · Select game</p>
+        {loadingGames ? (
+          <p className="text-xs text-muted-foreground">Loading games…</p>
+        ) : (
+          <Select value={gameId} onValueChange={setGameId}>
+            <SelectTrigger className="h-8 text-sm">
+              <SelectValue placeholder="Pick a game…" />
+            </SelectTrigger>
+            <SelectContent className="max-h-72">
+              {(games as any[]).length === 0 ? (
+                <div className="px-2 py-3 text-xs text-muted-foreground">No {sport} games found</div>
+              ) : (games as any[]).map((g: any) => (
+                <SelectItem key={g.id} value={String(g.id)}>
+                  {g.date} · {g.homeTeam} vs {g.awayTeam}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {selectedGame && (
+          <p className="text-xs text-muted-foreground">
+            {selectedGame.homeTeam} vs {selectedGame.awayTeam} — {selectedGame.date}
+            {selectedGame.isCompleted ? " ✓ completed" : " · upcoming"}
+          </p>
+        )}
+      </div>
+
+      {/* Step 3 — CSV */}
+      <div className="space-y-1.5">
+        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Step 3 · Paste CSV</p>
+        <p className="text-xs text-muted-foreground font-mono bg-muted/30 rounded px-2 py-1.5 break-all">{SPORT_CSV_HINTS[sport]}</p>
+        <Textarea
+          placeholder={`playerName,points,rebounds,…\nA'ja Wilson,30,12,3`}
+          value={csvData}
+          onChange={e => setCsvData(e.target.value)}
+          className="font-mono text-xs h-36 resize-none"
+        />
+      </div>
+
+      <Button onClick={handleImport} disabled={importing || !gameId} size="sm" className="gap-2">
+        <Upload className="w-4 h-4" />{importing ? "Importing…" : "Import Box Scores"}
+      </Button>
+
+      {importErrs.length > 0 && (
+        <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 space-y-1">
+          <p className="text-xs font-semibold text-destructive">Row errors ({importErrs.length})</p>
+          {importErrs.map((msg, i) => (
+            <p key={i} className="text-xs text-destructive/80 font-mono">{msg}</p>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── CSV Import Tab ───────────────────────────────────────────────────────────
 function ImportTab() {
   const { toast } = useToast();
   const [playersCsv, setPlayersCsv] = useState("");
-  const [boxScoresCsv, setBoxScoresCsv] = useState("");
   const [scheduleCsv, setScheduleCsv] = useState("");
   const [scheduleDefaultSport, setScheduleDefaultSport] = useState("");
   const [scheduleErrors, setScheduleErrors] = useState<string[]>([]);
   const [playerErrors, setPlayerErrors] = useState<string[]>([]);
   const { mutateAsync: importPlayers, isPending: importingPlayers } = useAdminImportPlayersCsv();
-  const { mutateAsync: importBoxScores, isPending: importingBoxScores } = useAdminImportBoxScoresCsv();
   const { mutateAsync: importSchedule, isPending: importingSchedule } = useAdminImportScheduleCsv();
 
   const handleImportPlayers = async () => {
@@ -616,14 +730,6 @@ function ImportTab() {
       const result = await importPlayers({ data: { csvData: playersCsv } }) as any;
       toast({ title: `Imported: ${result.inserted} players`, description: result.errors ? `${result.errors} rows had errors — see details below` : undefined, variant: result.errors ? "destructive" : "default" });
       if (result.messages?.length) setPlayerErrors(result.messages);
-    } catch (e: any) { toast({ title: "Import failed", description: e?.message, variant: "destructive" }); }
-  };
-
-  const handleImportBoxScores = async () => {
-    if (!boxScoresCsv.trim()) { toast({ title: "Paste CSV data first", variant: "destructive" }); return; }
-    try {
-      const result = await importBoxScores({ data: { csvData: boxScoresCsv } }) as any;
-      toast({ title: `Imported: ${result.inserted} box scores`, description: result.errors ? `${result.errors} rows had errors` : undefined, variant: result.errors ? "destructive" : "default" });
     } catch (e: any) { toast({ title: "Import failed", description: e?.message, variant: "destructive" }); }
   };
 
@@ -667,19 +773,7 @@ function ImportTab() {
         )}
       </div>
 
-      <div className="bg-card border border-border rounded-xl p-4 space-y-3">
-        <h4 className="text-sm font-semibold text-foreground">Import Box Scores (CSV)</h4>
-        <p className="text-xs text-muted-foreground">Required columns: playerId, gameDate, opponent · Optional: gameId, homeAway, points, rebounds, assists, steals, blocks, threes, turnovers, passingYards, rushingYards, receivingYards, receptions, hits, homeRuns, rbi, strikeouts</p>
-        <Textarea
-          placeholder={"playerId,gameDate,opponent,points,rebounds,assists\n1,2025-01-15,GSW,28,7,5"}
-          value={boxScoresCsv}
-          onChange={(e) => setBoxScoresCsv(e.target.value)}
-          className="font-mono text-xs h-36 resize-none"
-        />
-        <Button onClick={handleImportBoxScores} disabled={importingBoxScores} size="sm" className="gap-2">
-          <Upload className="w-4 h-4" />{importingBoxScores ? "Importing..." : "Import Box Scores"}
-        </Button>
-      </div>
+      <GameBoxscoreImportSection />
 
       <div className="bg-card border border-border rounded-xl p-4 space-y-3">
         <h4 className="text-sm font-semibold text-foreground">Import Schedule (CSV)</h4>
@@ -1547,6 +1641,29 @@ function ToolsTab() {
   );
 }
 
+// ─── Error Boundary ───────────────────────────────────────────────────────────
+interface EBState { error: Error | null }
+class AdminErrorBoundary extends React.Component<{ children: React.ReactNode }, EBState> {
+  state: EBState = { error: null };
+  static getDerivedStateFromError(error: Error): EBState { return { error }; }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-8 text-center space-y-3">
+          <AlertCircle className="w-10 h-10 text-destructive mx-auto" />
+          <p className="text-sm font-semibold text-destructive">Something went wrong in the admin panel</p>
+          <p className="text-xs text-muted-foreground font-mono break-all">{this.state.error.message}</p>
+          <button
+            onClick={() => this.setState({ error: null })}
+            className="text-xs text-primary underline underline-offset-2"
+          >Try again</button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 // ─── Admin Page ───────────────────────────────────────────────────────────────
 export default function AdminPanel() {
   const { tier, isLoading: roleLoading } = useMyRole();
@@ -1587,6 +1704,7 @@ export default function AdminPanel() {
         </div>
 
         {/* Content */}
+        <AdminErrorBoundary>
         <div>
           {activeTab === "live-import" && <LiveImportTab />}
           {activeTab === "schedule"    && <ScheduleTab />}
@@ -1600,6 +1718,7 @@ export default function AdminPanel() {
           {activeTab === "import" && <ImportTab />}
           {activeTab === "tools" && <ToolsTab />}
         </div>
+        </AdminErrorBoundary>
       </div>
     </TierGate>
   );

@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   useAdminListGames, useAdminUpdateGame, useAdminDeleteGame,
   useAdminGetGameLogs, useAdminUpdateGameLog, useAdminDeleteGameLog,
+  useAdminCreateGame,
   getAdminListGamesQueryKey, getAdminGetGameLogsQueryKey,
   type Game, type AdminGameLog,
 } from "@workspace/api-client-react";
@@ -12,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import {
-  Pencil, Trash2, CalendarDays, RefreshCw, CheckCircle2, X, Loader2, ClipboardList,
+  Pencil, Trash2, CalendarDays, RefreshCw, CheckCircle2, X, Loader2, ClipboardList, Plus,
 } from "lucide-react";
 
 const SPORTS = ["NBA", "NFL", "MLB", "WNBA"] as const;
@@ -384,6 +385,108 @@ function BoxscoreModal({ game, onClose }: { game: Game; onClose: () => void }) {
   );
 }
 
+// ─── Add Game Modal ───────────────────────────────────────────────────────────
+function AddGameModal({ onClose }: { onClose: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const create = useAdminCreateGame();
+
+  const [sport,      setSport]      = useState<string>("NBA");
+  const [date,       setDate]       = useState("");
+  const [homeTeam,   setHomeTeam]   = useState("");
+  const [awayTeam,   setAwayTeam]   = useState("");
+  const [homeScore,  setHomeScore]  = useState("");
+  const [awayScore,  setAwayScore]  = useState("");
+  const [status,     setStatus]     = useState("");
+  const [completed,  setCompleted]  = useState(false);
+  const [venue,      setVenue]      = useState("");
+
+  const save = async () => {
+    if (!date || !homeTeam || !awayTeam) {
+      toast({ title: "Date, Home Team, and Away Team are required", variant: "destructive" });
+      return;
+    }
+    try {
+      await create.mutateAsync({
+        data: {
+          sport,
+          date,
+          homeTeam,
+          awayTeam,
+          homeScore: homeScore !== "" ? parseInt(homeScore, 10) : null,
+          awayScore: awayScore !== "" ? parseInt(awayScore, 10) : null,
+          status:    status || null,
+          isCompleted: completed,
+          venue:     venue || null,
+        },
+      });
+      toast({ title: "Game created" });
+      await qc.invalidateQueries({ queryKey: getAdminListGamesQueryKey() });
+      onClose();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to create game";
+      toast({ title: "Error", description: msg, variant: "destructive" });
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+      <div className="bg-card border border-border rounded-xl p-6 w-full max-w-lg space-y-4 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold text-foreground">New Game</h2>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="w-5 h-5" /></button>
+        </div>
+        <div className="space-y-1">
+          <label className="text-xs text-muted-foreground">Sport</label>
+          <Select value={sport} onValueChange={setSport}>
+            <SelectTrigger className="h-8 text-sm w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SPORTS.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <TeamSelect sport={sport} value={homeTeam} onChange={setHomeTeam} label="Home Team" />
+          <TeamSelect sport={sport} value={awayTeam} onChange={setAwayTeam} label="Away Team" />
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground">Date</label>
+            <Input type="date" value={date} onChange={e => setDate(e.target.value)} className="h-8 text-sm" />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground">Status <span className="opacity-60">(optional)</span></label>
+            <Input value={status} onChange={e => setStatus(e.target.value)} className="h-8 text-sm" placeholder="scheduled / final" />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground">Home Score <span className="opacity-60">(optional)</span></label>
+            <Input type="number" value={homeScore} onChange={e => setHomeScore(e.target.value)} className="h-8 text-sm" placeholder="—" />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground">Away Score <span className="opacity-60">(optional)</span></label>
+            <Input type="number" value={awayScore} onChange={e => setAwayScore(e.target.value)} className="h-8 text-sm" placeholder="—" />
+          </div>
+        </div>
+        <div className="space-y-1">
+          <label className="text-xs text-muted-foreground">Venue <span className="opacity-60">(optional)</span></label>
+          <Input value={venue} onChange={e => setVenue(e.target.value)} className="h-8 text-sm" placeholder="Arena or stadium name" />
+        </div>
+        <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
+          <input type="checkbox" checked={completed} onChange={e => setCompleted(e.target.checked)} className="w-4 h-4 accent-primary" />
+          <span className="text-foreground">Mark as completed</span>
+        </label>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
+          <Button size="sm" onClick={save} disabled={create.isPending}>
+            {create.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Plus className="w-4 h-4 mr-1" />}
+            Create Game
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Schedule Tab (main) ──────────────────────────────────────────────────────
 export function ScheduleTab() {
   const { toast } = useToast();
@@ -401,6 +504,7 @@ export function ScheduleTab() {
   );
 
   const delGame  = useAdminDeleteGame();
+  const [addingGame,    setAddingGame]    = useState(false);
   const [editGame,      setEditGame]      = useState<Game | null>(null);
   const [boxscoreGame,  setBoxscoreGame]  = useState<Game | null>(null);
 
@@ -447,6 +551,10 @@ export function ScheduleTab() {
         <Button size="sm" onClick={load} className="h-8">
           {isLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <RefreshCw className="w-4 h-4 mr-2" />}
           Load Games
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => setAddingGame(true)} className="h-8 gap-1.5 ml-auto">
+          <Plus className="w-4 h-4" />
+          New Game
         </Button>
       </div>
 
@@ -539,6 +647,7 @@ export function ScheduleTab() {
       )}
 
       {/* Modals */}
+      {addingGame   && <AddGameModal                       onClose={() => setAddingGame(false)} />}
       {editGame     && <EditGameModal  game={editGame}     onClose={() => setEditGame(null)} />}
       {boxscoreGame && <BoxscoreModal  game={boxscoreGame} onClose={() => setBoxscoreGame(null)} />}
     </div>

@@ -1041,6 +1041,23 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Game"
+    post:
+      operationId: adminCreateGame
+      tags: [admin]
+      summary: Create a new game (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GameCreateInput"
+      responses:
+        "201":
+          description: Created game
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Game"
 
   /admin/games/{gameId}:
     patch:
@@ -1077,6 +1094,30 @@ paths:
       responses:
         "204":
           description: Deleted
+
+  /admin/games/{gameId}/import-boxscore:
+    post:
+      operationId: adminImportGameBoxscore
+      tags: [admin]
+      summary: Import CSV box score rows for a specific game by player name (admin)
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BoxscoreImportInput"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoxscoreImportResult"
 
   /admin/games/{gameId}/logs:
     get:
@@ -2685,6 +2726,50 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Player"
+
+    GameCreateInput:
+      type: object
+      required: [sport, date, homeTeam, awayTeam]
+      properties:
+        sport:
+          type: string
+        date:
+          type: string
+        homeTeam:
+          type: string
+        awayTeam:
+          type: string
+        homeScore:
+          type: ["integer", "null"]
+        awayScore:
+          type: ["integer", "null"]
+        isCompleted:
+          type: boolean
+        status:
+          type: ["string", "null"]
+        venue:
+          type: ["string", "null"]
+        startTime:
+          type: ["string", "null"]
+
+    BoxscoreImportInput:
+      type: object
+      required: [csvData]
+      properties:
+        csvData:
+          type: string
+
+    BoxscoreImportResult:
+      type: object
+      properties:
+        inserted:
+          type: integer
+        errors:
+          type: integer
+        messages:
+          type: array
+          items:
+            type: string
 
     GameEditInput:
       type: object

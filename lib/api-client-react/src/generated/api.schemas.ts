@@ -826,6 +826,34 @@ export interface TeamDetailResult {
   injuredPlayers?: Player[];
 }
 
+export interface GameCreateInput {
+  sport: string;
+  date: string;
+  homeTeam: string;
+  awayTeam: string;
+  /** @nullable */
+  homeScore?: number | null;
+  /** @nullable */
+  awayScore?: number | null;
+  isCompleted?: boolean;
+  /** @nullable */
+  status?: string | null;
+  /** @nullable */
+  venue?: string | null;
+  /** @nullable */
+  startTime?: string | null;
+}
+
+export interface BoxscoreImportInput {
+  csvData: string;
+}
+
+export interface BoxscoreImportResult {
+  inserted?: number;
+  errors?: number;
+  messages?: string[];
+}
+
 export interface GameEditInput {
   homeTeam?: string;
   awayTeam?: string;

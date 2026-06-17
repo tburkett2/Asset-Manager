@@ -32,6 +32,8 @@ import type {
   BoxScoreImportOptions,
   BoxScoreInput,
   BoxScoreResult,
+  BoxscoreImportInput,
+  BoxscoreImportResult,
   CapturePaypalOrder200,
   CreateBetInput,
   CreatePaypalOrder200,
@@ -44,6 +46,7 @@ import type {
   EspnRosterPreviewData,
   EspnRosterPreviewInput,
   Game,
+  GameCreateInput,
   GameEditInput,
   GameLogEditInput,
   GetHotPlayersParams,
@@ -4010,6 +4013,77 @@ export function useAdminListGames<TData = Awaited<ReturnType<typeof adminListGam
 
 
 
+export const getAdminCreateGameUrl = () => {
+
+
+
+
+  return `/api/admin/games`
+}
+
+/**
+ * @summary Create a new game (admin)
+ */
+export const adminCreateGame = async (gameCreateInput: GameCreateInput, options?: RequestInit): Promise<Game> => {
+
+  return customFetch<Game>(getAdminCreateGameUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      gameCreateInput,)
+  }
+);}
+
+
+
+
+export const getAdminCreateGameMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminCreateGame>>, TError,{data: BodyType<GameCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminCreateGame>>, TError,{data: BodyType<GameCreateInput>}, TContext> => {
+
+const mutationKey = ['adminCreateGame'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminCreateGame>>, {data: BodyType<GameCreateInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminCreateGame(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminCreateGameMutationResult = NonNullable<Awaited<ReturnType<typeof adminCreateGame>>>
+    export type AdminCreateGameMutationBody = BodyType<GameCreateInput>
+    export type AdminCreateGameMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a new game (admin)
+ */
+export const useAdminCreateGame = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminCreateGame>>, TError,{data: BodyType<GameCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminCreateGame>>,
+        TError,
+        {data: BodyType<GameCreateInput>},
+        TContext
+      > => {
+      return useMutation(getAdminCreateGameMutationOptions(options));
+    }
+
 export const getAdminUpdateGameUrl = (gameId: number,) => {
 
 
@@ -4150,6 +4224,78 @@ export const useAdminDeleteGame = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAdminDeleteGameMutationOptions(options));
+    }
+
+export const getAdminImportGameBoxscoreUrl = (gameId: number,) => {
+
+
+
+
+  return `/api/admin/games/${gameId}/import-boxscore`
+}
+
+/**
+ * @summary Import CSV box score rows for a specific game by player name (admin)
+ */
+export const adminImportGameBoxscore = async (gameId: number,
+    boxscoreImportInput: BoxscoreImportInput, options?: RequestInit): Promise<BoxscoreImportResult> => {
+
+  return customFetch<BoxscoreImportResult>(getAdminImportGameBoxscoreUrl(gameId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      boxscoreImportInput,)
+  }
+);}
+
+
+
+
+export const getAdminImportGameBoxscoreMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminImportGameBoxscore>>, TError,{gameId: number;data: BodyType<BoxscoreImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminImportGameBoxscore>>, TError,{gameId: number;data: BodyType<BoxscoreImportInput>}, TContext> => {
+
+const mutationKey = ['adminImportGameBoxscore'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminImportGameBoxscore>>, {gameId: number;data: BodyType<BoxscoreImportInput>}> = (props) => {
+          const {gameId,data} = props ?? {};
+
+          return  adminImportGameBoxscore(gameId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminImportGameBoxscoreMutationResult = NonNullable<Awaited<ReturnType<typeof adminImportGameBoxscore>>>
+    export type AdminImportGameBoxscoreMutationBody = BodyType<BoxscoreImportInput>
+    export type AdminImportGameBoxscoreMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Import CSV box score rows for a specific game by player name (admin)
+ */
+export const useAdminImportGameBoxscore = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminImportGameBoxscore>>, TError,{gameId: number;data: BodyType<BoxscoreImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminImportGameBoxscore>>,
+        TError,
+        {gameId: number;data: BodyType<BoxscoreImportInput>},
+        TContext
+      > => {
+      return useMutation(getAdminImportGameBoxscoreMutationOptions(options));
     }
 
 export const getAdminGetGameLogsUrl = (gameId: number,) => {
