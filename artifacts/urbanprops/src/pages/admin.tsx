@@ -660,15 +660,15 @@ function GameBoxscoreImportSection() {
         <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Step 2 · Select game</p>
         {loadingGames ? (
           <p className="text-xs text-muted-foreground">Loading games…</p>
+        ) : (games as any[]).length === 0 ? (
+          <p className="text-xs text-muted-foreground italic">No {sport} games found. Add games in the Schedule tab first.</p>
         ) : (
           <Select value={gameId} onValueChange={setGameId}>
             <SelectTrigger className="h-8 text-sm">
               <SelectValue placeholder="Pick a game…" />
             </SelectTrigger>
             <SelectContent className="max-h-72">
-              {(games as any[]).length === 0 ? (
-                <div className="px-2 py-3 text-xs text-muted-foreground">No {sport} games found</div>
-              ) : (games as any[]).map((g: any) => (
+              {(games as any[]).map((g: any) => (
                 <SelectItem key={g.id} value={String(g.id)}>
                   {g.date} · {g.homeTeam} vs {g.awayTeam}
                 </SelectItem>
