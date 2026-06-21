@@ -217,13 +217,16 @@ function GameCard({ game }: { game: {
 export default function Schedule() {
   const [sport, setSport] = useState<Sport>("All");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
-  const [dateFilter, setDateFilter] = useState<string>("");
+  const [dateFrom, setDateFrom] = useState<string>("");
+  const [dateTo, setDateTo] = useState<string>("");
+
+  const hasDateFilter = dateFrom || dateTo;
 
   const { data: games, isLoading } = useListGames({
     sport: sport !== "All" ? sport : undefined,
-    dateFrom: dateFilter || undefined,
-    dateTo: dateFilter || undefined,
-    limit: dateFilter ? 500 : 300,
+    dateFrom: dateFrom || undefined,
+    dateTo: dateTo || undefined,
+    limit: hasDateFilter ? 500 : 300,
   });
 
   const filtered = (games ?? []).filter((g) => {
@@ -267,29 +270,39 @@ export default function Schedule() {
         ))}
       </div>
 
-      {/* Date picker */}
-      <div className="flex items-center gap-2">
-        <div className="relative">
-          <Calendar className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
-          <input
-            type="date"
-            value={dateFilter}
-            onChange={(e) => setDateFilter(e.target.value)}
-            className="pl-8 pr-3 py-1.5 rounded-md text-xs bg-muted border border-border text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-          />
+      {/* Date range picker */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs text-muted-foreground">From</span>
+          <div className="relative">
+            <Calendar className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="pl-8 pr-3 py-1.5 rounded-md text-xs bg-muted border border-border text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          </div>
         </div>
-        {dateFilter && (
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs text-muted-foreground">To</span>
+          <div className="relative">
+            <Calendar className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="pl-8 pr-3 py-1.5 rounded-md text-xs bg-muted border border-border text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          </div>
+        </div>
+        {hasDateFilter && (
           <button
-            onClick={() => setDateFilter("")}
+            onClick={() => { setDateFrom(""); setDateTo(""); }}
             className="px-2.5 py-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground bg-muted hover:bg-muted/80 transition-colors"
           >
             Clear
           </button>
-        )}
-        {dateFilter && (
-          <span className="text-xs text-muted-foreground">
-            Showing games for {new Date(dateFilter + "T12:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
-          </span>
         )}
       </div>
 
