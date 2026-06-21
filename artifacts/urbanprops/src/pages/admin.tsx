@@ -24,9 +24,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Shield, Users, Building2, Trophy, Upload, RefreshCw,
   Trash2, Plus, ChevronDown, Database, Activity, Sparkles, CheckCircle2, GitMerge,
-  Link, UserPlus, UserCheck, UserMinus, AlertCircle, CloudDownload, Loader2,
-  Image, Check, X, BarChart2, CalendarDays,
+  Link as LinkIcon, UserPlus, UserCheck, UserMinus, AlertCircle, CloudDownload, Loader2,
+  Image, Check, X, BarChart2, CalendarDays, ExternalLink,
 } from "lucide-react";
+import { Link } from "wouter";
 import { ScheduleTab } from "./admin-schedule-tab";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,7 +41,7 @@ const TABS: { key: AdminTab; label: string; icon: any }[] = [
   { key: "live-import", label: "Live Import", icon: CloudDownload },
   { key: "schedule",    label: "Schedule",    icon: CalendarDays },
   { key: "ai-seed", label: "AI Seed", icon: Sparkles },
-  { key: "espn-roster", label: "ESPN Roster", icon: Link },
+  { key: "espn-roster", label: "ESPN Roster", icon: LinkIcon },
   { key: "dedup", label: "Dedup", icon: GitMerge },
   { key: "users", label: "Users", icon: Users },
   { key: "players", label: "Players", icon: Activity },
@@ -270,7 +271,8 @@ function LeaguesTab() {
           {(leagues as any[]).map((l: any) => (
             <div key={l.id} className="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-muted/30 group">
               <div className="flex-1"><span className="text-sm font-medium text-foreground">{l.name}</span><span className="text-xs text-muted-foreground ml-2">{l.sport}</span></div>
-              <button onClick={() => handleDelete(l.id, l.name)} className="opacity-0 group-hover:opacity-100 text-rose-400 transition-all"><Trash2 className="w-4 h-4" /></button>
+              <Link href={`/standings?sport=${l.sport}`} className="opacity-0 group-hover:opacity-100 text-sky-400 transition-all flex items-center gap-1 text-xs"><ExternalLink className="w-3 h-3" />Standings</Link>
+              <button onClick={() => handleDelete(l.id, l.name)} className="opacity-0 group-hover:opacity-100 text-rose-400 transition-all ml-2"><Trash2 className="w-4 h-4" /></button>
             </div>
           ))}
           {leagues.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">No leagues yet</p>}
@@ -333,12 +335,19 @@ function TeamsTab() {
       </div>
       {isLoading ? <div className="h-32 bg-muted/30 rounded animate-pulse" /> : (
         <div className="space-y-1 max-h-72 overflow-y-auto">
-          {(teams as any[]).map((t: any) => (
-            <div key={t.id} className="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-muted/30 group">
-              <div className="flex-1"><span className="text-sm font-medium text-foreground">{t.name}</span><span className="text-xs text-muted-foreground ml-2">{t.city} · {t.sport} · {t.abbreviation}</span></div>
-              <button onClick={() => handleDelete(t.id, t.name)} className="opacity-0 group-hover:opacity-100 text-rose-400 transition-all"><Trash2 className="w-4 h-4" /></button>
-            </div>
-          ))}
+          {(teams as any[]).map((t: any) => {
+            const leagueSport = (leagues as any[]).find((l: any) => l.id === t.leagueId)?.sport ?? "NBA";
+            return (
+              <div key={t.id} className="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-muted/30 group">
+                <div className="flex-1">
+                  <span className="text-sm font-medium text-foreground">{t.name}</span>
+                  <span className="text-xs text-muted-foreground ml-2">{t.city ? `${t.city} · ` : ""}{leagueSport}{t.abbreviation ? ` · ${t.abbreviation}` : ""}</span>
+                </div>
+                <Link href={`/teams/${leagueSport}/${encodeURIComponent(t.name)}`} className="opacity-0 group-hover:opacity-100 text-sky-400 transition-all flex items-center gap-1 text-xs"><ExternalLink className="w-3 h-3" />Roster</Link>
+                <button onClick={() => handleDelete(t.id, t.name)} className="opacity-0 group-hover:opacity-100 text-rose-400 transition-all ml-2"><Trash2 className="w-4 h-4" /></button>
+              </div>
+            );
+          })}
           {teams.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">No teams yet</p>}
         </div>
       )}
@@ -1362,7 +1371,7 @@ function EspnRosterTab() {
       <div className="bg-card border border-border rounded-xl p-5 space-y-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-sky-500/20 flex items-center justify-center shrink-0">
-            <Link className="w-5 h-5 text-sky-400" />
+            <LinkIcon className="w-5 h-5 text-sky-400" />
           </div>
           <div>
             <h3 className="text-base font-semibold text-foreground">ESPN Roster Sync</h3>
@@ -1447,7 +1456,7 @@ function EspnRosterTab() {
             >
               {committing
                 ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Syncing…</>
-                : <><Link className="w-4 h-4" />Commit Roster Sync</>}
+                : <><LinkIcon className="w-4 h-4" />Commit Roster Sync</>}
             </Button>
           </div>
         )}
@@ -1540,7 +1549,7 @@ function EspnRosterTab() {
 
       {!preview && !previewing && (
         <div className="bg-card border border-dashed border-border/50 rounded-xl p-8 text-center space-y-2">
-          <Link className="w-8 h-8 text-sky-400/40 mx-auto" />
+          <LinkIcon className="w-8 h-8 text-sky-400/40 mx-auto" />
           <p className="text-sm text-muted-foreground">Example URLs:</p>
           <div className="space-y-1">
             {[
