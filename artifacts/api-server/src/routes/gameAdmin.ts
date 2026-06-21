@@ -133,30 +133,38 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
     return isNaN(f) ? null : f;
   };
 
-  // Resolve abbreviated name "K. Iriafen" → full DB name "Kayla Iriafen"
-  const resolvePlayer = async (rawName: string, sport: string) => {
-    // 1. Exact / full-name match first
+  // Resolve player name → DB record, always scoped to sport + team
+  // Team filter prevents cross-team false matches (e.g. "A. Wilson" ≠ "A'ja Wilson" on a different team)
+  const resolvePlayer = async (rawName: string, sport: string, rowTeam: string) => {
+    const teamCondition = rowTeam
+      ? ilike(playersTable.team, `%${rowTeam.trim()}%`)
+      : undefined;
+
+    const baseConditions = (extra?: ReturnType<typeof ilike>) =>
+      [
+        extra,
+        eq(playersTable.sport, sport),
+        eq(playersTable.activeStatus, true),
+        teamCondition,
+      ].filter(Boolean) as Parameters<typeof and>;
+
+    // 1. Exact / full-name match (with team)
     const [exact] = await db
       .select({ id: playersTable.id, team: playersTable.team, name: playersTable.name })
       .from(playersTable)
-      .where(and(ilike(playersTable.name, rawName.trim()), eq(playersTable.sport, sport), eq(playersTable.activeStatus, true)))
+      .where(and(...baseConditions(ilike(playersTable.name, rawName.trim()))))
       .limit(1);
     if (exact) return exact;
 
-    // 2. Abbreviated match: "K. Iriafen" → first initial + last name
-    const abbrevMatch = rawName.trim().match(/^([A-Z])\.\s+(.+)$/i);
+    // 2. Abbreviated match "K. Iriafen" → ILIKE 'K% Iriafen' scoped to same team
+    const abbrevMatch = rawName.trim().match(/^([A-Za-z])\.\s+(.+)$/);
     if (abbrevMatch) {
       const initial = abbrevMatch[1].toUpperCase();
       const lastName = abbrevMatch[2].trim();
-      // e.g. WHERE name ILIKE 'K% Iriafen'
       const [abbrev] = await db
         .select({ id: playersTable.id, team: playersTable.team, name: playersTable.name })
         .from(playersTable)
-        .where(and(
-          ilike(playersTable.name, `${initial}% ${lastName}`),
-          eq(playersTable.sport, sport),
-          eq(playersTable.activeStatus, true),
-        ))
+        .where(and(...baseConditions(ilike(playersTable.name, `${initial}% ${lastName}`))))
         .limit(1);
       if (abbrev) return abbrev;
     }
@@ -178,7 +186,7 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
       continue;
     }
 
-    const player = await resolvePlayer(rawName, game.sport);
+    const player = await resolvePlayer(rawName, game.sport, row["team"] || "");
 
     if (!player) {
       errors++;
