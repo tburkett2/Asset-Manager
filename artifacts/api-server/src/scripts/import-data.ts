@@ -44,13 +44,13 @@ async function run() {
     }
   });
 
-  // 3. Import box scores for all four sports (most recent 50 completed games each)
-  console.log("\n--- Importing box scores (last 50 games per sport) ---");
+  // 3. Import box scores for all four sports — full current-season coverage
+  console.log("\n--- Importing box scores (full current season) ---");
   const boxResults = await Promise.allSettled([
-    importMlbBoxScores(fromDate, 50),
-    importNbaBoxScores(fromDate, 50),
-    importWnbaBoxScores(fromDate, 50),
-    importNflBoxScores(fromDate, 50),
+    importMlbBoxScores(fromDate, 500),
+    importNbaBoxScores(fromDate, 500),
+    importWnbaBoxScores(fromDate, 500),
+    importNflBoxScores(fromDate, 500),
   ]);
   boxResults.forEach((r) => {
     if (r.status === "fulfilled") {

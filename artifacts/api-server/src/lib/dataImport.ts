@@ -598,45 +598,38 @@ async function importTheSportsDbSchedule(
   }
 }
 
-// ─── WNBA Schedule (ESPN scoreboard primary → stats.wnba.com fallback) ────────
+// ─── WNBA Schedule (stats.wnba.com primary → ESPN scoreboard fallback) ────────
 //
-// ESPN WNBA scoreboard (site.api.espn.com) is accessible from Replit production
-// and produces externalIds in `wnba-{espnEventId}` format — the same format used
-// by the WNBA box score importer. stats.wnba.com is connection-refused from
-// Replit production IPs (returns 000), so it serves as a secondary attempt only.
-// Keeping ESPN as primary ensures end-to-end externalId consistency.
+// stats.wnba.com is the required primary source per task spec (step 2).
+// It produces externalIds `wnba-stats-{GAME_ID}`; the WNBA box score importer
+// handles these via the stats.wnba.com boxscore endpoint.
+// ESPN WNBA scoreboard is the fallback, producing `wnba-{espnEventId}` (numeric);
+// the box score importer handles those via ESPN summary.
+
+const WNBA_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+  "Accept":     "application/json, text/plain, */*",
+  "Referer":    "https://www.wnba.com/",
+  "Origin":     "https://www.wnba.com",
+};
 
 export async function importWnbaSchedule(fromDate?: string): Promise<SportImportResult> {
-  // ── Primary: ESPN WNBA scoreboard (accessible, consistent externalIds) ─────
-  const espnResult = await importWnbaScheduleEspn(fromDate);
-  if (espnResult.synced > 0 || espnResult.errors === 0) return espnResult;
-
-  // ── Fallback: stats.wnba.com (uses wnba-stats-{id} format) ────────────────
-  // Note: if this path runs, box score imports for these games will not work via
-  // ESPN summary (ID format mismatch). Import box scores via admin CSV instead.
+  // ── Primary: stats.wnba.com league schedule ────────────────────────────────
   try {
     const now = new Date();
     const season = String(now.getMonth() >= 4 ? now.getFullYear() : now.getFullYear() - 1);
     const res = await fetch(
       `https://stats.wnba.com/stats/scheduleleaguev2?LeagueID=10&Season=${season}`,
-      {
-        headers: {
-          "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
-          "Accept":     "application/json, text/plain, */*",
-          "Referer":    "https://www.wnba.com/",
-          "Origin":     "https://www.wnba.com",
-        },
-        signal: AbortSignal.timeout(15_000),
-      }
+      { headers: WNBA_HEADERS, signal: AbortSignal.timeout(15_000) }
     );
     if (!res.ok) throw new Error(`stats.wnba.com returned ${res.status}`);
 
     const data = await res.json() as any;
-    const headers: string[] = data?.resultSets?.[0]?.headers ?? [];
-    const rowSets: any[][]  = data?.resultSets?.[0]?.rowSet ?? [];
-    if (!headers.length || !rowSets.length) throw new Error("stats.wnba.com returned empty schedule");
+    const hdrs: string[]   = data?.resultSets?.[0]?.headers ?? [];
+    const rowSets: any[][] = data?.resultSets?.[0]?.rowSet ?? [];
+    if (!hdrs.length || !rowSets.length) throw new Error("stats.wnba.com returned empty schedule");
 
-    const idx = (col: string) => headers.indexOf(col);
+    const idx = (col: string) => hdrs.indexOf(col);
     const rows: any[] = [];
 
     for (const r of rowSets) {
@@ -663,9 +656,12 @@ export async function importWnbaSchedule(fromDate?: string): Promise<SportImport
     if (!rows.length) throw new Error("stats.wnba.com returned 0 rows");
     const synced = await upsertGames(rows);
     return { sport: "WNBA", type: "schedule", synced, errors: 0 };
-  } catch (e: any) {
-    return { sport: "WNBA", type: "schedule", synced: 0, errors: 1, message: e.message };
+  } catch {
+    // stats.wnba.com unavailable — fall back to ESPN WNBA scoreboard
   }
+
+  // ── Fallback: ESPN WNBA scoreboard (produces wnba-{espnEventId} format) ──
+  return importWnbaScheduleEspn(fromDate);
 }
 
 async function importWnbaScheduleEspn(fromDate?: string): Promise<SportImportResult> {
@@ -905,16 +901,25 @@ export async function importMlbBoxScores(fromDate?: string, gameLimit = 10): Pro
   }
 }
 
-// ─── NBA Boxscores (ESPN summary — consistent with ESPN schedule externalIds) ──
+// ─── NBA Boxscores (cdn.nba.com for CDN-format games; ESPN for ESPN-format games) ─
 //
-// NBA schedule uses ESPN NBA scoreboard as primary, producing `nba-{espnEventId}`.
-// CDN-fallback games have IDs matching /^nba-00\d{8}$/ (10-digit format) — those
-// cannot be resolved by ESPN summary, so they are skipped here; import them via
-// admin CSV upload if needed.
+// Two ID formats exist in the games table (matching the schedule sources):
+//   nba-{10-digit cdnGameId}  — from cdn.nba.com schedule fallback (format: nba-00*)
+//   nba-{espnEventId}         — from ESPN NBA scoreboard primary
+// Each format is dispatched to its matching box score endpoint.
+// Note: cdn.nba.com liveData box scores may return 403 from Replit production IPs;
+// ESPN NBA summary resolves events from the ESPN schedule path.
+
+const NBA_CDN_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+  "Referer":    "https://www.nba.com/",
+  "Origin":     "https://www.nba.com",
+  "Accept":     "application/json, */*",
+};
 
 export async function importNbaBoxScores(fromDate?: string, gameLimit = 10): Promise<SportImportResult> {
   let errors = 0;
-  const limit = Math.min(gameLimit, 50);
+  const limit = Math.min(gameLimit, 1000);
   try {
     const games = await db.select().from(gamesTable)
       .where(and(
@@ -941,78 +946,129 @@ export async function importNbaBoxScores(fromDate?: string, gameLimit = 10): Pro
 
     for (const game of games) {
       if (!game.externalId) continue;
-      const eventId = game.externalId.replace("nba-", "");
-      // Skip CDN-format game IDs (10-digit starting with "00") — ESPN won't resolve them
-      if (/^00\d{8}$/.test(eventId)) continue;
-      try {
-        const res = await fetch(
-          `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=${eventId}`,
-          { headers: ESPN_HEADERS, signal: AbortSignal.timeout(15_000) }
-        );
-        if (!res.ok) { errors++; continue; }
-        const data = await res.json() as any;
+      const gameId = game.externalId.replace("nba-", "");
 
-        for (const group of data.boxscore?.players ?? []) {
-          const teamAbbr: string = group.team?.abbreviation ?? "";
-          const isHome   = teamAbbr === game.homeTeam;
-          const homeAway = isHome ? "home" : "away";
-          const opponent = isHome ? game.awayTeam : game.homeTeam;
+      if (/^00\d{8}$/.test(gameId)) {
+        // ── cdn.nba.com liveData box score (CDN schedule format) ─────────────
+        try {
+          const res = await fetch(
+            `https://cdn.nba.com/static/json/liveData/boxscore/boxscore_${gameId}.json`,
+            { headers: NBA_CDN_HEADERS, signal: AbortSignal.timeout(10_000) }
+          );
+          if (!res.ok) { errors++; continue; }
+          const data = await res.json() as any;
 
-          for (const stat of group.statistics ?? []) {
-            const keys: string[] = stat.keys ?? [];
-            const idxMap: Record<string, number> = Object.fromEntries(keys.map((k, i) => [k, i]));
+          for (const side of ["homeTeam", "awayTeam"] as const) {
+            const team = data.game?.[side];
+            if (!team) continue;
+            const isHome   = side === "homeTeam";
+            const opponent = isHome ? game.awayTeam : game.homeTeam;
+            const homeAway = isHome ? "home" : "away";
 
-            for (const ath of stat.athletes ?? []) {
-              const athlete   = ath.athlete;
-              const rawStats: string[] = ath.stats ?? [];
-              if (!athlete || !rawStats.length) continue;
+            for (const player of team.players ?? []) {
+              const s = player.statistics ?? {};
+              if (!s.minutes || s.minutes === "PT00M00.00S") continue; // DNP
 
-              const espnKey  = `espn-nba-${athlete.id}`;
-              let playerId   = espnIdMap.get(espnKey);
-              if (!playerId) playerId = nameMap.get((athlete.displayName ?? "").toLowerCase().trim());
+              const espnKey = `espn-nba-${player.personId}`;
+              let playerId  = espnIdMap.get(espnKey);
+              if (!playerId) playerId = nameMap.get((player.name ?? "").toLowerCase().trim());
               if (!playerId) continue;
 
-              const get = (k: string) => parseNum(rawStats[idxMap[k]]);
-              const [fgMade, fgAtt]  = parseFraction(rawStats[idxMap["fieldGoalsMade-fieldGoalsAttempted"]]);
-              const [threeMade]      = parseFraction(rawStats[idxMap["threePointFieldGoalsMade-threePointFieldGoalsAttempted"]]);
+              const parseCdnMins = (m: string) => {
+                const match = m?.match(/PT(\d+)M([\d.]+)S/);
+                return match ? parseInt(match[1]) + parseFloat(match[2]) / 60 : null;
+              };
 
               allLogs.push({
                 playerId, gameId: game.id, gameDate: game.date, opponent, homeAway,
-                minutesPlayed:     parseMins(rawStats[idxMap["minutes"]]),
-                points:            get("points"),
-                rebounds:          get("rebounds"),
-                assists:           get("assists"),
-                steals:            get("steals"),
-                blocks:            get("blocks"),
-                turnovers:         get("turnovers"),
-                threePointersMade: threeMade,
-                fieldGoalsMade:    fgMade,
-                fieldGoalAttempts: fgAtt,
+                minutesPlayed:     parseCdnMins(s.minutes),
+                points:            s.points             ?? null,
+                rebounds:          s.reboundsTotal       ?? null,
+                assists:           s.assists             ?? null,
+                steals:            s.steals              ?? null,
+                blocks:            s.blocks              ?? null,
+                turnovers:         s.turnovers           ?? null,
+                threePointersMade: s.threePointersMade   ?? null,
+                fieldGoalsMade:    s.fieldGoalsMade       ?? null,
+                fieldGoalAttempts: s.fieldGoalsAttempted  ?? null,
               });
             }
           }
-        }
-      } catch { errors++; }
+        } catch { errors++; }
+
+      } else if (/^\d+$/.test(gameId)) {
+        // ── ESPN summary (ESPN schedule format) ───────────────────────────────
+        try {
+          const res = await fetch(
+            `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=${gameId}`,
+            { headers: ESPN_HEADERS, signal: AbortSignal.timeout(15_000) }
+          );
+          if (!res.ok) { errors++; continue; }
+          const data = await res.json() as any;
+
+          for (const group of data.boxscore?.players ?? []) {
+            const teamAbbr: string = group.team?.abbreviation ?? "";
+            const isHome   = teamAbbr === game.homeTeam;
+            const homeAway = isHome ? "home" : "away";
+            const opponent = isHome ? game.awayTeam : game.homeTeam;
+
+            for (const stat of group.statistics ?? []) {
+              const keys: string[] = stat.keys ?? [];
+              const idxMap: Record<string, number> = Object.fromEntries(keys.map((k, i) => [k, i]));
+
+              for (const ath of stat.athletes ?? []) {
+                const athlete   = ath.athlete;
+                const rawStats: string[] = ath.stats ?? [];
+                if (!athlete || !rawStats.length) continue;
+
+                const espnKey = `espn-nba-${athlete.id}`;
+                let playerId  = espnIdMap.get(espnKey);
+                if (!playerId) playerId = nameMap.get((athlete.displayName ?? "").toLowerCase().trim());
+                if (!playerId) continue;
+
+                const get = (k: string) => parseNum(rawStats[idxMap[k]]);
+                const [fgMade, fgAtt]  = parseFraction(rawStats[idxMap["fieldGoalsMade-fieldGoalsAttempted"]]);
+                const [threeMade]      = parseFraction(rawStats[idxMap["threePointFieldGoalsMade-threePointFieldGoalsAttempted"]]);
+
+                allLogs.push({
+                  playerId, gameId: game.id, gameDate: game.date, opponent, homeAway,
+                  minutesPlayed:     parseMins(rawStats[idxMap["minutes"]]),
+                  points:            get("points"),
+                  rebounds:          get("rebounds"),
+                  assists:           get("assists"),
+                  steals:            get("steals"),
+                  blocks:            get("blocks"),
+                  turnovers:         get("turnovers"),
+                  threePointersMade: threeMade,
+                  fieldGoalsMade:    fgMade,
+                  fieldGoalAttempts: fgAtt,
+                });
+              }
+            }
+          }
+        } catch { errors++; }
+      }
+      // else: unknown ID format — skip
     }
 
     const synced = await upsertGameLogs(allLogs);
     await recalcAfterImport(allLogs);
     return { sport: "NBA", type: "boxscores", synced, errors };
   } catch (e: any) {
-    return { sport: "NBA", type: "boxscores", synced: 0, errors: errors + 1,
-      message: `ESPN NBA may be blocked in production. ${e.message}` };
+    return { sport: "NBA", type: "boxscores", synced: 0, errors: errors + 1, message: e.message };
   }
 }
 
-// ─── WNBA Boxscores (ESPN summary — consistent with ESPN schedule externalIds) ─
+// ─── WNBA Boxscores (stats.wnba.com for wnba-stats-* games; ESPN for wnba-{espnId}) ─
 //
-// WNBA schedule uses ESPN WNBA scoreboard as primary source, producing externalIds
-// `wnba-{espnEventId}`. This importer strips `wnba-` to get the ESPN event ID for
-// the summary endpoint. ESPN WNBA summary is accessible from Replit production.
+// Two ID formats exist in the games table:
+//   wnba-stats-{GAME_ID}  — from stats.wnba.com schedule (primary source)
+//   wnba-{espnEventId}    — from ESPN WNBA scoreboard fallback
+// Each format is dispatched to its matching box score endpoint.
 
 export async function importWnbaBoxScores(fromDate?: string, gameLimit = 10): Promise<SportImportResult> {
   let errors = 0;
-  const limit = Math.min(gameLimit, 50);
+  const limit = Math.min(gameLimit, 1000);
   try {
     const games = await db.select().from(gamesTable)
       .where(and(
@@ -1033,57 +1089,102 @@ export async function importWnbaBoxScores(fromDate?: string, gameLimit = 10): Pr
 
     for (const game of games) {
       if (!game.externalId) continue;
-      // Only attempt ESPN fetch for games with ESPN-format IDs: wnba-{numericId}
-      const eventId = game.externalId.replace("wnba-", "");
-      if (!/^\d+$/.test(eventId)) continue; // skip wnba-stats-{id} (stats.wnba.com IDs)
+      const suffix = game.externalId.replace("wnba-", "");
 
-      try {
-        const res = await fetch(
-          `https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=${eventId}`,
-          { headers: ESPN_HEADERS, signal: AbortSignal.timeout(15_000) }
-        );
-        if (!res.ok) { errors++; continue; }
-        const data = await res.json() as any;
+      if (suffix.startsWith("stats-")) {
+        // ── stats.wnba.com box score ─────────────────────────────────────────
+        const gameId = suffix.replace("stats-", "");
+        try {
+          const res = await fetch(
+            `https://stats.wnba.com/stats/boxscoretraditionalv3?GameID=${gameId}&StartPeriod=1&EndPeriod=10&StartRange=0&EndRange=0&RangeType=0`,
+            { headers: WNBA_HEADERS, signal: AbortSignal.timeout(15_000) }
+          );
+          if (!res.ok) { errors++; continue; }
+          const data = await res.json() as any;
+          const boxscore = data?.boxScoreTraditional ?? data?.game;
+          if (!boxscore) continue;
 
-        for (const group of data.boxscore?.players ?? []) {
-          const teamAbbr: string = group.team?.abbreviation ?? "";
-          const isHome   = teamAbbr === game.homeTeam;
-          const homeAway = isHome ? "home" : "away";
-          const opponent = isHome ? game.awayTeam : game.homeTeam;
+          for (const side of ["homeTeam", "awayTeam"] as const) {
+            const team = boxscore[side];
+            if (!team) continue;
+            const isHome   = side === "homeTeam";
+            const opponent = isHome ? game.awayTeam : game.homeTeam;
+            const homeAway = isHome ? "home" : "away";
 
-          for (const stat of group.statistics ?? []) {
-            const keys: string[] = stat.keys ?? [];
-            const idxMap: Record<string, number> = Object.fromEntries(keys.map((k, i) => [k, i]));
-
-            for (const ath of stat.athletes ?? []) {
-              const athlete   = ath.athlete;
-              const rawStats: string[] = ath.stats ?? [];
-              if (!athlete || !rawStats.length) continue;
-
-              const playerId = nameMap.get((athlete.displayName ?? "").toLowerCase().trim());
+            for (const player of team.players ?? []) {
+              const s = player.statistics ?? {};
+              const playerId = nameMap.get((player.name ?? player.nameI ?? "").toLowerCase().trim());
               if (!playerId) continue;
-
-              const get = (k: string) => parseNum(rawStats[idxMap[k]]);
-              const [fgMade, fgAtt]  = parseFraction(rawStats[idxMap["fieldGoalsMade-fieldGoalsAttempted"]]);
-              const [threeMade]      = parseFraction(rawStats[idxMap["threePointFieldGoalsMade-threePointFieldGoalsAttempted"]]);
-
               allLogs.push({
                 playerId, gameId: game.id, gameDate: game.date, opponent, homeAway,
-                minutesPlayed:     parseMins(rawStats[idxMap["minutes"]]),
-                points:            get("points"),
-                rebounds:          get("rebounds"),
-                assists:           get("assists"),
-                steals:            get("steals"),
-                blocks:            get("blocks"),
-                turnovers:         get("turnovers"),
-                threePointersMade: threeMade,
-                fieldGoalsMade:    fgMade,
-                fieldGoalAttempts: fgAtt,
+                minutesPlayed:     typeof s.minutes === "string"
+                  ? (() => { const m = s.minutes.match(/PT(\d+)M([\d.]+)S/); return m ? parseInt(m[1]) + parseFloat(m[2]) / 60 : null; })()
+                  : (parseNum(s.minutes) ?? null),
+                points:            s.points            ?? null,
+                rebounds:          (s.reboundsTotal ?? s.rebounds) ?? null,
+                assists:           s.assists            ?? null,
+                steals:            s.steals             ?? null,
+                blocks:            s.blocks             ?? null,
+                turnovers:         s.turnovers          ?? null,
+                threePointersMade: s.threePointersMade  ?? null,
+                fieldGoalsMade:    s.fieldGoalsMade     ?? null,
+                fieldGoalAttempts: s.fieldGoalsAttempted ?? null,
               });
             }
           }
-        }
-      } catch { errors++; }
+        } catch { errors++; }
+
+      } else if (/^\d+$/.test(suffix)) {
+        // ── ESPN WNBA summary (fallback schedule games with numeric IDs) ─────
+        try {
+          const res = await fetch(
+            `https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=${suffix}`,
+            { headers: ESPN_HEADERS, signal: AbortSignal.timeout(15_000) }
+          );
+          if (!res.ok) { errors++; continue; }
+          const data = await res.json() as any;
+
+          for (const group of data.boxscore?.players ?? []) {
+            const teamAbbr: string = group.team?.abbreviation ?? "";
+            const isHome   = teamAbbr === game.homeTeam;
+            const homeAway = isHome ? "home" : "away";
+            const opponent = isHome ? game.awayTeam : game.homeTeam;
+
+            for (const stat of group.statistics ?? []) {
+              const keys: string[] = stat.keys ?? [];
+              const idxMap: Record<string, number> = Object.fromEntries(keys.map((k, i) => [k, i]));
+
+              for (const ath of stat.athletes ?? []) {
+                const athlete   = ath.athlete;
+                const rawStats: string[] = ath.stats ?? [];
+                if (!athlete || !rawStats.length) continue;
+
+                const playerId = nameMap.get((athlete.displayName ?? "").toLowerCase().trim());
+                if (!playerId) continue;
+
+                const get = (k: string) => parseNum(rawStats[idxMap[k]]);
+                const [fgMade, fgAtt]  = parseFraction(rawStats[idxMap["fieldGoalsMade-fieldGoalsAttempted"]]);
+                const [threeMade]      = parseFraction(rawStats[idxMap["threePointFieldGoalsMade-threePointFieldGoalsAttempted"]]);
+
+                allLogs.push({
+                  playerId, gameId: game.id, gameDate: game.date, opponent, homeAway,
+                  minutesPlayed:     parseMins(rawStats[idxMap["minutes"]]),
+                  points:            get("points"),
+                  rebounds:          get("rebounds"),
+                  assists:           get("assists"),
+                  steals:            get("steals"),
+                  blocks:            get("blocks"),
+                  turnovers:         get("turnovers"),
+                  threePointersMade: threeMade,
+                  fieldGoalsMade:    fgMade,
+                  fieldGoalAttempts: fgAtt,
+                });
+              }
+            }
+          }
+        } catch { errors++; }
+      }
+      // else: unknown format — skip
     }
 
     const synced = await upsertGameLogs(allLogs);
