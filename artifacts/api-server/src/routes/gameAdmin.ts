@@ -200,7 +200,7 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
     }
 
     try {
-      await db.insert(playerGameLogsTable).values({
+      const logValues = {
         playerId:            player.id,
         gameId:              game.id,
         gameDate:            game.date,
@@ -235,7 +235,13 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
         homeRuns:            n(row["homeruns"] || row["hr"]),
         rbi:                 n(row["rbi"]),
         strikeoutsAsPitcher: n(row["strikeoutsaspitcher"] || row["k"] || row["strikeouts"]),
-      } as any);
+      } as any;
+      // Upsert — update existing log if same player+game already imported
+      await db.insert(playerGameLogsTable).values(logValues)
+        .onConflictDoUpdate({
+          target: [playerGameLogsTable.playerId, playerGameLogsTable.gameId],
+          set: logValues,
+        });
       inserted++;
       affectedPlayerIds.add(player.id);
     } catch (e: unknown) {
