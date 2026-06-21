@@ -10,7 +10,7 @@ import {
   AdminImportBoxScoresCsvBody,
   AdminImportScheduleCsvBody,
 } from "@workspace/api-zod";
-import { calculateHitRate, calculateOverProb, calcConfidence, statKeyForType } from "../lib/probEngine";
+import { recalcPlayerProps, autoCreatePropLines } from "../lib/recalc";
 
 const router: IRouter = Router();
 
@@ -167,10 +167,10 @@ router.post("/admin/import/box-scores", requireAdmin, async (req, res): Promise<
     }
   }
 
-  // Recalc props for all affected players
-  for (const pid of affectedPlayers) {
-    await recalcPlayerProps(pid);
-  }
+  // Recalc and auto-create props for all affected players
+  const affectedList = [...affectedPlayers];
+  for (const pid of affectedList) await recalcPlayerProps(pid);
+  await autoCreatePropLines(affectedList);
 
   res.json({ inserted, updated: 0, errors, messages });
 });
@@ -360,72 +360,17 @@ router.post("/admin/import/schedule-csv", requireAdmin, async (req, res): Promis
   res.json({ inserted, updated, errors, messages });
 });
 
-// Recalc all props
+// Recalc all props + auto-create missing prop lines
 router.post("/admin/recalc-props", requireAdmin, async (_req, res): Promise<void> => {
-  const players = await db.select().from(playersTable);
+  const players = await db.select({ id: playersTable.id }).from(playersTable);
+  const playerIds = players.map((p) => p.id);
   let updated = 0;
-  for (const player of players) {
-    const count = await recalcPlayerProps(player.id);
-    updated += count;
+  for (const pid of playerIds) {
+    updated += await recalcPlayerProps(pid);
   }
-  res.json({ inserted: 0, updated, errors: 0, messages: [`Recalculated props for ${players.length} players`] });
+  const created = await autoCreatePropLines(playerIds);
+  res.json({ inserted: created, updated, errors: 0, messages: [`Recalculated props for ${players.length} players, auto-created ${created} new prop lines`] });
 });
 
-async function recalcPlayerProps(playerId: number): Promise<number> {
-  const logs = await db.select().from(playerGameLogsTable)
-    .where(eq(playerGameLogsTable.playerId, playerId))
-    .orderBy(sql`${playerGameLogsTable.gameDate} DESC`)
-    .limit(20);
-
-  const props = await db.select().from(propLinesTable).where(eq(propLinesTable.playerId, playerId));
-  let count = 0;
-
-  for (const prop of props) {
-    const statKey = statKeyForType(prop.statType);
-    const hr5 = calculateHitRate(logs, statKey, prop.lineNumber);
-    const hr10 = calculateHitRate(logs.slice(0, 10), statKey, prop.lineNumber);
-    const hr20 = calculateHitRate(logs, statKey, prop.lineNumber);
-    const overProb = calculateOverProb(logs, statKey, prop.lineNumber);
-    const confidence = calcConfidence(hr10, logs.length);
-    const vals = logs.map((l) => {
-      const v = (l as any)[statKey];
-      return typeof v === "number" ? v : null;
-    }).filter((v): v is number => v !== null);
-    const avg = vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-
-    await db.update(propLinesTable).set({
-      calculatedOverProb: overProb,
-      calculatedUnderProb: 100 - overProb,
-      hitRateLast5: hr5,
-      hitRateLast10: hr10,
-      hitRateLast20: hr20,
-      avgStatValue: avg ? Math.round(avg * 10) / 10 : null,
-      confidence,
-    }).where(eq(propLinesTable.id, prop.id));
-    count++;
-  }
-
-  // Update player averages
-  if (logs.length > 0) {
-    const avg = (key: string) => {
-      const vals = logs.map((l) => (l as any)[key]).filter((v: any) => typeof v === "number");
-      return vals.length > 0 ? Math.round((vals.reduce((a: number, b: number) => a + b, 0) / vals.length) * 10) / 10 : null;
-    };
-    await db.update(playersTable).set({
-      avgPoints: avg("points"),
-      avgRebounds: avg("rebounds"),
-      avgAssists: avg("assists"),
-      avgPassingYards: avg("passingYards"),
-      avgRushingYards: avg("rushingYards"),
-      avgReceivingYards: avg("receivingYards"),
-      avgStrikeouts: avg("strikeoutsAsPitcher"),
-      avgHits: avg("hits"),
-      gamesPlayed: logs.length,
-    }).where(eq(playersTable.id, playerId));
-  }
-
-  return count;
-}
-
-export { recalcPlayerProps };
+export { recalcPlayerProps, autoCreatePropLines };
 export default router;

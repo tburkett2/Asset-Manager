@@ -7,3 +7,5 @@
 - [ESPN production IP block + roster API structure](espn-roster-api.md) — ESPN blocks Replit production IPs on both www.espn.com (HTML/WAF) and site.api.espn.com (API). Use sport-specific alternatives. NBA/WNBA ESPN API athletes array is flat (no items wrapper).
 - [Drizzle-kit push TTY + unique constraint](drizzle-push-tty.md) — drizzle-kit push fails non-interactively when adding unique constraints to non-empty tables. Use raw SQL via executeSql instead.
 - [Vite HMR after Orval codegen](vite-hmr-codegen.md) — Orval's clean-and-replace of generated files breaks Vite HMR mid-session. Restart the urbanprops workflow after any codegen run.
+- [upsertGames dual unique constraint](upsert-games-constraints.md) — games table has TWO unique indexes: external_id AND (sport, date, home_team, away_team). ON CONFLICT on just one will error if the other fires; use batch→per-row→UPDATE fallback pattern.
+- [TheSportsDB free tier 5-event limit](sportsdb-free-tier.md) — TheSportsDB API key "3" hard-limits to 5 events per season query. Only usable for token schedule data; prefer MLB statsapi or ESPN WNBA scoreboard for full schedules.

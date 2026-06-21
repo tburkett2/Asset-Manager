@@ -1,5 +1,6 @@
 import { db, playersTable, gamesTable, playerGameLogsTable } from "@workspace/db";
 import { sql, eq, and, gte, desc, asc, inArray, isNull } from "drizzle-orm";
+import { recalcPlayerProps, autoCreatePropLines } from "./recalc";
 
 export interface SportImportResult {
   sport: string;
@@ -73,24 +74,61 @@ async function upsertPlayers(rows: any[]): Promise<number> {
   return count;
 }
 
+const GAMES_CONFLICT_SET = {
+  status:      sql`excluded.status`,
+  homeScore:   sql`excluded.home_score`,
+  awayScore:   sql`excluded.away_score`,
+  isCompleted: sql`excluded.is_completed`,
+  venue:       sql`excluded.venue`,
+  startTime:   sql`excluded.start_time`,
+} as const;
+
 async function upsertGames(rows: any[]): Promise<number> {
   if (!rows.length) return 0;
-  const BATCH = 100;
+  // Deduplicate by externalId — keep last occurrence (most complete/final data)
+  const deduped = [...new Map(rows.filter(r => r.externalId).map(r => [r.externalId, r])).values()];
+  if (!deduped.length) return 0;
+  const BATCH = 50;
   let count = 0;
-  for (let i = 0; i < rows.length; i += BATCH) {
-    const batch = rows.slice(i, i + BATCH);
-    await db.insert(gamesTable).values(batch).onConflictDoUpdate({
-      target: gamesTable.externalId,
-      set: {
-        status:      sql`excluded.status`,
-        homeScore:   sql`excluded.home_score`,
-        awayScore:   sql`excluded.away_score`,
-        isCompleted: sql`excluded.is_completed`,
-        venue:       sql`excluded.venue`,
-        startTime:   sql`excluded.start_time`,
-      },
-    });
-    count += batch.length;
+  for (let i = 0; i < deduped.length; i += BATCH) {
+    const batch = deduped.slice(i, i + BATCH);
+    try {
+      await db.insert(gamesTable).values(batch).onConflictDoUpdate({
+        target: gamesTable.externalId,
+        set:    GAMES_CONFLICT_SET,
+      });
+      count += batch.length;
+    } catch {
+      // Batch failed — likely (sport, date, home_team, away_team) unique violation from
+      // a seeded/CSV row with a different externalId. Fall back to per-row upsert.
+      for (const row of batch) {
+        try {
+          await db.insert(gamesTable).values(row).onConflictDoUpdate({
+            target: gamesTable.externalId,
+            set:    GAMES_CONFLICT_SET,
+          });
+          count++;
+        } catch {
+          // Row conflicts on (sport, date, homeTeam, awayTeam) with a different externalId.
+          // Update the existing row to claim this externalId and sync its scores.
+          try {
+            await db.update(gamesTable)
+              .set({
+                externalId:  row.externalId,
+                status:      row.status,
+                homeScore:   row.homeScore ?? null,
+                awayScore:   row.awayScore ?? null,
+                isCompleted: row.isCompleted,
+                venue:       row.venue ?? null,
+              })
+              .where(
+                sql`sport = ${row.sport} AND date = ${row.date} AND home_team = ${row.homeTeam} AND away_team = ${row.awayTeam}`
+              );
+            count++;
+          } catch { /* truly unresolvable — skip */ }
+        }
+      }
+    }
   }
   return count;
 }
@@ -220,49 +258,7 @@ export async function importNflPlayers(): Promise<SportImportResult> {
 }
 
 export async function importNflSchedule(fromDate?: string): Promise<SportImportResult> {
-  let errors = 0;
-  const rows: any[] = [];
-  try {
-    const year = new Date().getFullYear();
-    // Fetch all 18 regular-season weeks
-    for (let week = 1; week <= 18; week++) {
-      try {
-        const res = await fetch(
-          `https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=${week}&dates=${year}`,
-          { headers: ESPN_HEADERS, signal: AbortSignal.timeout(10_000) }
-        );
-        if (!res.ok) { errors++; continue; }
-        const data = await res.json() as any;
-
-        for (const event of data.events ?? []) {
-          const comp = event.competitions?.[0];
-          if (!comp) continue;
-          const home = comp.competitors?.find((t: any) => t.homeAway === "home");
-          const away = comp.competitors?.find((t: any) => t.homeAway === "away");
-          const statusName = event.status?.type?.name ?? "STATUS_SCHEDULED";
-          rows.push({
-            externalId:  `nfl-${event.id}`,
-            sport:       "NFL",
-            date:        event.date?.slice(0, 10) ?? formatDate(new Date()),
-            homeTeam:    home?.team?.abbreviation ?? "?",
-            awayTeam:    away?.team?.abbreviation ?? "?",
-            homeScore:   home?.score != null ? parseInt(home.score) : null,
-            awayScore:   away?.score != null ? parseInt(away.score) : null,
-            isCompleted: statusName === "STATUS_FINAL",
-            status:      mapStatus(statusName),
-            venue:       comp.venue?.fullName ?? null,
-            startTime:   event.date ? new Date(event.date) : null,
-          });
-        }
-      } catch { errors++; }
-    }
-
-    const filtered = fromDate ? rows.filter((r) => r.date >= fromDate) : rows;
-    const synced = await upsertGames(filtered);
-    return { sport: "NFL", type: "schedule", synced, errors };
-  } catch (e: any) {
-    return { sport: "NFL", type: "schedule", synced: 0, errors: errors + 1, message: e.message };
-  }
+  return importTheSportsDbSchedule("4391", currentNflSeason(), "NFL", fromDate);
 }
 
 // ─── NBA ─────────────────────────────────────────────────────────────────────
@@ -344,52 +340,97 @@ export async function importWnbaPlayers(): Promise<SportImportResult> {
   }
 }
 
-// ─── ESPN scoreboard schedule helper (NBA + WNBA) ─────────────────────────────
+// ─── TheSportsDB schedule helper (NBA + NFL) ──────────────────────────────────
 
-async function importEspnSchedule(
-  espnSport: string,
-  espnLeague: string,
+function currentNbaSeason(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  return now.getMonth() >= 9 ? `${year}-${year + 1}` : `${year - 1}-${year}`;
+}
+
+function currentNflSeason(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  return now.getMonth() >= 6 ? String(year) : String(year - 1);
+}
+
+async function importTheSportsDbSchedule(
+  leagueId: string,
+  season: string,
   dbSport: string,
   fromDate?: string
 ): Promise<SportImportResult> {
+  let errors = 0;
+  try {
+    const res = await fetch(
+      `https://www.thesportsdb.com/api/v1/json/3/eventsseason.php?id=${leagueId}&s=${season}`,
+      { signal: AbortSignal.timeout(30_000) }
+    );
+    if (!res.ok) throw new Error(`TheSportsDB returned ${res.status}`);
+    const data = await res.json() as any;
+
+    const rows: any[] = [];
+    for (const event of (data.events ?? []) as any[]) {
+      const dateStr: string = event.dateEvent ?? "";
+      if (!dateStr) continue;
+      if (fromDate && dateStr < fromDate) continue;
+      const statusUpper = (event.strStatus ?? "").toUpperCase();
+      const isFinal = statusUpper === "FT" || statusUpper.includes("FINAL");
+      const homeScore = event.intHomeScore != null ? parseInt(event.intHomeScore) : null;
+      const awayScore = event.intAwayScore != null ? parseInt(event.intAwayScore) : null;
+
+      rows.push({
+        externalId:  `${dbSport.toLowerCase()}-tsdb-${event.idEvent}`,
+        sport:       dbSport,
+        date:        dateStr,
+        homeTeam:    event.strHomeTeam ?? "?",
+        awayTeam:    event.strAwayTeam ?? "?",
+        homeScore:   isFinal ? homeScore : null,
+        awayScore:   isFinal ? awayScore : null,
+        isCompleted: isFinal && homeScore !== null,
+        status:      isFinal ? "final" : "scheduled",
+        venue:       event.strVenue ?? null,
+        startTime:   event.strTimestamp ? new Date(event.strTimestamp) : null,
+      });
+    }
+
+    const synced = await upsertGames(rows);
+    return { sport: dbSport, type: "schedule", synced, errors };
+  } catch (e: any) {
+    return { sport: dbSport, type: "schedule", synced: 0, errors: errors + 1, message: e.message };
+  }
+}
+
+export async function importNbaSchedule(fromDate?: string): Promise<SportImportResult> {
+  return importTheSportsDbSchedule("4387", currentNbaSeason(), "NBA", fromDate);
+}
+
+// ─── WNBA Schedule (ESPN scoreboard) ─────────────────────────────────────────
+
+export async function importWnbaSchedule(fromDate?: string): Promise<SportImportResult> {
   let errors = 0;
   const rows: any[] = [];
   const seen = new Set<string>();
 
   try {
     const today = new Date();
-    let datesToFetch: string[];
-
-    if (fromDate) {
-      // Sample every 3 days from fromDate up to 180 days ahead
-      const start = new Date(fromDate);
-      const end = new Date(start); end.setDate(start.getDate() + 180);
-      datesToFetch = [];
-      const cur = new Date(start);
-      while (cur <= end) {
-        datesToFetch.push(espnDateStr(cur));
-        cur.setDate(cur.getDate() + 3);
-      }
-    } else {
-      // Default: sample every ~2 weeks from 30 days ago to 120 days ahead
-      const offsets = [-30, -15, 0, 15, 30, 45, 60, 75, 90, 105, 120];
-      datesToFetch = offsets.map(o => {
-        const d = new Date(today); d.setDate(today.getDate() + o);
-        return espnDateStr(d);
-      });
-    }
+    const offsets = [-30, -15, 0, 15, 30, 45, 60, 75, 90, 105, 120];
+    const datesToFetch = offsets.map(o => {
+      const d = new Date(today); d.setDate(today.getDate() + o);
+      return espnDateStr(d);
+    });
 
     for (const dateStr of datesToFetch) {
       try {
         const res = await fetch(
-          `https://site.api.espn.com/apis/site/v2/sports/${espnSport}/${espnLeague}/scoreboard?dates=${dateStr}&limit=50`,
+          `https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/scoreboard?dates=${dateStr}&limit=50`,
           { headers: ESPN_HEADERS, signal: AbortSignal.timeout(10_000) }
         );
         if (!res.ok) { errors++; continue; }
         const data = await res.json() as any;
 
         for (const event of data.events ?? []) {
-          const externalId = `${dbSport.toLowerCase()}-${event.id}`;
+          const externalId = `wnba-${event.id}`;
           if (seen.has(externalId)) continue;
           seen.add(externalId);
 
@@ -401,7 +442,7 @@ async function importEspnSchedule(
 
           rows.push({
             externalId,
-            sport:       dbSport,
+            sport:       "WNBA",
             date:        event.date?.slice(0, 10) ?? formatDate(new Date()),
             homeTeam:    home?.team?.abbreviation ?? "?",
             awayTeam:    away?.team?.abbreviation ?? "?",
@@ -417,18 +458,10 @@ async function importEspnSchedule(
     }
 
     const synced = await upsertGames(rows);
-    return { sport: dbSport, type: "schedule", synced, errors };
+    return { sport: "WNBA", type: "schedule", synced, errors };
   } catch (e: any) {
-    return { sport: dbSport, type: "schedule", synced: 0, errors: errors + 1, message: e.message };
+    return { sport: "WNBA", type: "schedule", synced: 0, errors: errors + 1, message: e.message };
   }
-}
-
-export async function importNbaSchedule(fromDate?: string): Promise<SportImportResult> {
-  return importEspnSchedule("basketball", "nba", "NBA", fromDate);
-}
-
-export async function importWnbaSchedule(fromDate?: string): Promise<SportImportResult> {
-  return importEspnSchedule("basketball", "wnba", "WNBA", fromDate);
 }
 
 // ─── Import all ───────────────────────────────────────────────────────────────
@@ -499,6 +532,12 @@ async function upsertGameLogs(rows: any[]): Promise<number> {
     count += batch.length;
   }
   return count;
+}
+
+async function recalcAfterImport(logs: any[]): Promise<void> {
+  const playerIds = [...new Set(logs.map(r => r.playerId as number))];
+  for (const pid of playerIds) await recalcPlayerProps(pid);
+  await autoCreatePropLines(playerIds);
 }
 
 function parseMins(s: string | undefined): number | null {
@@ -595,6 +634,7 @@ export async function importMlbBoxScores(fromDate?: string, gameLimit = 10): Pro
     }
 
     const synced = await upsertGameLogs(allLogs);
+    await recalcAfterImport(allLogs);
     return { sport: "MLB", type: "boxscores", synced, errors };
   } catch (e: any) {
     return { sport: "MLB", type: "boxscores", synced: 0, errors: errors + 1, message: e.message };
@@ -692,6 +732,7 @@ async function importEspnBoxScores(
     }
 
     const synced = await upsertGameLogs(allLogs);
+    await recalcAfterImport(allLogs);
     return { sport: dbSport, type: "boxscores", synced, errors };
   } catch (e: any) {
     return { sport: dbSport, type: "boxscores", synced: 0, errors: errors + 1,
@@ -795,6 +836,7 @@ export async function importNflBoxScores(fromDate?: string, gameLimit = 10): Pro
     }
 
     const synced = await upsertGameLogs(allLogs);
+    await recalcAfterImport(allLogs);
     return { sport: "NFL", type: "boxscores", synced, errors };
   } catch (e: any) {
     return { sport: "NFL", type: "boxscores", synced: 0, errors: errors + 1, message: e.message };

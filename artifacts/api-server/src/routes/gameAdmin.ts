@@ -6,7 +6,7 @@ import {
   AdminUpdateGameBody, AdminUpdateGameLogBody,
   AdminCreateGameBody, AdminImportGameBoxscoreBody,
 } from "@workspace/api-zod";
-import { recalcPlayerProps } from "./playerAdmin";
+import { recalcPlayerProps, autoCreatePropLines } from "./playerAdmin";
 
 const router: IRouter = Router();
 
@@ -333,9 +333,9 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
     }
   }
 
-  for (const pid of affectedPlayerIds) {
-    await recalcPlayerProps(pid);
-  }
+  const affectedList = [...affectedPlayerIds];
+  for (const pid of affectedList) await recalcPlayerProps(pid);
+  await autoCreatePropLines(affectedList);
 
   res.json({ inserted, errors, messages, notFound });
 });
