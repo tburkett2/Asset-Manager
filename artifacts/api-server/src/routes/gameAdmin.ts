@@ -56,7 +56,7 @@ router.get("/admin/games", requireAdmin, async (req, res): Promise<void> => {
     .from(gamesTable)
     .where(conditions.length ? and(...conditions) : undefined)
     .orderBy(desc(gamesTable.date))
-    .limit(Math.min(parseInt(limit, 10) || 100, 500));
+    .limit(Math.min(parseInt(limit, 10) || 100, 2000));
   res.json(games);
 });
 

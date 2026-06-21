@@ -611,9 +611,11 @@ function GameBoxscoreImportSection() {
   const [gameId,     setGameId]     = useState<string>("");
   const [csvData,    setCsvData]    = useState("");
   const [importErrs, setImportErrs] = useState<string[]>([]);
+  const [dateFrom,   setDateFrom]   = useState("");
+  const [dateTo,     setDateTo]     = useState("");
 
   const { data: games = [], isLoading: loadingGames } = useAdminListGames(
-    { sport, limit: 200 },
+    { sport, dateFrom: dateFrom || undefined, dateTo: dateTo || undefined, limit: 2000 },
     { query: { enabled: true } as any }
   );
   const { mutateAsync: importBoxscore, isPending: importing } = useAdminImportGameBoxscore();
@@ -656,8 +658,21 @@ function GameBoxscoreImportSection() {
       </div>
 
       {/* Step 2 — Game */}
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Step 2 · Select game</p>
+        <div className="flex flex-wrap gap-2 items-center">
+          <div className="space-y-0.5">
+            <label className="text-[10px] text-muted-foreground">From date</label>
+            <Input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setGameId(""); }} className="h-7 text-xs w-36" />
+          </div>
+          <div className="space-y-0.5">
+            <label className="text-[10px] text-muted-foreground">To date</label>
+            <Input type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setGameId(""); }} className="h-7 text-xs w-36" />
+          </div>
+          {(dateFrom || dateTo) && (
+            <button onClick={() => { setDateFrom(""); setDateTo(""); setGameId(""); }} className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 mt-4">Clear</button>
+          )}
+        </div>
         {loadingGames ? (
           <p className="text-xs text-muted-foreground">Loading games…</p>
         ) : (games as any[]).length === 0 ? (
