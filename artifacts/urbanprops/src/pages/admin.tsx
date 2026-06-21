@@ -783,12 +783,12 @@ function ImportTab() {
         </p>
         <div className="flex items-center gap-3">
           <label className="text-xs text-muted-foreground whitespace-nowrap">Default sport <span className="text-muted-foreground/60">(if no sport column)</span></label>
-          <Select value={scheduleDefaultSport} onValueChange={setScheduleDefaultSport}>
+          <Select value={scheduleDefaultSport || "auto"} onValueChange={v => setScheduleDefaultSport(v === "auto" ? "" : v)}>
             <SelectTrigger className="w-36 h-8 text-xs">
               <SelectValue placeholder="Detect from CSV" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">Detect from CSV</SelectItem>
+              <SelectItem value="auto">Detect from CSV</SelectItem>
               <SelectItem value="NBA">NBA</SelectItem>
               <SelectItem value="WNBA">WNBA</SelectItem>
               <SelectItem value="NFL">NFL</SelectItem>
