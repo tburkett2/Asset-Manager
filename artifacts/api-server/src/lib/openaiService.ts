@@ -76,7 +76,7 @@ Respond with a JSON object:
 }`;
 
   const response = await openai.chat.completions.create({
-    model: "gpt-5-mini",
+    model: "gpt-5",
     messages: [{ role: "user", content: prompt }],
     response_format: { type: "json_object" },
     max_completion_tokens: 8192,
@@ -227,7 +227,7 @@ Respond with JSON:
 }`;
 
   const response = await openai.chat.completions.create({
-    model: "gpt-5-mini",
+    model: "gpt-5",
     messages: [{ role: "user", content: prompt }],
     response_format: { type: "json_object" },
     max_completion_tokens: 8192,
@@ -282,7 +282,7 @@ const SPORT_META: Record<string, { playerStats: string; logStats: string }> = {
 // ── Shared GPT JSON wrapper ───────────────────────────────────────────────────
 async function gptJson<T>(prompt: string, maxTokens = 8192): Promise<T> {
   const response = await openai.chat.completions.create({
-    model: "gpt-5.4",
+    model: "gpt-5",
     messages: [{ role: "user", content: prompt }],
     response_format: { type: "json_object" },
     max_completion_tokens: maxTokens,
@@ -635,7 +635,7 @@ Respond with JSON:
 }`;
 
   const response = await openai.chat.completions.create({
-    model: "gpt-5-mini",
+    model: "gpt-5",
     messages: [{ role: "user", content: prompt }],
     response_format: { type: "json_object" },
     max_completion_tokens: 8192,
