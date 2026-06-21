@@ -181,6 +181,8 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
   // Normalise headers: lowercase, strip spaces AND underscores so player_name → playername
   const headers = lines[0].split(",").map((h) => h.trim().toLowerCase().replace(/[\s_]+/g, ""));
 
+  req.log.info({ gameId, sport: game.sport, headers, rowCount: lines.length - 1 }, "boxscore import started");
+
   let inserted = 0, errors = 0;
   const messages: string[] = [];
   const notFound: { rawName: string; team: string; row: number }[] = [];
@@ -273,6 +275,7 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
       errors++;
       messages.push(`Row ${i}: player "${rawName}" not found in ${game.sport}`);
       notFound.push({ rawName, team: resolvedTeam, row: i });
+      req.log.warn({ row: i, rawName, resolvedTeam, sport: game.sport }, "player not resolved");
       continue;
     }
 
@@ -357,7 +360,8 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
   for (const pid of affectedList) await recalcPlayerProps(pid);
   await autoCreatePropLines(affectedList);
 
-  res.json({ inserted, errors, messages, notFound });
+  req.log.info({ inserted, errors, notFound: notFound.length }, "boxscore import finished");
+  res.json({ inserted, errors, messages, notFound, _debug: { headers } });
 });
 
 // ─── Get game logs ────────────────────────────────────────────────────────────
