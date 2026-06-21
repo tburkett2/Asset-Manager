@@ -11,6 +11,7 @@ import {
   AdminImportScheduleCsvBody,
 } from "@workspace/api-zod";
 import { recalcPlayerProps, autoCreatePropLines, clearStaleAverages } from "../lib/recalc";
+import { WNBA_TEAM_FULL_NAMES } from "../lib/wnbaTeams";
 
 const router: IRouter = Router();
 
@@ -382,23 +383,6 @@ router.post("/admin/recalc-props", requireAdmin, async (_req, res): Promise<void
 
 // Normalize WNBA team abbreviations → full names for all existing DB rows.
 // Idempotent: rows already storing full names are unaffected (WHERE team = abbr).
-const WNBA_TEAM_FULL_NAMES: Record<string, string> = {
-  ATL: "Atlanta Dream",
-  CHI: "Chicago Sky",
-  CON: "Connecticut Sun",
-  DAL: "Dallas Wings",
-  GSV: "Golden State Valkyries",
-  IND: "Indiana Fever",
-  LAS: "Los Angeles Sparks",
-  LVA: "Las Vegas Aces",
-  MIN: "Minnesota Lynx",
-  NYL: "New York Liberty",
-  PDX: "Portland Fire",
-  PHO: "Phoenix Mercury",
-  SEA: "Seattle Storm",
-  TOR: "Toronto Tempo",
-  WAS: "Washington Mystics",
-};
 
 router.post("/admin/normalize-wnba-teams", requireAdmin, async (_req, res): Promise<void> => {
   const before = await db

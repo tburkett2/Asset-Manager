@@ -1,6 +1,7 @@
 import { db, playersTable, gamesTable, playerGameLogsTable } from "@workspace/db";
 import { sql, eq, and, gte, desc, asc, inArray, isNull } from "drizzle-orm";
 import { recalcPlayerProps, autoCreatePropLines } from "./recalc";
+import { resolveWnbaTeamName } from "./wnbaTeams";
 
 export interface SportImportResult {
   sport: string;
@@ -475,7 +476,7 @@ export async function importWnbaPlayers(): Promise<SportImportResult> {
       .map(([id, p]) => ({
         externalId:   `sleeper-wnba-${id}`,
         name:         p.full_name as string,
-        team:         p.team as string,
+        team:         resolveWnbaTeamName(p.team as string),
         sport:        "WNBA",
         position:     (p.position as string) ?? "G",
         jerseyNumber: p.number != null ? String(p.number) : null,
