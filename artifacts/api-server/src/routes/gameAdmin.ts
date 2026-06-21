@@ -27,8 +27,9 @@ const TEAM_ALIASES: Record<string, Record<string, string>> = {
   WNBA: {
     ATL:"Atlanta Dream", CHI:"Chicago Sky", CON:"Connecticut Sun", CT:"Connecticut Sun",
     DAL:"Dallas Wings", IND:"Indiana Fever", LAS:"Las Vegas Aces", LV:"Las Vegas Aces",
-    LA:"Los Angeles Sparks", MIN:"Minnesota Lynx", NY:"New York Liberty",
-    NYL:"New York Liberty", PHX:"Phoenix Mercury", PHO:"Phoenix Mercury",
+    LVA:"Las Vegas Aces", LA:"Los Angeles Sparks", MIN:"Minnesota Lynx",
+    NY:"New York Liberty", NYL:"New York Liberty", PHX:"Phoenix Mercury", PHO:"Phoenix Mercury",
+    PDX:"Portland Fire", POR:"Portland Fire",
     SEA:"Seattle Storm", WAS:"Washington Mystics", WSH:"Washington Mystics",
     TOR:"Toronto Tempo", GS:"Golden State Valkyries", GSV:"Golden State Valkyries",
   },

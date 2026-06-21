@@ -97,16 +97,18 @@ export async function normalizePlayerTeams(): Promise<void> {
         WHEN 'DAL' THEN 'Dallas Wings' WHEN 'GS' THEN 'Golden State Valkyries'
         WHEN 'GSV' THEN 'Golden State Valkyries' WHEN 'IND' THEN 'Indiana Fever'
         WHEN 'LA' THEN 'Los Angeles Sparks' WHEN 'LAS' THEN 'Las Vegas Aces'
-        WHEN 'LV' THEN 'Las Vegas Aces' WHEN 'MIN' THEN 'Minnesota Lynx'
+        WHEN 'LV' THEN 'Las Vegas Aces' WHEN 'LVA' THEN 'Las Vegas Aces'
+        WHEN 'MIN' THEN 'Minnesota Lynx'
         WHEN 'NY' THEN 'New York Liberty' WHEN 'NYL' THEN 'New York Liberty'
         WHEN 'PHX' THEN 'Phoenix Mercury' WHEN 'PHO' THEN 'Phoenix Mercury'
-        WHEN 'POR' THEN 'Portland Fire' WHEN 'SEA' THEN 'Seattle Storm'
+        WHEN 'PDX' THEN 'Portland Fire' WHEN 'POR' THEN 'Portland Fire'
+        WHEN 'SEA' THEN 'Seattle Storm'
         WHEN 'TOR' THEN 'Toronto Tempo' WHEN 'WAS' THEN 'Washington Mystics'
         WHEN 'WSH' THEN 'Washington Mystics'
         ELSE team END
       WHERE sport = 'WNBA'
         AND team = ANY(ARRAY['ATL','CHI','CON','CT','DAL','GS','GSV','IND','LA',
-          'LAS','LV','MIN','NY','NYL','PHX','PHO','POR','SEA','TOR','WAS','WSH'])
+          'LAS','LV','LVA','MIN','NY','NYL','PHX','PHO','PDX','POR','SEA','TOR','WAS','WSH'])
     `);
 
     const nbaRows = (nba as unknown as { rowCount: number }).rowCount ?? 0;
