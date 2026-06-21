@@ -217,10 +217,13 @@ function GameCard({ game }: { game: {
 export default function Schedule() {
   const [sport, setSport] = useState<Sport>("All");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
+  const [dateFilter, setDateFilter] = useState<string>("");
 
   const { data: games, isLoading } = useListGames({
     sport: sport !== "All" ? sport : undefined,
-    limit: 100,
+    dateFrom: dateFilter || undefined,
+    dateTo: dateFilter || undefined,
+    limit: dateFilter ? 500 : 300,
   });
 
   const filtered = (games ?? []).filter((g) => {
@@ -262,6 +265,32 @@ export default function Schedule() {
             {s}
           </button>
         ))}
+      </div>
+
+      {/* Date picker */}
+      <div className="flex items-center gap-2">
+        <div className="relative">
+          <Calendar className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+          <input
+            type="date"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+            className="pl-8 pr-3 py-1.5 rounded-md text-xs bg-muted border border-border text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+          />
+        </div>
+        {dateFilter && (
+          <button
+            onClick={() => setDateFilter("")}
+            className="px-2.5 py-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground bg-muted hover:bg-muted/80 transition-colors"
+          >
+            Clear
+          </button>
+        )}
+        {dateFilter && (
+          <span className="text-xs text-muted-foreground">
+            Showing games for {new Date(dateFilter + "T12:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
+          </span>
+        )}
       </div>
 
       {/* Status tabs */}
