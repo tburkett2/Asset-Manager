@@ -122,6 +122,27 @@ const ESPN_WNBA_SLUG_TO_SLEEPER: Record<string, string> = {
   was: "WAS",
 };
 
+// Canonical full team names keyed by Sleeper team code.
+// Used by fetchWnbaRoster so every import stores a consistent display name
+// regardless of how the ESPN URL slug is formatted.
+export const WNBA_TEAM_FULL_NAMES: Record<string, string> = {
+  ATL: "Atlanta Dream",
+  CHI: "Chicago Sky",
+  CON: "Connecticut Sun",
+  DAL: "Dallas Wings",
+  GSV: "Golden State Valkyries",
+  IND: "Indiana Fever",
+  LAS: "Los Angeles Sparks",
+  LVA: "Las Vegas Aces",
+  MIN: "Minnesota Lynx",
+  NYL: "New York Liberty",
+  PDX: "Portland Fire",
+  PHO: "Phoenix Mercury",
+  SEA: "Seattle Storm",
+  TOR: "Toronto Tempo",
+  WAS: "Washington Mystics",
+};
+
 async function fetchNflRoster(teamRef: string, teamNameHint: string): Promise<FetchResult> {
   const teamAbbrGuess =
     ESPN_NFL_SLUG_TO_SLEEPER[teamRef.toLowerCase()] ?? teamRef.toUpperCase();
@@ -170,7 +191,7 @@ async function fetchWnbaRoster(teamRef: string, teamNameHint: string): Promise<F
     );
 
   return {
-    teamName: teamNameHint,
+    teamName: WNBA_TEAM_FULL_NAMES[teamAbbrGuess] ?? teamNameHint,
     teamAbbr: teamAbbrGuess,
     players: roster.map((p: any) => ({
       name:     p.full_name ?? "",
