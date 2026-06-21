@@ -256,16 +256,30 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
       continue;
     }
 
-    // Determine home/away and opponent from resolved team or player's team
-    const rowTeam = resolvedTeam || player.team || "";
-    let homeAway = "home";
-    let opponent = game.awayTeam;
-    if (rowTeam) {
-      const teamLower = rowTeam.toLowerCase();
-      if (game.awayTeam.toLowerCase().includes(teamLower) || teamLower.includes(game.awayTeam.toLowerCase())) {
-        homeAway = "away";
-        opponent = game.homeTeam;
-      }
+    // Determine home/away using the player's exact DB team name first (most reliable),
+    // then fall back to the CSV team if the DB team doesn't match either game team.
+    const dbTeam = player.team.toLowerCase();
+    const homeTeamL = game.homeTeam.toLowerCase();
+    const awayTeamL = game.awayTeam.toLowerCase();
+
+    let homeAway: string;
+    let opponent: string;
+
+    const matchesHome = dbTeam === homeTeamL || homeTeamL.includes(dbTeam) || dbTeam.includes(homeTeamL);
+    const matchesAway = dbTeam === awayTeamL || awayTeamL.includes(dbTeam) || dbTeam.includes(awayTeamL);
+
+    if (matchesHome) {
+      homeAway = "home";
+      opponent = game.awayTeam;
+    } else if (matchesAway) {
+      homeAway = "away";
+      opponent = game.homeTeam;
+    } else {
+      // Fallback to CSV team if DB team doesn't align (edge case)
+      const csvTeam = resolvedTeam.toLowerCase();
+      const csvMatchesAway = awayTeamL.includes(csvTeam) || csvTeam.includes(awayTeamL);
+      homeAway = csvMatchesAway ? "away" : "home";
+      opponent  = csvMatchesAway ? game.homeTeam : game.awayTeam;
     }
 
     try {
