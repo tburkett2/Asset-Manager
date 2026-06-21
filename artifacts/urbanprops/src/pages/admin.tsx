@@ -25,7 +25,7 @@ import {
   Shield, Users, Building2, Trophy, Upload, RefreshCw,
   Trash2, Plus, ChevronDown, Database, Activity, Sparkles, CheckCircle2, GitMerge,
   Link as LinkIcon, UserPlus, UserCheck, UserMinus, AlertCircle, CloudDownload, Loader2,
-  Image, Check, X, BarChart2, CalendarDays, ExternalLink,
+  Image, Check, X, BarChart2, CalendarDays, ExternalLink, ArrowRightLeft, Search,
 } from "lucide-react";
 import { Link } from "wouter";
 import { ScheduleTab } from "./admin-schedule-tab";
@@ -115,10 +115,20 @@ function PlayersTab() {
   const { data: players = [], isLoading } = useListPlayers({});
   const { mutateAsync: createPlayer, isPending: creating } = useAdminCreatePlayer();
   const { mutateAsync: deletePlayer } = useAdminDeletePlayer();
-  const { mutateAsync: updatePlayer, isPending: updatingPhoto } = useAdminUpdatePlayer();
+  const { mutateAsync: updatePlayer, isPending: saving } = useAdminUpdatePlayer();
   const [form, setForm] = useState({ name: "", team: "", sport: "NBA", position: "" });
   const [editPhotoId, setEditPhotoId] = useState<number | null>(null);
   const [photoUrl, setPhotoUrl] = useState("");
+  const [editTeamId, setEditTeamId] = useState<number | null>(null);
+  const [newTeam, setNewTeam] = useState("");
+  const [filterSport, setFilterSport] = useState("ALL");
+  const [search, setSearch] = useState("");
+
+  const filtered = (players as any[]).filter((p: any) => {
+    if (filterSport !== "ALL" && p.sport !== filterSport) return false;
+    if (search && !p.name.toLowerCase().includes(search.toLowerCase())) return false;
+    return true;
+  });
 
   const handleCreate = async () => {
     if (!form.name || !form.team || !form.position) { toast({ title: "Fill all fields", variant: "destructive" }); return; }
@@ -139,10 +149,8 @@ function PlayersTab() {
     } catch (e: any) { toast({ title: "Failed", description: e?.message, variant: "destructive" }); }
   };
 
-  const openPhotoEdit = (p: any) => {
-    setEditPhotoId(p.id);
-    setPhotoUrl(p.imageUrl ?? "");
-  };
+  const openPhotoEdit = (p: any) => { setEditPhotoId(p.id); setEditTeamId(null); setPhotoUrl(p.imageUrl ?? ""); };
+  const openTeamEdit = (p: any) => { setEditTeamId(p.id); setEditPhotoId(null); setNewTeam(p.team); };
 
   const handleSavePhoto = async (p: any) => {
     try {
@@ -153,13 +161,23 @@ function PlayersTab() {
     } catch (e: any) { toast({ title: "Failed", description: e?.message, variant: "destructive" }); }
   };
 
+  const handleSaveTeam = async (p: any) => {
+    if (!newTeam.trim()) { toast({ title: "Team name required", variant: "destructive" }); return; }
+    try {
+      await updatePlayer({ id: p.id, data: { name: p.name, team: newTeam.trim(), sport: p.sport, position: p.position, activeStatus: p.activeStatus } });
+      qc.invalidateQueries({ queryKey: ["/api/players"] });
+      setEditTeamId(null);
+      toast({ title: `${p.name} traded to ${newTeam.trim()}` });
+    } catch (e: any) { toast({ title: "Failed", description: e?.message, variant: "destructive" }); }
+  };
+
   return (
     <div className="space-y-4">
       <div className="bg-card border border-border rounded-xl p-4 space-y-3">
         <h4 className="text-sm font-semibold text-foreground">Add Player</h4>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Input placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <Input placeholder="Team" value={form.team} onChange={(e) => setForm({ ...form, team: e.target.value })} />
+          <Input placeholder="Team (full name)" value={form.team} onChange={(e) => setForm({ ...form, team: e.target.value })} />
           <Select value={form.sport} onValueChange={(v) => setForm({ ...form, sport: v })}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -173,11 +191,31 @@ function PlayersTab() {
         </Button>
       </div>
 
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+          <Input
+            placeholder="Search players…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-8 h-8 text-sm"
+          />
+        </div>
+        <Select value={filterSport} onValueChange={setFilterSport}>
+          <SelectTrigger className="w-24 h-8 text-sm"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">All</SelectItem>
+            {["NBA", "WNBA", "NFL", "MLB"].map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <span className="text-xs text-muted-foreground whitespace-nowrap">{filtered.length} players</span>
+      </div>
+
       {isLoading ? (
         <div className="space-y-2">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="h-12 bg-muted/30 rounded animate-pulse" />)}</div>
       ) : (
         <div className="space-y-1 max-h-[32rem] overflow-y-auto">
-          {(players as any[]).map((p: any) => (
+          {filtered.map((p: any) => (
             <div key={p.id} className="rounded-lg hover:bg-muted/30 group">
               <div className="flex items-center gap-3 px-3 py-2">
                 <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
@@ -190,6 +228,9 @@ function PlayersTab() {
                   <span className="text-xs text-muted-foreground ml-2">{p.team} · {p.sport} · {p.position}</span>
                 </div>
                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all">
+                  <button onClick={() => editTeamId === p.id ? setEditTeamId(null) : openTeamEdit(p)} className="text-amber-400 hover:text-amber-300 p-1 rounded" title="Trade / change team">
+                    <ArrowRightLeft className="w-3.5 h-3.5" />
+                  </button>
                   <button onClick={() => editPhotoId === p.id ? setEditPhotoId(null) : openPhotoEdit(p)} className="text-muted-foreground hover:text-primary p-1 rounded" title="Edit photo URL">
                     <Image className="w-3.5 h-3.5" />
                   </button>
@@ -198,6 +239,25 @@ function PlayersTab() {
                   </button>
                 </div>
               </div>
+              {editTeamId === p.id && (
+                <div className="px-3 pb-2 flex items-center gap-2">
+                  <span className="text-xs text-muted-foreground whitespace-nowrap">New team:</span>
+                  <Input
+                    placeholder="Full team name (e.g. Miami Heat)"
+                    value={newTeam}
+                    onChange={(e) => setNewTeam(e.target.value)}
+                    className="h-7 text-xs flex-1"
+                    autoFocus
+                    onKeyDown={(e) => { if (e.key === "Enter") handleSaveTeam(p); if (e.key === "Escape") setEditTeamId(null); }}
+                  />
+                  <button onClick={() => handleSaveTeam(p)} disabled={saving} className="text-amber-400 hover:text-amber-300 p-1 rounded disabled:opacity-50">
+                    <Check className="w-4 h-4" />
+                  </button>
+                  <button onClick={() => setEditTeamId(null)} className="text-muted-foreground hover:text-foreground p-1 rounded">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
               {editPhotoId === p.id && (
                 <div className="px-3 pb-2 flex items-center gap-2">
                   <Input
@@ -208,7 +268,7 @@ function PlayersTab() {
                     autoFocus
                     onKeyDown={(e) => { if (e.key === "Enter") handleSavePhoto(p); if (e.key === "Escape") setEditPhotoId(null); }}
                   />
-                  <button onClick={() => handleSavePhoto(p)} disabled={updatingPhoto} className="text-primary hover:text-primary/80 p-1 rounded disabled:opacity-50">
+                  <button onClick={() => handleSavePhoto(p)} disabled={saving} className="text-primary hover:text-primary/80 p-1 rounded disabled:opacity-50">
                     <Check className="w-4 h-4" />
                   </button>
                   <button onClick={() => setEditPhotoId(null)} className="text-muted-foreground hover:text-foreground p-1 rounded">
@@ -218,6 +278,7 @@ function PlayersTab() {
               )}
             </div>
           ))}
+          {filtered.length === 0 && <p className="text-sm text-muted-foreground text-center py-8">No players match</p>}
         </div>
       )}
     </div>

@@ -191,41 +191,65 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
     return isNaN(f) ? null : f;
   };
 
-  // Resolve player name → DB record, always scoped to sport + team
-  // Team filter prevents cross-team false matches (e.g. "A. Wilson" ≠ "A'ja Wilson" on a different team)
+  // Resolve player name → DB record, scoped to sport + team.
+  // Falls back to sport-only (no team) for traded players whose DB team
+  // no longer matches the team listed in the CSV.
   const resolvePlayer = async (rawName: string, sport: string, rowTeam: string) => {
     const teamCondition = rowTeam
       ? ilike(playersTable.team, `%${rowTeam.trim()}%`)
       : undefined;
 
-    const baseConditions = (extra?: ReturnType<typeof ilike>) =>
+    const sportConditions = (nameExpr: ReturnType<typeof ilike>, includeTeam: boolean) =>
       [
-        extra,
+        nameExpr,
         eq(playersTable.sport, sport),
         eq(playersTable.activeStatus, true),
-        teamCondition,
+        includeTeam ? teamCondition : undefined,
       ].filter(Boolean) as Parameters<typeof and>;
 
-    // 1. Exact / full-name match (with team)
+    const abbrevMatch = rawName.trim().match(/^([A-Za-z])\.\s+(.+)$/);
+    const abbrevPattern = abbrevMatch
+      ? `${abbrevMatch[1].toUpperCase()}% ${abbrevMatch[2].trim()}`
+      : null;
+
+    // 1. Exact name match — with team (most precise)
     const [exact] = await db
       .select({ id: playersTable.id, team: playersTable.team, name: playersTable.name })
       .from(playersTable)
-      .where(and(...baseConditions(ilike(playersTable.name, rawName.trim()))))
+      .where(and(...sportConditions(ilike(playersTable.name, rawName.trim()), true)))
       .limit(1);
     if (exact) return exact;
 
-    // 2. Abbreviated match "K. Iriafen" → ILIKE 'K% Iriafen' scoped to same team
-    const abbrevMatch = rawName.trim().match(/^([A-Za-z])\.\s+(.+)$/);
-    if (abbrevMatch) {
-      const initial = abbrevMatch[1].toUpperCase();
-      const lastName = abbrevMatch[2].trim();
+    // 2. Abbreviated name (e.g. "K. Iriafen") — with team
+    if (abbrevPattern) {
       const [abbrev] = await db
         .select({ id: playersTable.id, team: playersTable.team, name: playersTable.name })
         .from(playersTable)
-        .where(and(...baseConditions(ilike(playersTable.name, `${initial}% ${lastName}`))))
+        .where(and(...sportConditions(ilike(playersTable.name, abbrevPattern), true)))
         .limit(1);
       if (abbrev) return abbrev;
     }
+
+    // 3. Traded-player fallback — exact name, sport only (ignore team)
+    if (teamCondition) {
+      const [traded] = await db
+        .select({ id: playersTable.id, team: playersTable.team, name: playersTable.name })
+        .from(playersTable)
+        .where(and(...sportConditions(ilike(playersTable.name, rawName.trim()), false)))
+        .limit(1);
+      if (traded) return traded;
+
+      // 4. Abbreviated + sport only (traded player, abbreviated name)
+      if (abbrevPattern) {
+        const [tradedAbbrev] = await db
+          .select({ id: playersTable.id, team: playersTable.team, name: playersTable.name })
+          .from(playersTable)
+          .where(and(...sportConditions(ilike(playersTable.name, abbrevPattern), false)))
+          .limit(1);
+        if (tradedAbbrev) return tradedAbbrev;
+      }
+    }
+
     return null;
   };
 
