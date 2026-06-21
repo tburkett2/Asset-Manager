@@ -380,5 +380,58 @@ router.post("/admin/recalc-props", requireAdmin, async (_req, res): Promise<void
   });
 });
 
+// Normalize WNBA team abbreviations → full names for all existing DB rows.
+// Idempotent: rows already storing full names are unaffected (WHERE team = abbr).
+const WNBA_TEAM_FULL_NAMES: Record<string, string> = {
+  ATL: "Atlanta Dream",
+  CHI: "Chicago Sky",
+  CON: "Connecticut Sun",
+  DAL: "Dallas Wings",
+  GSV: "Golden State Valkyries",
+  IND: "Indiana Fever",
+  LAS: "Los Angeles Sparks",
+  LVA: "Las Vegas Aces",
+  MIN: "Minnesota Lynx",
+  NYL: "New York Liberty",
+  PDX: "Portland Fire",
+  PHO: "Phoenix Mercury",
+  SEA: "Seattle Storm",
+  TOR: "Toronto Tempo",
+  WAS: "Washington Mystics",
+};
+
+router.post("/admin/normalize-wnba-teams", requireAdmin, async (_req, res): Promise<void> => {
+  const before = await db
+    .select({ team: playersTable.team, count: sql<number>`count(*)::int` })
+    .from(playersTable)
+    .where(eq(playersTable.sport, "WNBA"))
+    .groupBy(playersTable.team)
+    .orderBy(playersTable.team);
+
+  const updated: Record<string, number> = {};
+  for (const [abbr, fullName] of Object.entries(WNBA_TEAM_FULL_NAMES)) {
+    const result = await db
+      .update(playersTable)
+      .set({ team: fullName })
+      .where(and(eq(playersTable.sport, "WNBA"), eq(playersTable.team, abbr)))
+      .returning({ id: playersTable.id });
+    if (result.length > 0) updated[`${abbr} → ${fullName}`] = result.length;
+  }
+
+  const after = await db
+    .select({ team: playersTable.team, count: sql<number>`count(*)::int` })
+    .from(playersTable)
+    .where(eq(playersTable.sport, "WNBA"))
+    .groupBy(playersTable.team)
+    .orderBy(playersTable.team);
+
+  res.json({
+    rowsUpdated: Object.values(updated).reduce((a, b) => a + b, 0),
+    updates: updated,
+    before: Object.fromEntries(before.map(r => [r.team, r.count])),
+    after:  Object.fromEntries(after.map(r => [r.team, r.count])),
+  });
+});
+
 export { recalcPlayerProps, autoCreatePropLines };
 export default router;
