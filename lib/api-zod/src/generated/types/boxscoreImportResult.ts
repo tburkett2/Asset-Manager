@@ -5,9 +5,11 @@
  * UrbanProps sports analytics and player props API
  * OpenAPI spec version: 0.2.0
  */
+import type { BoxscoreImportResultNotFoundItem } from './boxscoreImportResultNotFoundItem';
 
 export interface BoxscoreImportResult {
   inserted?: number;
   errors?: number;
   messages?: string[];
+  notFound?: BoxscoreImportResultNotFoundItem[];
 }

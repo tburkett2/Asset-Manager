@@ -1497,7 +1497,12 @@ export const AdminImportGameBoxscoreBody = zod.object({
 export const AdminImportGameBoxscoreResponse = zod.object({
   "inserted": zod.number().optional(),
   "errors": zod.number().optional(),
-  "messages": zod.array(zod.string()).optional()
+  "messages": zod.array(zod.string()).optional(),
+  "notFound": zod.array(zod.object({
+  "rawName": zod.string().optional(),
+  "team": zod.string().optional(),
+  "row": zod.number().optional()
+})).optional()
 })
 
 

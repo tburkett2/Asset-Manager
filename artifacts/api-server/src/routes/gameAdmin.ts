@@ -124,6 +124,7 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
 
   let inserted = 0, errors = 0;
   const messages: string[] = [];
+  const notFound: { rawName: string; team: string; row: number }[] = [];
   const affectedPlayerIds = new Set<number>();
 
   const n = (v: string | undefined): number | null => {
@@ -182,6 +183,7 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
     if (!player) {
       errors++;
       messages.push(`Row ${i}: player "${rawName}" not found in ${game.sport}`);
+      notFound.push({ rawName, team: row["team"] || "", row: i });
       continue;
     }
 
@@ -246,7 +248,7 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
     await recalcPlayerProps(pid);
   }
 
-  res.json({ inserted, errors, messages });
+  res.json({ inserted, errors, messages, notFound });
 });
 
 // ─── Get game logs ────────────────────────────────────────────────────────────

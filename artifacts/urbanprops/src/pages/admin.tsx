@@ -619,22 +619,66 @@ function GameBoxscoreImportSection() {
     { query: { enabled: true } as any }
   );
   const { mutateAsync: importBoxscore, isPending: importing } = useAdminImportGameBoxscore();
+  const { mutateAsync: createPlayer } = useAdminCreatePlayer();
+
+  type NotFoundEntry = { rawName: string; team: string; row: number };
+  type QuickAddForm = { rawName: string; name: string; team: string; position: string; row: number; adding: boolean; added: boolean };
+
+  const [notFoundList, setNotFoundList] = useState<NotFoundEntry[]>([]);
+  const [quickForms, setQuickForms] = useState<QuickAddForm[]>([]);
+
+  const POSITIONS: Record<string, string[]> = {
+    NBA:  ["PG","SG","SF","PF","C","G","F"],
+    WNBA: ["PG","SG","SF","PF","C","G","F"],
+    NFL:  ["QB","RB","WR","TE","K","DEF","OL"],
+    MLB:  ["SP","RP","C","1B","2B","3B","SS","LF","CF","RF","DH"],
+  };
 
   const selectedGame = (games as any[]).find((g: any) => String(g.id) === gameId);
+
+  const runImport = async () => {
+    const result = await importBoxscore({ gameId: parseInt(gameId, 10), data: { csvData } }) as any;
+    toast({
+      title: `Imported ${result.inserted} row${result.inserted !== 1 ? "s" : ""}`,
+      description: result.errors ? `${result.errors} rows had errors` : "All rows imported successfully",
+      variant: result.errors ? "destructive" : "default",
+    });
+    if (result.messages?.length) setImportErrs(result.messages);
+    const nf: NotFoundEntry[] = result.notFound ?? [];
+    setNotFoundList(nf);
+    setQuickForms(nf.map(e => ({ rawName: e.rawName, name: e.rawName, team: e.team, row: e.row, position: POSITIONS[sport]?.[0] ?? "", adding: false, added: false })));
+  };
 
   const handleImport = async () => {
     if (!gameId) { toast({ title: "Select a game first", variant: "destructive" }); return; }
     if (!csvData.trim()) { toast({ title: "Paste CSV data first", variant: "destructive" }); return; }
     setImportErrs([]);
+    setNotFoundList([]);
+    setQuickForms([]);
+    try { await runImport(); }
+    catch (e: any) { toast({ title: "Import failed", description: e?.message, variant: "destructive" }); }
+  };
+
+  const handleAddPlayer = async (idx: number) => {
+    const f = quickForms[idx];
+    if (!f.name.trim() || !f.position) return;
+    setQuickForms(prev => prev.map((x, i) => i === idx ? { ...x, adding: true } : x));
     try {
-      const result = await importBoxscore({ gameId: parseInt(gameId, 10), data: { csvData } }) as any;
-      toast({
-        title: `Imported ${result.inserted} row${result.inserted !== 1 ? "s" : ""}`,
-        description: result.errors ? `${result.errors} rows had errors — see details below` : undefined,
-        variant: result.errors ? "destructive" : "default",
-      });
-      if (result.messages?.length) setImportErrs(result.messages);
-    } catch (e: any) { toast({ title: "Import failed", description: e?.message, variant: "destructive" }); }
+      await createPlayer({ data: { name: f.name.trim(), team: f.team.trim(), sport, position: f.position } });
+      setQuickForms(prev => prev.map((x, i) => i === idx ? { ...x, adding: false, added: true } : x));
+      toast({ title: `Added ${f.name.trim()}` });
+    } catch (e: any) {
+      setQuickForms(prev => prev.map((x, i) => i === idx ? { ...x, adding: false } : x));
+      toast({ title: "Failed to add player", description: e?.message, variant: "destructive" });
+    }
+  };
+
+  const handleReimport = async () => {
+    setImportErrs([]);
+    setNotFoundList([]);
+    setQuickForms([]);
+    try { await runImport(); }
+    catch (e: any) { toast({ title: "Re-import failed", description: e?.message, variant: "destructive" }); }
   };
 
   return (
@@ -718,9 +762,65 @@ function GameBoxscoreImportSection() {
       {importErrs.length > 0 && (
         <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 space-y-1">
           <p className="text-xs font-semibold text-destructive">Row errors ({importErrs.length})</p>
-          {importErrs.map((msg, i) => (
+          {importErrs.filter(msg => !msg.includes("not found")).map((msg, i) => (
             <p key={i} className="text-xs text-destructive/80 font-mono">{msg}</p>
           ))}
+        </div>
+      )}
+
+      {quickForms.length > 0 && (
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 space-y-3">
+          <p className="text-xs font-semibold text-amber-400">
+            {quickForms.filter(f => !f.added).length} player{quickForms.filter(f => !f.added).length !== 1 ? "s" : ""} not found — add them here then re-import
+          </p>
+          {quickForms.map((f, idx) => (
+            <div key={idx} className={`rounded-lg border p-3 space-y-2 transition-colors ${f.added ? "border-green-500/30 bg-green-500/5" : "border-border bg-muted/20"}`}>
+              <div className="flex flex-wrap gap-2 items-end">
+                <div className="space-y-0.5 flex-1 min-w-[140px]">
+                  <label className="text-[10px] text-muted-foreground">Full name</label>
+                  <Input
+                    value={f.name}
+                    onChange={e => setQuickForms(prev => prev.map((x, i) => i === idx ? { ...x, name: e.target.value } : x))}
+                    disabled={f.added}
+                    className="h-7 text-xs"
+                    placeholder="Full name"
+                  />
+                </div>
+                <div className="space-y-0.5 flex-1 min-w-[120px]">
+                  <label className="text-[10px] text-muted-foreground">Team</label>
+                  <Input
+                    value={f.team}
+                    onChange={e => setQuickForms(prev => prev.map((x, i) => i === idx ? { ...x, team: e.target.value } : x))}
+                    disabled={f.added}
+                    className="h-7 text-xs"
+                    placeholder="Team"
+                  />
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[10px] text-muted-foreground">Position</label>
+                  <Select value={f.position} onValueChange={v => setQuickForms(prev => prev.map((x, i) => i === idx ? { ...x, position: v } : x))} disabled={f.added}>
+                    <SelectTrigger className="h-7 w-20 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {(POSITIONS[sport] ?? []).map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                {f.added ? (
+                  <p className="text-xs text-green-400 font-medium pb-0.5">✓ Added</p>
+                ) : (
+                  <Button size="sm" className="h-7 text-xs" onClick={() => handleAddPlayer(idx)} disabled={f.adding || !f.name.trim()}>
+                    {f.adding ? "Adding…" : "Add Player"}
+                  </Button>
+                )}
+              </div>
+              <p className="text-[10px] text-muted-foreground font-mono">CSV row {f.row} — "{f.rawName}"</p>
+            </div>
+          ))}
+          {quickForms.some(f => f.added) && (
+            <Button size="sm" variant="outline" className="gap-2 text-xs" onClick={handleReimport} disabled={importing}>
+              <Upload className="w-3 h-3" />{importing ? "Re-importing…" : "Re-import CSV"}
+            </Button>
+          )}
         </div>
       )}
     </div>

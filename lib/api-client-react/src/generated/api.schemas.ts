@@ -848,10 +848,17 @@ export interface BoxscoreImportInput {
   csvData: string;
 }
 
+export type BoxscoreImportResultNotFoundItem = {
+  rawName?: string;
+  team?: string;
+  row?: number;
+};
+
 export interface BoxscoreImportResult {
   inserted?: number;
   errors?: number;
   messages?: string[];
+  notFound?: BoxscoreImportResultNotFoundItem[];
 }
 
 export interface GameEditInput {

@@ -26,6 +26,7 @@ export * from './betSummaryBySportItem';
 export * from './boxscoreImportInput';
 export * from './boxScoreImportOptions';
 export * from './boxscoreImportResult';
+export * from './boxscoreImportResultNotFoundItem';
 export * from './boxScoreInput';
 export * from './boxScorePlayer';
 export * from './boxScoreResult';

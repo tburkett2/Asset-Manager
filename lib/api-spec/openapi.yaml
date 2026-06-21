@@ -2770,6 +2770,17 @@ components:
           type: array
           items:
             type: string
+        notFound:
+          type: array
+          items:
+            type: object
+            properties:
+              rawName:
+                type: string
+              team:
+                type: string
+              row:
+                type: integer
 
     GameEditInput:
       type: object
