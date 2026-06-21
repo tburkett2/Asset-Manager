@@ -10,6 +10,64 @@ import { recalcPlayerProps } from "./playerAdmin";
 
 const router: IRouter = Router();
 
+// ─── Team alias → full name (sport-scoped to handle overlapping abbrevs) ──────
+const TEAM_ALIASES: Record<string, Record<string, string>> = {
+  NBA: {
+    ATL:"Atlanta Hawks", BOS:"Boston Celtics", BKN:"Brooklyn Nets", CHA:"Charlotte Hornets",
+    CHI:"Chicago Bulls", CLE:"Cleveland Cavaliers", DAL:"Dallas Mavericks", DEN:"Denver Nuggets",
+    DET:"Detroit Pistons", GSW:"Golden State Warriors", GS:"Golden State Warriors",
+    HOU:"Houston Rockets", IND:"Indiana Pacers", LAC:"LA Clippers", LAL:"Los Angeles Lakers",
+    MEM:"Memphis Grizzlies", MIA:"Miami Heat", MIL:"Milwaukee Bucks", MIN:"Minnesota Timberwolves",
+    NOP:"New Orleans Pelicans", NO:"New Orleans Pelicans", NYK:"New York Knicks",
+    OKC:"Oklahoma City Thunder", ORL:"Orlando Magic", PHI:"Philadelphia 76ers",
+    PHX:"Phoenix Suns", POR:"Portland Trail Blazers", SAC:"Sacramento Kings",
+    SAS:"San Antonio Spurs", SA:"San Antonio Spurs", TOR:"Toronto Raptors",
+    UTA:"Utah Jazz", WAS:"Washington Wizards", WSH:"Washington Wizards",
+  },
+  WNBA: {
+    ATL:"Atlanta Dream", CHI:"Chicago Sky", CON:"Connecticut Sun", CT:"Connecticut Sun",
+    DAL:"Dallas Wings", IND:"Indiana Fever", LAS:"Las Vegas Aces", LV:"Las Vegas Aces",
+    LA:"Los Angeles Sparks", MIN:"Minnesota Lynx", NY:"New York Liberty",
+    NYL:"New York Liberty", PHX:"Phoenix Mercury", PHO:"Phoenix Mercury",
+    SEA:"Seattle Storm", WAS:"Washington Mystics", WSH:"Washington Mystics",
+    TOR:"Toronto Tempo", GS:"Golden State Valkyries", GSV:"Golden State Valkyries",
+  },
+  NFL: {
+    ARI:"Arizona Cardinals", ATL:"Atlanta Falcons", BAL:"Baltimore Ravens",
+    BUF:"Buffalo Bills", CAR:"Carolina Panthers", CHI:"Chicago Bears",
+    CIN:"Cincinnati Bengals", CLE:"Cleveland Browns", DAL:"Dallas Cowboys",
+    DEN:"Denver Broncos", DET:"Detroit Lions", GB:"Green Bay Packers",
+    HOU:"Houston Texans", IND:"Indianapolis Colts", JAX:"Jacksonville Jaguars",
+    JAC:"Jacksonville Jaguars", KC:"Kansas City Chiefs", LV:"Las Vegas Raiders",
+    OAK:"Las Vegas Raiders", LAC:"Los Angeles Chargers", LAR:"Los Angeles Rams",
+    LA:"Los Angeles Rams", MIA:"Miami Dolphins", MIN:"Minnesota Vikings",
+    NE:"New England Patriots", NO:"New Orleans Saints", NYG:"New York Giants",
+    NYJ:"New York Jets", PHI:"Philadelphia Eagles", PIT:"Pittsburgh Steelers",
+    SF:"San Francisco 49ers", SEA:"Seattle Seahawks", TB:"Tampa Bay Buccaneers",
+    TEN:"Tennessee Titans", WAS:"Washington Commanders", WSH:"Washington Commanders",
+  },
+  MLB: {
+    ARI:"Arizona Diamondbacks", ATL:"Atlanta Braves", BAL:"Baltimore Orioles",
+    BOS:"Boston Red Sox", CHC:"Chicago Cubs", CWS:"Chicago White Sox",
+    CIN:"Cincinnati Reds", CLE:"Cleveland Guardians", COL:"Colorado Rockies",
+    DET:"Detroit Tigers", HOU:"Houston Astros", KC:"Kansas City Royals",
+    LAA:"Los Angeles Angels", LAD:"Los Angeles Dodgers", MIA:"Miami Marlins",
+    MIL:"Milwaukee Brewers", MIN:"Minnesota Twins", NYM:"New York Mets",
+    NYY:"New York Yankees", OAK:"Oakland Athletics", PHI:"Philadelphia Phillies",
+    PIT:"Pittsburgh Pirates", SD:"San Diego Padres", SF:"San Francisco Giants",
+    SEA:"Seattle Mariners", STL:"St. Louis Cardinals", TB:"Tampa Bay Rays",
+    TEX:"Texas Rangers", TOR:"Toronto Blue Jays", WSH:"Washington Nationals",
+    WAS:"Washington Nationals",
+  },
+};
+
+/** Resolve a raw team string (abbrev or full name) to the canonical full name. */
+function resolveTeam(raw: string, sport: string): string {
+  const t = raw.trim();
+  const map = TEAM_ALIASES[sport] ?? {};
+  return map[t.toUpperCase()] ?? t;   // return full name if found, else original
+}
+
 const LOG_SELECT = {
   id:                  playerGameLogsTable.id,
   playerId:            playerGameLogsTable.playerId,
@@ -186,17 +244,20 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
       continue;
     }
 
-    const player = await resolvePlayer(rawName, game.sport, row["team"] || "");
+    // Expand abbreviations before any lookup or home/away logic
+    const resolvedTeam = resolveTeam(row["team"] || "", game.sport);
+
+    const player = await resolvePlayer(rawName, game.sport, resolvedTeam);
 
     if (!player) {
       errors++;
       messages.push(`Row ${i}: player "${rawName}" not found in ${game.sport}`);
-      notFound.push({ rawName, team: row["team"] || "", row: i });
+      notFound.push({ rawName, team: resolvedTeam, row: i });
       continue;
     }
 
-    // Determine home/away and opponent from team column or player's team
-    const rowTeam = row["team"] || player.team || "";
+    // Determine home/away and opponent from resolved team or player's team
+    const rowTeam = resolvedTeam || player.team || "";
     let homeAway = "home";
     let opponent = game.awayTeam;
     if (rowTeam) {
