@@ -498,7 +498,7 @@ export function ScheduleTab() {
   const [loaded,   setLoaded]   = useState(false);
 
   const { data: games, isLoading, refetch } = useAdminListGames(
-    loaded ? { sport, dateFrom: dateFrom || undefined, dateTo: dateTo || undefined, limit: 200 } : undefined,
+    loaded ? { sport, dateFrom: dateFrom || undefined, dateTo: dateTo || undefined, limit: dateFrom || dateTo ? 2000 : 200 } : undefined,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     { query: { enabled: loaded } as any }
   );
