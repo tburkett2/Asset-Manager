@@ -1013,6 +1013,10 @@ limit?: number;
 offset?: number;
 };
 
+export type ListPlayerTeamsParams = {
+sport?: string;
+};
+
 export type ListGamesParams = {
 sport?: string;
 team?: string;

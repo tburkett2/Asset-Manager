@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useListPlayers } from "@workspace/api-client-react";
+import { useListPlayers, useListPlayerTeams } from "@workspace/api-client-react";
 import { Link } from "wouter";
 import { Users, Search, ChevronUp, ChevronDown, ChevronsUpDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -53,15 +53,26 @@ function statValues(player: any) {
 export default function Players() {
   const [search, setSearch] = useState("");
   const [sport, setSport] = useState<string>("ALL");
+  const [team, setTeam] = useState<string>("ALL");
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
 
+  const { data: teams = [] } = useListPlayerTeams(
+    sport === "ALL" ? undefined : { sport },
+  );
+
   const { data: players, isLoading } = useListPlayers({
     sport: sport === "ALL" ? undefined : sport,
+    team: team === "ALL" ? undefined : team,
     search: search || undefined,
     limit: 100,
     offset: 0,
   });
+
+  function handleSportChange(value: string) {
+    setSport(value);
+    setTeam("ALL");
+  }
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) {
@@ -99,7 +110,7 @@ export default function Players() {
             className="pl-9 bg-card border-border"
           />
         </div>
-        <Select value={sport} onValueChange={setSport}>
+        <Select value={sport} onValueChange={handleSportChange}>
           <SelectTrigger className="w-40 bg-card border-border">
             <SelectValue placeholder="Sport" />
           </SelectTrigger>
@@ -109,6 +120,23 @@ export default function Players() {
             <SelectItem value="WNBA">WNBA</SelectItem>
             <SelectItem value="NFL">NFL</SelectItem>
             <SelectItem value="MLB">MLB</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select
+          value={team}
+          onValueChange={setTeam}
+          disabled={teams.length === 0}
+        >
+          <SelectTrigger className="w-48 bg-card border-border">
+            <SelectValue placeholder="All Teams" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">All Teams</SelectItem>
+            {teams.map((t) => (
+              <SelectItem key={t} value={t}>
+                {t}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>

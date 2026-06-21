@@ -61,6 +61,7 @@ export * from './listBetsParams';
 export * from './listGamesParams';
 export * from './listOddsParams';
 export * from './listPlayersParams';
+export * from './listPlayerTeamsParams';
 export * from './listPropLinesParams';
 export * from './liveImportAllResult';
 export * from './liveImportResult';

@@ -1,8 +1,9 @@
 import { Router, type IRouter } from "express";
-import { eq, and, ilike, or, sql } from "drizzle-orm";
+import { eq, and, ilike, or, sql, asc } from "drizzle-orm";
 import { db, playersTable, playerGameLogsTable, propLinesTable, savedPlayersTable } from "@workspace/db";
 import {
   ListPlayersQueryParams,
+  ListPlayerTeamsQueryParams,
   GetPlayerParams,
   GetPlayerGameLogsParams,
   GetPlayerPropLinesParams,
@@ -42,6 +43,23 @@ router.get("/players", async (req, res): Promise<void> => {
     .offset(offset ?? 0);
 
   res.json(players);
+});
+
+router.get("/players/teams", async (req, res): Promise<void> => {
+  const parsed = ListPlayerTeamsQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const { sport } = parsed.data;
+
+  const rows = await db
+    .selectDistinct({ team: playersTable.team })
+    .from(playersTable)
+    .where(sport ? eq(playersTable.sport, sport) : undefined)
+    .orderBy(asc(playersTable.team));
+
+  res.json(rows.map((r) => r.team));
 });
 
 router.get("/players/:id", async (req, res): Promise<void> => {

@@ -59,6 +59,7 @@ import type {
   ListBetsParams,
   ListGamesParams,
   ListOddsParams,
+  ListPlayerTeamsParams,
   ListPlayersParams,
   ListPropLinesParams,
   LiveImportAllResult,
@@ -333,6 +334,90 @@ export function useListPlayers<TData = Awaited<ReturnType<typeof listPlayers>>, 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListPlayersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListPlayerTeamsUrl = (params?: ListPlayerTeamsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/players/teams?${stringifiedParams}` : `/api/players/teams`
+}
+
+/**
+ * @summary List distinct team names from the players table
+ */
+export const listPlayerTeams = async (params?: ListPlayerTeamsParams, options?: RequestInit): Promise<string[]> => {
+
+  return customFetch<string[]>(getListPlayerTeamsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPlayerTeamsQueryKey = (params?: ListPlayerTeamsParams,) => {
+    return [
+    `/api/players/teams`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPlayerTeamsQueryOptions = <TData = Awaited<ReturnType<typeof listPlayerTeams>>, TError = ErrorType<unknown>>(params?: ListPlayerTeamsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPlayerTeams>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPlayerTeamsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlayerTeams>>> = ({ signal }) => listPlayerTeams(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPlayerTeams>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPlayerTeamsQueryResult = NonNullable<Awaited<ReturnType<typeof listPlayerTeams>>>
+export type ListPlayerTeamsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List distinct team names from the players table
+ */
+
+export function useListPlayerTeams<TData = Awaited<ReturnType<typeof listPlayerTeams>>, TError = ErrorType<unknown>>(
+ params?: ListPlayerTeamsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPlayerTeams>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPlayerTeamsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

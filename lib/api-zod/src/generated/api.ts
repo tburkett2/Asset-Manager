@@ -67,6 +67,17 @@ export const ListPlayersResponse = zod.array(ListPlayersResponseItem)
 
 
 /**
+ * @summary List distinct team names from the players table
+ */
+export const ListPlayerTeamsQueryParams = zod.object({
+  "sport": zod.coerce.string().optional()
+})
+
+export const ListPlayerTeamsResponseItem = zod.string()
+export const ListPlayerTeamsResponse = zod.array(ListPlayerTeamsResponseItem)
+
+
+/**
  * @summary Get player by ID
  */
 export const GetPlayerParams = zod.object({
