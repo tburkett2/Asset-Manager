@@ -13,7 +13,8 @@ router.get("/admin/players/duplicates", requireAdmin, async (_req, res): Promise
 
   const groups = new Map<string, typeof all>();
   for (const p of all) {
-    const key = p.name.trim().toLowerCase();
+    // Scope duplicates to the same sport — same name in NFL vs MLB are NOT duplicates
+    const key = `${p.sport}:${p.name.trim().toLowerCase()}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(p);
   }

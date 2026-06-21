@@ -9,6 +9,9 @@ import { logger } from "./logger";
  */
 export async function normalizePlayerTeams(): Promise<void> {
   try {
+    // Ensure accent-insensitive search extension is available
+    await db.execute(sql`CREATE EXTENSION IF NOT EXISTS unaccent`);
+
     const nba = await db.execute(sql`
       UPDATE players SET team = CASE team
         WHEN 'ATL' THEN 'Atlanta Hawks' WHEN 'BKN' THEN 'Brooklyn Nets'

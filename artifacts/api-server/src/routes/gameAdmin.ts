@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, gte, lte, desc, sql, ilike } from "drizzle-orm";
+import { eq, and, gte, lte, desc, sql, ilike, type SQL } from "drizzle-orm";
 import { db, gamesTable, playerGameLogsTable, playersTable } from "@workspace/db";
 import { requireAdmin } from "../lib/roleAuth";
 import {
@@ -193,14 +193,19 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
   };
 
   // Resolve player name → DB record, scoped to sport + team.
-  // Falls back to sport-only (no team) for traded players whose DB team
-  // no longer matches the team listed in the CSV.
+  // Uses unaccent() for accent-insensitive matching (e.g. "Fagbenle" matches "Fágbénlé").
+  // Falls back to sport-only (no team) for traded players whose DB team no longer
+  // matches the team listed in the CSV.
   const resolvePlayer = async (rawName: string, sport: string, rowTeam: string) => {
     const teamCondition = rowTeam
       ? ilike(playersTable.team, `%${rowTeam.trim()}%`)
       : undefined;
 
-    const sportConditions = (nameExpr: ReturnType<typeof ilike>, includeTeam: boolean) =>
+    // Accent-insensitive name match using PostgreSQL unaccent()
+    const nameLike = (pattern: string): SQL<unknown> =>
+      sql`unaccent(${playersTable.name}) ILIKE unaccent(${pattern})`;
+
+    const buildWhere = (nameExpr: SQL<unknown>, includeTeam: boolean) =>
       [
         nameExpr,
         eq(playersTable.sport, sport),
@@ -213,40 +218,30 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
       ? `${abbrevMatch[1].toUpperCase()}% ${abbrevMatch[2].trim()}`
       : null;
 
-    // 1. Exact name match — with team (most precise)
-    const [exact] = await db
-      .select({ id: playersTable.id, team: playersTable.team, name: playersTable.name })
-      .from(playersTable)
-      .where(and(...sportConditions(ilike(playersTable.name, rawName.trim()), true)))
-      .limit(1);
+    const sel = { id: playersTable.id, team: playersTable.team, name: playersTable.name };
+
+    // 1. Exact name match — with team (most precise, accent-insensitive)
+    const [exact] = await db.select(sel).from(playersTable)
+      .where(and(...buildWhere(nameLike(rawName.trim()), true))).limit(1);
     if (exact) return exact;
 
-    // 2. Abbreviated name (e.g. "K. Iriafen") — with team
+    // 2. Abbreviated name (e.g. "K. Iriafen") — with team, accent-insensitive
     if (abbrevPattern) {
-      const [abbrev] = await db
-        .select({ id: playersTable.id, team: playersTable.team, name: playersTable.name })
-        .from(playersTable)
-        .where(and(...sportConditions(ilike(playersTable.name, abbrevPattern), true)))
-        .limit(1);
+      const [abbrev] = await db.select(sel).from(playersTable)
+        .where(and(...buildWhere(nameLike(abbrevPattern), true))).limit(1);
       if (abbrev) return abbrev;
     }
 
     // 3. Traded-player fallback — exact name, sport only (ignore team)
     if (teamCondition) {
-      const [traded] = await db
-        .select({ id: playersTable.id, team: playersTable.team, name: playersTable.name })
-        .from(playersTable)
-        .where(and(...sportConditions(ilike(playersTable.name, rawName.trim()), false)))
-        .limit(1);
+      const [traded] = await db.select(sel).from(playersTable)
+        .where(and(...buildWhere(nameLike(rawName.trim()), false))).limit(1);
       if (traded) return traded;
 
-      // 4. Abbreviated + sport only (traded player, abbreviated name)
+      // 4. Abbreviated + sport only (traded player with abbreviated name)
       if (abbrevPattern) {
-        const [tradedAbbrev] = await db
-          .select({ id: playersTable.id, team: playersTable.team, name: playersTable.name })
-          .from(playersTable)
-          .where(and(...sportConditions(ilike(playersTable.name, abbrevPattern), false)))
-          .limit(1);
+        const [tradedAbbrev] = await db.select(sel).from(playersTable)
+          .where(and(...buildWhere(nameLike(abbrevPattern), false))).limit(1);
         if (tradedAbbrev) return tradedAbbrev;
       }
     }
