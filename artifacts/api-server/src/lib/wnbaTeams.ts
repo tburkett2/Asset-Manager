@@ -1,3 +1,5 @@
+import { logger } from "./logger";
+
 export const WNBA_TEAM_FULL_NAMES: Record<string, string> = {
   ATL: "Atlanta Dream",
   CHI: "Chicago Sky",
@@ -17,5 +19,12 @@ export const WNBA_TEAM_FULL_NAMES: Record<string, string> = {
 };
 
 export function resolveWnbaTeamName(abbr: string): string {
-  return WNBA_TEAM_FULL_NAMES[abbr.toUpperCase()] ?? abbr;
+  const key = abbr.toUpperCase();
+  if (!(key in WNBA_TEAM_FULL_NAMES)) {
+    logger.warn(
+      { wnbaTeamCode: key },
+      `Unknown WNBA team code "${key}" — add it to WNBA_TEAM_FULL_NAMES in lib/wnbaTeams.ts`,
+    );
+  }
+  return WNBA_TEAM_FULL_NAMES[key] ?? abbr;
 }
