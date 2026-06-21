@@ -6,7 +6,7 @@ import {
   useAdminCreatePlayer, useAdminDeletePlayer, useAdminUpdatePlayer,
   useAdminListGames, useAdminImportGameBoxscore,
   useAdminImportPlayersCsv, useAdminImportScheduleCsv,
-  useAdminRecalcProps, useRefreshOdds,
+  useAdminRecalcProps, useRefreshOdds, useAdminWnbaTeamDiff, getAdminWnbaTeamDiffQueryKey,
   useAdminAiSeedPreview, useAdminAiSeedCommit,
   useAdminGetDuplicatePlayers, useAdminMergePlayers,
   useAdminEspnRosterPreview, useAdminEspnRosterCommit,
@@ -1726,6 +1726,14 @@ function ToolsTab() {
   const { mutateAsync: recalcProps, isPending: recalcPending } = useAdminRecalcProps();
   const { mutateAsync: refreshOdds, isPending: oddsPending } = useRefreshOdds();
 
+  const {
+    data: wnbaDiff,
+    isFetching: wnbaFetching,
+    isError: wnbaError,
+    refetch: runWnbaDiff,
+    isFetched: wnbaRan,
+  } = useAdminWnbaTeamDiff({ query: { enabled: false, queryKey: getAdminWnbaTeamDiffQueryKey() } });
+
   const handleRecalc = async () => {
     try {
       const result = await recalcProps() as any;
@@ -1739,6 +1747,8 @@ function ToolsTab() {
       toast({ title: `Odds refresh: ${result.recordsFetched} records fetched` });
     } catch (e: any) { toast({ title: "Failed", description: e?.message, variant: "destructive" }); }
   };
+
+  const handleWnbaDiff = () => { runWnbaDiff(); };
 
   return (
     <div className="space-y-4">
@@ -1760,6 +1770,82 @@ function ToolsTab() {
             {oddsPending ? "Refreshing..." : "Refresh Now"}
           </Button>
         </div>
+      </div>
+
+      {/* WNBA Team Diff */}
+      <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1">
+            <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <BarChart2 className="w-4 h-4 text-pink-400" />
+              WNBA Team Diff
+            </h4>
+            <p className="text-xs text-muted-foreground">
+              Compares Sleeper WNBA team codes against the local mapping. Flags any codes missing a full-name entry so they can be patched before they surface as raw abbreviations.
+            </p>
+          </div>
+          <Button onClick={handleWnbaDiff} disabled={wnbaFetching} size="sm" variant="outline" className="gap-2 shrink-0">
+            {wnbaFetching
+              ? <><Loader2 className="w-4 h-4 animate-spin" />Checking…</>
+              : <><RefreshCw className="w-4 h-4" />Run Check</>
+            }
+          </Button>
+        </div>
+
+        {wnbaError && (
+          <div className="flex items-center gap-2 rounded-lg bg-destructive/10 border border-destructive/30 px-3 py-2">
+            <AlertCircle className="w-4 h-4 text-destructive shrink-0" />
+            <p className="text-xs text-destructive">Failed to reach Sleeper API. Check server logs for details.</p>
+          </div>
+        )}
+
+        {wnbaRan && !wnbaFetching && !wnbaError && wnbaDiff && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <span>{wnbaDiff.knownCodeCount} known</span>
+              <span className="text-border">·</span>
+              <span>{wnbaDiff.totalSleeperCodes} total Sleeper codes</span>
+            </div>
+
+            {wnbaDiff.unknownCodes.length === 0 ? (
+              <div className="flex items-center gap-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-3 py-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <p className="text-xs text-emerald-400 font-medium">All team codes are mapped — no unknown codes found.</p>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-amber-400 flex items-center gap-1.5">
+                  <AlertCircle className="w-3.5 h-3.5" />
+                  {wnbaDiff.unknownCodes.length} unknown code{wnbaDiff.unknownCodes.length !== 1 ? "s" : ""} — missing from WNBA_TEAM_FULL_NAMES
+                </p>
+                <div className="rounded-lg border border-border overflow-hidden">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b border-border bg-muted/20">
+                        <th className="text-left px-3 py-2 text-muted-foreground font-medium">Code</th>
+                        <th className="text-left px-3 py-2 text-muted-foreground font-medium">Display Name</th>
+                        <th className="text-right px-3 py-2 text-muted-foreground font-medium">Players</th>
+                        <th className="text-left px-3 py-2 text-muted-foreground font-medium">Sample Players</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {wnbaDiff.unknownCodes.map((row) => (
+                        <tr key={row.code} className="border-b border-border/40 last:border-0 hover:bg-muted/10">
+                          <td className="px-3 py-2 font-mono font-semibold text-amber-400">{row.code}</td>
+                          <td className="px-3 py-2 text-foreground">{row.displayName}</td>
+                          <td className="px-3 py-2 text-right text-muted-foreground">{row.playerCount}</td>
+                          <td className="px-3 py-2 text-muted-foreground truncate max-w-[200px]">
+                            {row.samplePlayers.join(", ") || "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
