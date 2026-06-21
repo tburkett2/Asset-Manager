@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, sql, ilike } from "drizzle-orm";
 import { db, playersTable, playerGameLogsTable, propLinesTable, gamesTable } from "@workspace/db";
 import { requireAdmin } from "../lib/roleAuth";
 import {
@@ -56,7 +56,7 @@ router.post("/admin/import/players", requireAdmin, async (req, res): Promise<voi
 
   const lines = parsed.data.csvData.trim().split("\n");
   const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
-  let inserted = 0, errors = 0;
+  let inserted = 0, updated = 0, errors = 0;
   const messages: string[] = [];
 
   for (let i = 1; i < lines.length; i++) {
@@ -70,32 +70,49 @@ router.post("/admin/import/players", requireAdmin, async (req, res): Promise<voi
       continue;
     }
 
+    const sport = row.sport.toUpperCase();
+    const num = (k: string) => row[k] ? parseFloat(row[k]) : null;
+    const playerData = {
+      name: row.name,
+      team: row.team,
+      sport,
+      position: row.position,
+      jerseyNumber: row.jerseynumber || row.jersey_number || null,
+      activeStatus: true,
+      avgPoints: num("avgpoints"),
+      avgRebounds: num("avgrebounds"),
+      avgAssists: num("avgassists"),
+      avgPassingYards: num("avgpassingyards"),
+      avgRushingYards: num("avgrushingyards"),
+      avgReceivingYards: num("avgreceivinyards"),
+      avgStrikeouts: num("avgstrikeouts"),
+      avgHits: num("avghits"),
+      gamesPlayed: row.gamesplayed ? parseInt(row.gamesplayed) : null,
+    };
+
     try {
-      await db.insert(playersTable).values({
-        name: row.name,
-        team: row.team,
-        sport: row.sport.toUpperCase(),
-        position: row.position,
-        jerseyNumber: row.jerseynumber || row.jersey_number || null,
-        activeStatus: true,
-        avgPoints: row.avgpoints ? parseFloat(row.avgpoints) : null,
-        avgRebounds: row.avgrebounds ? parseFloat(row.avgrebounds) : null,
-        avgAssists: row.avgassists ? parseFloat(row.avgassists) : null,
-        avgPassingYards: row.avgpassingyards ? parseFloat(row.avgpassingyards) : null,
-        avgRushingYards: row.avgrushingyards ? parseFloat(row.avgrushingyards) : null,
-        avgReceivingYards: row.avgreceivinyards ? parseFloat(row.avgreceivinyards) : null,
-        avgStrikeouts: row.avgstrikeouts ? parseFloat(row.avgstrikeouts) : null,
-        avgHits: row.avghits ? parseFloat(row.avghits) : null,
-        gamesPlayed: row.gamesplayed ? parseInt(row.gamesplayed) : null,
-      }).onConflictDoNothing();
-      inserted++;
+      // Look up existing player by name + sport (case-insensitive)
+      const [existing] = await db
+        .select({ id: playersTable.id })
+        .from(playersTable)
+        .where(and(ilike(playersTable.name, row.name), eq(playersTable.sport, sport)))
+        .limit(1);
+
+      if (existing) {
+        // Update all provided fields on the existing record
+        await db.update(playersTable).set(playerData).where(eq(playersTable.id, existing.id));
+        updated++;
+      } else {
+        await db.insert(playersTable).values(playerData);
+        inserted++;
+      }
     } catch (e: any) {
       errors++;
       messages.push(`Row ${i}: ${e.message}`);
     }
   }
 
-  res.json({ inserted, updated: 0, errors, messages });
+  res.json({ inserted, updated, errors, messages });
 });
 
 // CSV import box scores
