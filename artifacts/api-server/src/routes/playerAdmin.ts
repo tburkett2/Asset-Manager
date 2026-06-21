@@ -10,7 +10,7 @@ import {
   AdminImportBoxScoresCsvBody,
   AdminImportScheduleCsvBody,
 } from "@workspace/api-zod";
-import { recalcPlayerProps, autoCreatePropLines } from "../lib/recalc";
+import { recalcPlayerProps, autoCreatePropLines, clearStaleAverages } from "../lib/recalc";
 
 const router: IRouter = Router();
 
@@ -360,7 +360,7 @@ router.post("/admin/import/schedule-csv", requireAdmin, async (req, res): Promis
   res.json({ inserted, updated, errors, messages });
 });
 
-// Recalc all props + auto-create missing prop lines
+// Recalc all props + auto-create missing prop lines + clear stale averages
 router.post("/admin/recalc-props", requireAdmin, async (_req, res): Promise<void> => {
   const players = await db.select({ id: playersTable.id }).from(playersTable);
   const playerIds = players.map((p) => p.id);
@@ -369,7 +369,15 @@ router.post("/admin/recalc-props", requireAdmin, async (_req, res): Promise<void
     updated += await recalcPlayerProps(pid);
   }
   const created = await autoCreatePropLines(playerIds);
-  res.json({ inserted: created, updated, errors: 0, messages: [`Recalculated props for ${players.length} players, auto-created ${created} new prop lines`] });
+  const cleared = await clearStaleAverages();
+  res.json({
+    inserted: created,
+    updated,
+    errors: 0,
+    messages: [
+      `Recalculated props for ${players.length} players, auto-created ${created} new prop lines, cleared stale averages for ${cleared} players with no game logs`,
+    ],
+  });
 });
 
 export { recalcPlayerProps, autoCreatePropLines };

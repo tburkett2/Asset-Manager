@@ -257,7 +257,76 @@ export async function importNflPlayers(): Promise<SportImportResult> {
   }
 }
 
+// ─── NFL Schedule (ESPN scoreboard primary → TheSportsDB fallback) ────────────
+//
+// ESPN NFL scoreboard returns full-season coverage via week+seasontype params.
+// Produces externalIds as `nfl-{espnEventId}` (numeric) — consistent with the
+// NFL box score importer's numeric-ID guard.
+
+async function importNflScheduleEspn(fromDate?: string): Promise<SportImportResult> {
+  let errors = 0;
+  const rows: any[] = [];
+  const seen = new Set<string>();
+
+  try {
+    const year = parseInt(currentNflSeason()); // e.g. 2024
+
+    // Regular season weeks 1–18 + 4 playoff rounds (seasontype=3 weeks 1–4)
+    const requests: Array<{ seasontype: number; week: number }> = [
+      ...Array.from({ length: 18 }, (_, i) => ({ seasontype: 2, week: i + 1 })),
+      ...Array.from({ length: 4  }, (_, i) => ({ seasontype: 3, week: i + 1 })),
+    ];
+
+    for (const { seasontype, week } of requests) {
+      try {
+        const res = await fetch(
+          `https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?week=${week}&seasontype=${seasontype}&year=${year}&limit=50`,
+          { headers: ESPN_HEADERS, signal: AbortSignal.timeout(10_000) }
+        );
+        if (!res.ok) { errors++; continue; }
+        const data = await res.json() as any;
+
+        for (const event of data.events ?? []) {
+          const externalId = `nfl-${event.id}`;
+          if (seen.has(externalId)) continue;
+          seen.add(externalId);
+
+          const comp = event.competitions?.[0];
+          if (!comp) continue;
+          const home = comp.competitors?.find((t: any) => t.homeAway === "home");
+          const away = comp.competitors?.find((t: any) => t.homeAway === "away");
+          const statusName = event.status?.type?.name ?? "STATUS_SCHEDULED";
+          const dateStr = event.date?.slice(0, 10) ?? "";
+          if (fromDate && dateStr < fromDate) continue;
+
+          rows.push({
+            externalId,
+            sport:       "NFL",
+            date:        dateStr || formatDate(new Date()),
+            homeTeam:    home?.team?.abbreviation ?? "?",
+            awayTeam:    away?.team?.abbreviation ?? "?",
+            homeScore:   home?.score != null ? parseInt(home.score) : null,
+            awayScore:   away?.score != null ? parseInt(away.score) : null,
+            isCompleted: statusName === "STATUS_FINAL",
+            status:      mapStatus(statusName),
+            venue:       comp.venue?.fullName ?? null,
+            startTime:   event.date ? new Date(event.date) : null,
+          });
+        }
+      } catch { errors++; }
+    }
+
+    const synced = await upsertGames(rows);
+    return { sport: "NFL", type: "schedule", synced, errors };
+  } catch (e: any) {
+    return { sport: "NFL", type: "schedule", synced: 0, errors: errors + 1, message: e.message };
+  }
+}
+
 export async function importNflSchedule(fromDate?: string): Promise<SportImportResult> {
+  const espnResult = await importNflScheduleEspn(fromDate);
+  if (espnResult.synced > 0 || espnResult.errors === 0) return espnResult;
+  // Fallback: TheSportsDB (free key returns ≤5 events; used only if ESPN is blocked)
   return importTheSportsDbSchedule("4391", currentNflSeason(), "NFL", fromDate);
 }
 
@@ -340,7 +409,11 @@ export async function importWnbaPlayers(): Promise<SportImportResult> {
   }
 }
 
-// ─── NBA Schedule (cdn.nba.com → TheSportsDB fallback) ───────────────────────
+// ─── NBA Schedule (ESPN scoreboard primary → cdn.nba.com fallback → TheSportsDB) ─
+//
+// ESPN NBA scoreboard produces externalIds as `nba-{espnEventId}` — consistent with
+// the NBA box score importer. cdn.nba.com returns the full season schedule (1,400+
+// games) but uses a different gameId format; used as fallback for season-wide coverage.
 
 function currentNbaSeason(): string {
   const now = new Date();
@@ -355,12 +428,72 @@ function currentNflSeason(): string {
   return now.getMonth() >= 6 ? String(year) : String(year - 1);
 }
 
-/**
- * NBA schedule via cdn.nba.com static JSON (primary).
- * Falls back to TheSportsDB (free tier; returns ≤5 events) if the CDN is
- * unreachable or returns a non-200 status (e.g. IP-blocked in production).
- */
+async function importNbaScheduleEspn(fromDate?: string): Promise<SportImportResult> {
+  let errors = 0;
+  const rows: any[] = [];
+  const seen = new Set<string>();
+
+  try {
+    const today = new Date();
+    // NBA season: Oct through Jun — sample every 10 days over a 240-day window
+    const offsets = Array.from({ length: 25 }, (_, i) => (i - 12) * 10);
+    const datesToFetch = offsets.map(o => {
+      const d = new Date(today); d.setDate(today.getDate() + o);
+      return espnDateStr(d);
+    });
+
+    for (const dateStr of datesToFetch) {
+      try {
+        const isoDate = `${dateStr.slice(0, 4)}-${dateStr.slice(4, 6)}-${dateStr.slice(6, 8)}`;
+        if (fromDate && isoDate < fromDate) continue;
+
+        const res = await fetch(
+          `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${dateStr}&limit=50`,
+          { headers: ESPN_HEADERS, signal: AbortSignal.timeout(10_000) }
+        );
+        if (!res.ok) { errors++; continue; }
+        const data = await res.json() as any;
+
+        for (const event of data.events ?? []) {
+          const externalId = `nba-${event.id}`;
+          if (seen.has(externalId)) continue;
+          seen.add(externalId);
+
+          const comp = event.competitions?.[0];
+          if (!comp) continue;
+          const home = comp.competitors?.find((t: any) => t.homeAway === "home");
+          const away = comp.competitors?.find((t: any) => t.homeAway === "away");
+          const statusName = event.status?.type?.name ?? "STATUS_SCHEDULED";
+
+          rows.push({
+            externalId,
+            sport:       "NBA",
+            date:        event.date?.slice(0, 10) ?? formatDate(new Date()),
+            homeTeam:    home?.team?.abbreviation ?? "?",
+            awayTeam:    away?.team?.abbreviation ?? "?",
+            homeScore:   home?.score != null ? parseInt(home.score) : null,
+            awayScore:   away?.score != null ? parseInt(away.score) : null,
+            isCompleted: statusName === "STATUS_FINAL",
+            status:      mapStatus(statusName),
+            venue:       comp.venue?.fullName ?? null,
+            startTime:   event.date ? new Date(event.date) : null,
+          });
+        }
+      } catch { errors++; }
+    }
+
+    const synced = await upsertGames(rows);
+    return { sport: "NBA", type: "schedule", synced, errors };
+  } catch (e: any) {
+    return { sport: "NBA", type: "schedule", synced: 0, errors: errors + 1, message: e.message };
+  }
+}
+
 export async function importNbaSchedule(fromDate?: string): Promise<SportImportResult> {
+  // ESPN primary (produces nba-{espnId} compatible with box score importer)
+  const espnResult = await importNbaScheduleEspn(fromDate);
+  if (espnResult.synced > 0 || espnResult.errors === 0) return espnResult;
+
   const season = currentNbaSeason();
 
   // ── Primary: cdn.nba.com static schedule JSON ──────────────────────────────
@@ -772,20 +905,12 @@ export async function importMlbBoxScores(fromDate?: string, gameLimit = 10): Pro
   }
 }
 
-// ─── NBA Boxscores (cdn.nba.com liveData) ────────────────────────────────────
+// ─── NBA Boxscores (ESPN summary — consistent with ESPN schedule externalIds) ──
 //
-// Uses cdn.nba.com box score JSON, consistent with the NBA schedule source.
-// NBA schedule writes externalIds as `nba-{cdnGameId}` (10-digit, e.g. 0022500823).
-// Box score JSON endpoint: cdn.nba.com/static/json/liveData/boxscore/boxscore_{gameId}.json
-// Note: cdn.nba.com returns 403 from Replit production IPs. Box scores for NBA
-// games must be imported via the admin CSV upload path until this is unblocked.
-
-const NBA_CDN_HEADERS = {
-  "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
-  "Referer":    "https://www.nba.com/",
-  "Origin":     "https://www.nba.com",
-  "Accept":     "application/json, */*",
-};
+// NBA schedule uses ESPN NBA scoreboard as primary, producing `nba-{espnEventId}`.
+// CDN-fallback games have IDs matching /^nba-00\d{8}$/ (10-digit format) — those
+// cannot be resolved by ESPN summary, so they are skipped here; import them via
+// admin CSV upload if needed.
 
 export async function importNbaBoxScores(fromDate?: string, gameLimit = 10): Promise<SportImportResult> {
   let errors = 0;
@@ -816,51 +941,55 @@ export async function importNbaBoxScores(fromDate?: string, gameLimit = 10): Pro
 
     for (const game of games) {
       if (!game.externalId) continue;
-      // externalId format: "nba-{10-digit cdnGameId}" e.g. nba-0022500823
-      const gameId = game.externalId.replace("nba-", "");
+      const eventId = game.externalId.replace("nba-", "");
+      // Skip CDN-format game IDs (10-digit starting with "00") — ESPN won't resolve them
+      if (/^00\d{8}$/.test(eventId)) continue;
       try {
         const res = await fetch(
-          `https://cdn.nba.com/static/json/liveData/boxscore/boxscore_${gameId}.json`,
-          { headers: NBA_CDN_HEADERS, signal: AbortSignal.timeout(10_000) }
+          `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=${eventId}`,
+          { headers: ESPN_HEADERS, signal: AbortSignal.timeout(15_000) }
         );
         if (!res.ok) { errors++; continue; }
         const data = await res.json() as any;
 
-        for (const side of ["homeTeam", "awayTeam"] as const) {
-          const team = data.game?.[side];
-          if (!team) continue;
-          const isHome   = side === "homeTeam";
-          const opponent = isHome ? game.awayTeam : game.homeTeam;
+        for (const group of data.boxscore?.players ?? []) {
+          const teamAbbr: string = group.team?.abbreviation ?? "";
+          const isHome   = teamAbbr === game.homeTeam;
           const homeAway = isHome ? "home" : "away";
+          const opponent = isHome ? game.awayTeam : game.homeTeam;
 
-          for (const player of team.players ?? []) {
-            const s = player.statistics ?? {};
-            if (!s.minutes || s.minutes === "PT00M00.00S") continue; // Did Not Play
+          for (const stat of group.statistics ?? []) {
+            const keys: string[] = stat.keys ?? [];
+            const idxMap: Record<string, number> = Object.fromEntries(keys.map((k, i) => [k, i]));
 
-            const espnKey  = `espn-nba-${player.personId}`;
-            let playerId   = espnIdMap.get(espnKey);
-            if (!playerId) playerId = nameMap.get((player.name ?? "").toLowerCase().trim());
-            if (!playerId) continue;
+            for (const ath of stat.athletes ?? []) {
+              const athlete   = ath.athlete;
+              const rawStats: string[] = ath.stats ?? [];
+              if (!athlete || !rawStats.length) continue;
 
-            const parseCdnMins = (m: string) => {
-              // Format: "PT30M15.00S"
-              const match = m?.match(/PT(\d+)M([\d.]+)S/);
-              return match ? parseInt(match[1]) + parseFloat(match[2]) / 60 : null;
-            };
+              const espnKey  = `espn-nba-${athlete.id}`;
+              let playerId   = espnIdMap.get(espnKey);
+              if (!playerId) playerId = nameMap.get((athlete.displayName ?? "").toLowerCase().trim());
+              if (!playerId) continue;
 
-            allLogs.push({
-              playerId, gameId: game.id, gameDate: game.date, opponent, homeAway,
-              minutesPlayed:     parseCdnMins(s.minutes),
-              points:            s.points            ?? null,
-              rebounds:          s.reboundsTotal      ?? null,
-              assists:           s.assists            ?? null,
-              steals:            s.steals             ?? null,
-              blocks:            s.blocks             ?? null,
-              turnovers:         s.turnovers          ?? null,
-              threePointersMade: s.threePointersMade  ?? null,
-              fieldGoalsMade:    s.fieldGoalsMade      ?? null,
-              fieldGoalAttempts: s.fieldGoalsAttempted ?? null,
-            });
+              const get = (k: string) => parseNum(rawStats[idxMap[k]]);
+              const [fgMade, fgAtt]  = parseFraction(rawStats[idxMap["fieldGoalsMade-fieldGoalsAttempted"]]);
+              const [threeMade]      = parseFraction(rawStats[idxMap["threePointFieldGoalsMade-threePointFieldGoalsAttempted"]]);
+
+              allLogs.push({
+                playerId, gameId: game.id, gameDate: game.date, opponent, homeAway,
+                minutesPlayed:     parseMins(rawStats[idxMap["minutes"]]),
+                points:            get("points"),
+                rebounds:          get("rebounds"),
+                assists:           get("assists"),
+                steals:            get("steals"),
+                blocks:            get("blocks"),
+                turnovers:         get("turnovers"),
+                threePointersMade: threeMade,
+                fieldGoalsMade:    fgMade,
+                fieldGoalAttempts: fgAtt,
+              });
+            }
           }
         }
       } catch { errors++; }
@@ -871,7 +1000,7 @@ export async function importNbaBoxScores(fromDate?: string, gameLimit = 10): Pro
     return { sport: "NBA", type: "boxscores", synced, errors };
   } catch (e: any) {
     return { sport: "NBA", type: "boxscores", synced: 0, errors: errors + 1,
-      message: `cdn.nba.com may be blocked in production (403). ${e.message}` };
+      message: `ESPN NBA may be blocked in production. ${e.message}` };
   }
 }
 
