@@ -119,7 +119,8 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
 
   const rawCsv = parsed.data.csvData.replace(/^\uFEFF/, "").trim();
   const lines = rawCsv.split(/\r?\n/);
-  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase().replace(/\s+/g, ""));
+  // Normalise headers: lowercase, strip spaces AND underscores so player_name → playername
+  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase().replace(/[\s_]+/g, ""));
 
   let inserted = 0, errors = 0;
   const messages: string[] = [];
@@ -129,6 +130,36 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
     if (!v || v.trim() === "" || v.trim() === "-") return null;
     const f = parseFloat(v.trim());
     return isNaN(f) ? null : f;
+  };
+
+  // Resolve abbreviated name "K. Iriafen" → full DB name "Kayla Iriafen"
+  const resolvePlayer = async (rawName: string, sport: string) => {
+    // 1. Exact / full-name match first
+    const [exact] = await db
+      .select({ id: playersTable.id, team: playersTable.team, name: playersTable.name })
+      .from(playersTable)
+      .where(and(ilike(playersTable.name, rawName.trim()), eq(playersTable.sport, sport), eq(playersTable.activeStatus, true)))
+      .limit(1);
+    if (exact) return exact;
+
+    // 2. Abbreviated match: "K. Iriafen" → first initial + last name
+    const abbrevMatch = rawName.trim().match(/^([A-Z])\.\s+(.+)$/i);
+    if (abbrevMatch) {
+      const initial = abbrevMatch[1].toUpperCase();
+      const lastName = abbrevMatch[2].trim();
+      // e.g. WHERE name ILIKE 'K% Iriafen'
+      const [abbrev] = await db
+        .select({ id: playersTable.id, team: playersTable.team, name: playersTable.name })
+        .from(playersTable)
+        .where(and(
+          ilike(playersTable.name, `${initial}% ${lastName}`),
+          eq(playersTable.sport, sport),
+          eq(playersTable.activeStatus, true),
+        ))
+        .limit(1);
+      if (abbrev) return abbrev;
+    }
+    return null;
   };
 
   for (let i = 1; i < lines.length; i++) {
@@ -142,20 +173,11 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
     const rawName = row["playername"] || row["name"] || row["player"] || "";
     if (!rawName) {
       errors++;
-      messages.push(`Row ${i}: missing playerName`);
+      messages.push(`Row ${i}: missing player_name`);
       continue;
     }
 
-    // Look up player by name (case-insensitive) + sport
-    const [player] = await db
-      .select({ id: playersTable.id, team: playersTable.team })
-      .from(playersTable)
-      .where(and(
-        ilike(playersTable.name, rawName.trim()),
-        eq(playersTable.sport, game.sport),
-        eq(playersTable.activeStatus, true),
-      ))
-      .limit(1);
+    const player = await resolvePlayer(rawName, game.sport);
 
     if (!player) {
       errors++;
@@ -189,9 +211,16 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
         steals:              n(row["steals"] || row["stl"]),
         blocks:              n(row["blocks"] || row["blk"]),
         turnovers:           n(row["turnovers"] || row["tov"] || row["to"]),
-        threePointersMade:   n(row["threepointersmade"] || row["3pm"] || row["threes"]),
+        threePointersMade:   n(row["threepointersmade"] || row["tpm"] || row["3pm"] || row["threes"]),
+        threePointAttempts:  n(row["threepointattempts"] || row["tpa"] || row["3pa"]),
         fieldGoalsMade:      n(row["fieldgoalsmade"] || row["fgm"]),
         fieldGoalAttempts:   n(row["fieldgoalattempts"] || row["fga"]),
+        freeThrowsMade:      n(row["freethrowsmade"] || row["ftm"]),
+        freeThrowAttempts:   n(row["freethrowattempts"] || row["fta"]),
+        offensiveRebounds:   n(row["offensiverebounds"] || row["oreb"] || row["offreb"]),
+        defensiveRebounds:   n(row["defensiverebounds"] || row["dreb"] || row["defreb"]),
+        personalFouls:       n(row["personalfouls"] || row["pf"]),
+        plusMinus:           n(row["plusminus"] || row["plus_minus"] || row["+/-"]),
         passingYards:        n(row["passingyards"] || row["passyds"]),
         passingTouchdowns:   n(row["passingtouchdowns"] || row["passtd"]),
         rushingYards:        n(row["rushingyards"] || row["rushyds"]),

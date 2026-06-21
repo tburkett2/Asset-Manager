@@ -599,10 +599,10 @@ function LiveImportTab() {
 
 // ─── Game-linked Boxscore Import (3-step) ─────────────────────────────────────
 const SPORT_CSV_HINTS: Record<string, string> = {
-  NBA:  "playerName,points,rebounds,assists,steals,blocks,turnovers,3pm,minutesPlayed",
-  WNBA: "playerName,points,rebounds,assists,steals,blocks,turnovers,3pm,minutesPlayed",
-  NFL:  "playerName,team,passingYards,passingTouchdowns,rushingYards,rushingTouchdowns,receivingYards,receptions,interceptions",
-  MLB:  "playerName,team,atBats,hits,homeRuns,rbi,strikeoutsAsPitcher",
+  NBA:  "player_name,team,min,pts,reb,ast,stl,blk,tov,fgm,fga,tpm,tpa,ftm,fta,oreb,dreb,pf,plus_minus",
+  WNBA: "player_name,team,min,pts,reb,ast,stl,blk,tov,fgm,fga,tpm,tpa,ftm,fta,oreb,dreb,pf,plus_minus",
+  NFL:  "player_name,team,passingYards,passingTouchdowns,rushingYards,rushingTouchdowns,receivingYards,receptions,interceptions",
+  MLB:  "player_name,team,atBats,hits,homeRuns,rbi,strikeoutsAsPitcher",
 };
 
 function GameBoxscoreImportSection() {
@@ -704,7 +704,7 @@ function GameBoxscoreImportSection() {
         <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Step 3 · Paste CSV</p>
         <p className="text-xs text-muted-foreground font-mono bg-muted/30 rounded px-2 py-1.5 break-all">{SPORT_CSV_HINTS[sport]}</p>
         <Textarea
-          placeholder={`playerName,points,rebounds,…\nA'ja Wilson,30,12,3`}
+          placeholder={`player_name,team,min,pts,reb,ast,stl,blk,tov,fgm,fga,tpm,tpa,ftm,fta,oreb,dreb,pf,plus_minus\nA. Wilson,Washington Mystics,32,28,8,4,2,1,2,10,18,2,5,6,8,1,7,3,12`}
           value={csvData}
           onChange={e => setCsvData(e.target.value)}
           className="font-mono text-xs h-36 resize-none"

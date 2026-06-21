@@ -20,6 +20,13 @@ export const playerGameLogsTable = pgTable("player_game_logs", {
   fieldGoalAttempts: real("field_goal_attempts"),
   fieldGoalsMade: real("field_goals_made"),
   turnovers: real("turnovers"),
+  threePointAttempts: real("three_point_attempts"),
+  freeThrowsMade: real("free_throws_made"),
+  freeThrowAttempts: real("free_throw_attempts"),
+  offensiveRebounds: real("offensive_rebounds"),
+  defensiveRebounds: real("defensive_rebounds"),
+  personalFouls: real("personal_fouls"),
+  plusMinus: real("plus_minus"),
   // NFL
   passingYards: real("passing_yards"),
   passingTouchdowns: real("passing_touchdowns"),
