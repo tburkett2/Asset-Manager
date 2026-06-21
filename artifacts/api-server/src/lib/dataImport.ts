@@ -324,10 +324,90 @@ async function importNflScheduleEspn(fromDate?: string): Promise<SportImportResu
 }
 
 export async function importNflSchedule(fromDate?: string): Promise<SportImportResult> {
+  // ── Primary: ESPN NFL scoreboard (full season when accessible) ─────────────
   const espnResult = await importNflScheduleEspn(fromDate);
   if (espnResult.synced > 0 || espnResult.errors === 0) return espnResult;
-  // Fallback: TheSportsDB (free key returns ≤5 events; used only if ESPN is blocked)
+
+  // ── Fallback: nflverse GitHub releases CSV (full season, no ESPN dependency) ─
+  const nflverseResult = await importNflScheduleNflverse(fromDate);
+  if (nflverseResult.synced > 0) return nflverseResult;
+
+  // ── Last resort: TheSportsDB ───────────────────────────────────────────────
   return importTheSportsDbSchedule("4391", currentNflSeason(), "NFL", fromDate);
+}
+
+// Parse a single CSV line, handling quoted fields with embedded commas
+function parseCSVLine(line: string): string[] {
+  const result: string[] = [];
+  let current = "";
+  let inQuotes = false;
+  for (const ch of line) {
+    if (ch === '"') { inQuotes = !inQuotes; }
+    else if (ch === "," && !inQuotes) { result.push(current); current = ""; }
+    else { current += ch; }
+  }
+  result.push(current);
+  return result;
+}
+
+async function importNflScheduleNflverse(fromDate?: string): Promise<SportImportResult> {
+  // nflverse-data publishes a full NFL schedule CSV at each GitHub release
+  try {
+    const res = await fetch(
+      "https://github.com/nflverse/nflverse-data/releases/download/schedules/schedules.csv",
+      {
+        headers: { "User-Agent": "Mozilla/5.0", "Accept": "text/csv, text/plain, */*" },
+        signal: AbortSignal.timeout(30_000),
+        redirect: "follow",
+      }
+    );
+    if (!res.ok) throw new Error(`nflverse schedules.csv returned ${res.status}`);
+
+    const text = await res.text();
+    const lines = text.split("\n").filter(l => l.trim());
+    if (lines.length < 2) throw new Error("nflverse: empty CSV");
+
+    const hdrs = parseCSVLine(lines[0]).map(h => h.trim().replace(/"/g, ""));
+    const col  = (name: string) => hdrs.indexOf(name);
+
+    const currentSeason = currentNflSeason();
+    const rows: any[] = [];
+
+    for (const line of lines.slice(1)) {
+      const c = parseCSVLine(line).map(v => v.trim().replace(/"/g, ""));
+      if (!c.length) continue;
+      const season = c[col("season")] ?? "";
+      if (season !== currentSeason) continue;
+      const dateStr = c[col("gameday")] ?? "";
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) continue;
+      if (fromDate && dateStr < fromDate) continue;
+
+      const awayScoreRaw = c[col("away_score")] ?? "";
+      const homeScoreRaw = c[col("home_score")] ?? "";
+      const isCompleted  = awayScoreRaw !== "" && homeScoreRaw !== "" &&
+                           !isNaN(parseInt(awayScoreRaw));
+
+      rows.push({
+        externalId:  `nfl-nflverse-${c[col("game_id")] ?? dateStr}`,
+        sport:       "NFL",
+        date:        dateStr,
+        homeTeam:    c[col("home_team")] || "?",
+        awayTeam:    c[col("away_team")] || "?",
+        homeScore:   isCompleted ? parseInt(homeScoreRaw) : null,
+        awayScore:   isCompleted ? parseInt(awayScoreRaw) : null,
+        isCompleted,
+        status:      isCompleted ? "final" : "scheduled",
+        venue:       c[col("stadium")] || null,
+        startTime:   null,
+      });
+    }
+
+    if (!rows.length) throw new Error("nflverse: 0 rows matched current season");
+    const synced = await upsertGames(rows);
+    return { sport: "NFL", type: "schedule", synced, errors: 0, message: "nflverse CSV" };
+  } catch (e: any) {
+    return { sport: "NFL", type: "schedule", synced: 0, errors: 1, message: e.message };
+  }
 }
 
 // ─── NBA ─────────────────────────────────────────────────────────────────────
@@ -490,13 +570,9 @@ async function importNbaScheduleEspn(fromDate?: string): Promise<SportImportResu
 }
 
 export async function importNbaSchedule(fromDate?: string): Promise<SportImportResult> {
-  // ESPN primary (produces nba-{espnId} compatible with box score importer)
-  const espnResult = await importNbaScheduleEspn(fromDate);
-  if (espnResult.synced > 0 || espnResult.errors === 0) return espnResult;
-
-  const season = currentNbaSeason();
-
-  // ── Primary: cdn.nba.com static schedule JSON ──────────────────────────────
+  // ── Primary: cdn.nba.com static schedule JSON (task spec step 2) ───────────
+  // Produces nba-{10-digit cdnGameId} IDs; box score importer handles these via
+  // cdn.nba.com liveData endpoint.
   try {
     const cdnRes = await fetch(
       "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json",
@@ -540,15 +616,15 @@ export async function importNbaSchedule(fromDate?: string): Promise<SportImportR
       }
     }
 
-    if (rows.length === 0) throw new Error("cdn.nba.com returned 0 games — falling back");
+    if (rows.length === 0) throw new Error("cdn.nba.com returned 0 games");
     const synced = await upsertGames(rows);
     return { sport: "NBA", type: "schedule", synced, errors: 0 };
   } catch {
-    // cdn.nba.com blocked or empty — fall back to TheSportsDB (≤5 events on free key)
+    // cdn.nba.com unavailable — fall back to ESPN NBA scoreboard
   }
 
-  // ── Fallback: TheSportsDB ──────────────────────────────────────────────────
-  return importTheSportsDbSchedule("4387", season, "NBA", fromDate);
+  // ── Fallback: ESPN NBA scoreboard (produces nba-{espnEventId} format) ─────
+  return importNbaScheduleEspn(fromDate);
 }
 
 async function importTheSportsDbSchedule(
@@ -835,7 +911,7 @@ function parseNum(s: string | undefined): number | null {
 export async function importMlbBoxScores(fromDate?: string, gameLimit = 10): Promise<SportImportResult> {
   let errors = 0;
   try {
-    const limit = Math.min(gameLimit, 50);
+    const limit = Math.min(gameLimit, 1000);
     const games = await db.select().from(gamesTable)
       .where(and(
         eq(gamesTable.sport, "MLB"),
@@ -1199,7 +1275,7 @@ export async function importWnbaBoxScores(fromDate?: string, gameLimit = 10): Pr
 
 export async function importNflBoxScores(fromDate?: string, gameLimit = 10): Promise<SportImportResult> {
   let errors = 0;
-  const limit = Math.min(gameLimit, 50);
+  const limit = Math.min(gameLimit, 1000);
   try {
     const games = await db.select().from(gamesTable)
       .where(and(
