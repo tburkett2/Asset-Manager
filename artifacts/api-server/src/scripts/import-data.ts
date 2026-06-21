@@ -4,7 +4,7 @@ import {
   importMlbBoxScores, importNbaBoxScores, importWnbaBoxScores, importNflBoxScores,
 } from "../lib/dataImport";
 import { db, playersTable } from "@workspace/db";
-import { recalcPlayerProps, autoCreatePropLines } from "../lib/recalc";
+import { recalcPlayerProps, autoCreatePropLines, clearStaleAverages } from "../lib/recalc";
 
 async function run() {
   console.log("=== UrbanProps data import script ===\n");
@@ -73,6 +73,11 @@ async function run() {
   console.log(
     `  Recalculated ${totalRecalc} existing prop lines, auto-created ${created} new ones for ${playerIds.length} players`
   );
+
+  // 5. Clear placeholder averages for players with no game logs
+  console.log("\n--- Clearing stale averages for players without game logs ---");
+  const cleared = await clearStaleAverages();
+  console.log(`  Cleared averages for ${cleared} players with no game logs`);
 
   console.log("\n=== Import complete ===");
   process.exit(0);

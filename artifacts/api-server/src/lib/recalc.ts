@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray, notInArray, sql } from "drizzle-orm";
 import { db, playersTable, playerGameLogsTable, propLinesTable } from "@workspace/db";
 import { calculateHitRate, calculateOverProb, calcConfidence, statKeyForType } from "./probEngine";
 
@@ -36,24 +36,41 @@ export async function recalcPlayerProps(playerId: number): Promise<number> {
     count++;
   }
 
-  // Update player averages
-  if (logs.length > 0) {
-    const avg = (key: string) => {
-      const vals = logs.map((l) => (l as any)[key]).filter((v: any) => typeof v === "number");
-      return vals.length > 0 ? Math.round((vals.reduce((a: number, b: number) => a + b, 0) / vals.length) * 10) / 10 : null;
-    };
-    await db.update(playersTable).set({
-      avgPoints:         avg("points"),
-      avgRebounds:       avg("rebounds"),
-      avgAssists:        avg("assists"),
-      avgPassingYards:   avg("passingYards"),
-      avgRushingYards:   avg("rushingYards"),
-      avgReceivingYards: avg("receivingYards"),
-      avgStrikeouts:     avg("strikeoutsAsPitcher"),
-      avgHits:           avg("hits"),
-      gamesPlayed:       logs.length,
-    }).where(eq(playersTable.id, playerId));
-  }
+  // Update player averages from game logs; null them out when no logs exist
+  const avgUpdate = logs.length > 0
+    ? (() => {
+        const avg = (key: string) => {
+          const vals = logs.map((l) => (l as any)[key]).filter((v: any) => typeof v === "number");
+          return vals.length > 0
+            ? Math.round((vals.reduce((a: number, b: number) => a + b, 0) / vals.length) * 10) / 10
+            : null;
+        };
+        return {
+          avgPoints:         avg("points"),
+          avgRebounds:       avg("rebounds"),
+          avgAssists:        avg("assists"),
+          avgPassingYards:   avg("passingYards"),
+          avgRushingYards:   avg("rushingYards"),
+          avgReceivingYards: avg("receivingYards"),
+          avgStrikeouts:     avg("strikeoutsAsPitcher"),
+          avgHits:           avg("hits"),
+          gamesPlayed:       logs.length,
+        };
+      })()
+    : {
+        // No game logs — clear any placeholder averages set without backing data
+        avgPoints:         null,
+        avgRebounds:       null,
+        avgAssists:        null,
+        avgPassingYards:   null,
+        avgRushingYards:   null,
+        avgReceivingYards: null,
+        avgStrikeouts:     null,
+        avgHits:           null,
+        gamesPlayed:       0,
+      };
+
+  await db.update(playersTable).set(avgUpdate).where(eq(playersTable.id, playerId));
 
   return count;
 }
@@ -144,4 +161,41 @@ export async function autoCreatePropLines(playerIds: number[]): Promise<number> 
   }
 
   return created;
+}
+
+/**
+ * One-time migration helper: nulls out player averages for every player that
+ * has zero game logs in the DB (i.e. placeholder averages with no backing data).
+ * Call from admin "Recalculate Props" route or the import script.
+ */
+export async function clearStaleAverages(): Promise<number> {
+  // Players that have at least one game log
+  const withLogs = await db
+    .selectDistinct({ playerId: playerGameLogsTable.playerId })
+    .from(playerGameLogsTable);
+
+  const withLogIds = withLogs.map((r) => r.playerId);
+
+  // All players with NO game logs
+  const noLogPlayers = withLogIds.length > 0
+    ? await db.select({ id: playersTable.id }).from(playersTable)
+        .where(notInArray(playersTable.id, withLogIds))
+    : await db.select({ id: playersTable.id }).from(playersTable);
+
+  if (!noLogPlayers.length) return 0;
+
+  const ids = noLogPlayers.map((p) => p.id);
+  await db.update(playersTable).set({
+    avgPoints:         null,
+    avgRebounds:       null,
+    avgAssists:        null,
+    avgPassingYards:   null,
+    avgRushingYards:   null,
+    avgReceivingYards: null,
+    avgStrikeouts:     null,
+    avgHits:           null,
+    gamesPlayed:       0,
+  }).where(inArray(playersTable.id, ids));
+
+  return ids.length;
 }
