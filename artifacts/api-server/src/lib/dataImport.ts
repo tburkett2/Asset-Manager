@@ -340,11 +340,12 @@ export async function importWnbaPlayers(): Promise<SportImportResult> {
   }
 }
 
-// ─── TheSportsDB schedule helper (NBA + NFL) ──────────────────────────────────
+// ─── NBA Schedule (cdn.nba.com → TheSportsDB fallback) ───────────────────────
 
 function currentNbaSeason(): string {
   const now = new Date();
   const year = now.getFullYear();
+  // Season spans Oct–Jun; before September use previous year as start
   return now.getMonth() >= 9 ? `${year}-${year + 1}` : `${year - 1}-${year}`;
 }
 
@@ -352,6 +353,69 @@ function currentNflSeason(): string {
   const now = new Date();
   const year = now.getFullYear();
   return now.getMonth() >= 6 ? String(year) : String(year - 1);
+}
+
+/**
+ * NBA schedule via cdn.nba.com static JSON (primary).
+ * Falls back to TheSportsDB (free tier; returns ≤5 events) if the CDN is
+ * unreachable or returns a non-200 status (e.g. IP-blocked in production).
+ */
+export async function importNbaSchedule(fromDate?: string): Promise<SportImportResult> {
+  const season = currentNbaSeason();
+
+  // ── Primary: cdn.nba.com static schedule JSON ──────────────────────────────
+  try {
+    const cdnRes = await fetch(
+      "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json",
+      {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+          "Referer":    "https://www.nba.com/",
+          "Origin":     "https://www.nba.com",
+        },
+        signal: AbortSignal.timeout(15_000),
+      }
+    );
+    if (!cdnRes.ok) throw new Error(`cdn.nba.com returned ${cdnRes.status}`);
+
+    const data = await cdnRes.json() as any;
+    const gameDates: any[] = data?.leagueSchedule?.gameDates ?? [];
+
+    const rows: any[] = [];
+    for (const gd of gameDates) {
+      for (const g of gd.games ?? []) {
+        const dateStr: string = (g.gameDateEst ?? "").slice(0, 10);
+        if (!dateStr) continue;
+        if (fromDate && dateStr < fromDate) continue;
+
+        const statusText: string = (g.gameStatusText ?? "").toLowerCase();
+        const isFinal = statusText.includes("final");
+
+        rows.push({
+          externalId:  `nba-${g.gameId}`,
+          sport:       "NBA",
+          date:        dateStr,
+          homeTeam:    g.homeTeam?.teamTricode ?? g.homeTeam?.teamName ?? "?",
+          awayTeam:    g.awayTeam?.teamTricode ?? g.awayTeam?.teamName ?? "?",
+          homeScore:   isFinal ? (g.homeTeam?.score ?? null) : null,
+          awayScore:   isFinal ? (g.awayTeam?.score ?? null) : null,
+          isCompleted: isFinal,
+          status:      isFinal ? "final" : "scheduled",
+          venue:       g.arenaName ?? null,
+          startTime:   g.gameDateTimeEst ? new Date(g.gameDateTimeEst) : null,
+        });
+      }
+    }
+
+    if (rows.length === 0) throw new Error("cdn.nba.com returned 0 games — falling back");
+    const synced = await upsertGames(rows);
+    return { sport: "NBA", type: "schedule", synced, errors: 0 };
+  } catch {
+    // cdn.nba.com blocked or empty — fall back to TheSportsDB (≤5 events on free key)
+  }
+
+  // ── Fallback: TheSportsDB ──────────────────────────────────────────────────
+  return importTheSportsDbSchedule("4387", season, "NBA", fromDate);
 }
 
 async function importTheSportsDbSchedule(
@@ -401,13 +465,78 @@ async function importTheSportsDbSchedule(
   }
 }
 
-export async function importNbaSchedule(fromDate?: string): Promise<SportImportResult> {
-  return importTheSportsDbSchedule("4387", currentNbaSeason(), "NBA", fromDate);
+// ─── WNBA Schedule (stats.wnba.com primary → ESPN scoreboard fallback) ────────
+
+/**
+ * WNBA schedule via stats.wnba.com (primary).
+ * Falls back to ESPN WNBA scoreboard if stats.wnba.com is unreachable
+ * (e.g. IP-blocked or returning connection refused in production).
+ */
+export async function importWnbaSchedule(fromDate?: string): Promise<SportImportResult> {
+  // ── Primary: stats.wnba.com league schedule ────────────────────────────────
+  try {
+    const now = new Date();
+    const season = String(now.getMonth() >= 4 ? now.getFullYear() : now.getFullYear() - 1);
+    const res = await fetch(
+      `https://stats.wnba.com/stats/scheduleleaguev2?LeagueID=10&Season=${season}`,
+      {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+          "Accept":     "application/json, text/plain, */*",
+          "Referer":    "https://www.wnba.com/",
+          "Origin":     "https://www.wnba.com",
+        },
+        signal: AbortSignal.timeout(15_000),
+      }
+    );
+    if (!res.ok) throw new Error(`stats.wnba.com returned ${res.status}`);
+
+    const data = await res.json() as any;
+    const headers: string[] = data?.resultSets?.[0]?.headers ?? [];
+    const rowSets: any[][]  = data?.resultSets?.[0]?.rowSet ?? [];
+
+    if (!headers.length || !rowSets.length) {
+      throw new Error("stats.wnba.com returned empty schedule");
+    }
+
+    const idx = (col: string) => headers.indexOf(col);
+    const rows: any[] = [];
+
+    for (const r of rowSets) {
+      const dateStr: string = (r[idx("GAME_DATE")] ?? "").slice(0, 10);
+      if (!dateStr) continue;
+      if (fromDate && dateStr < fromDate) continue;
+
+      const statusCode: string = String(r[idx("GAME_STATUS_ID")] ?? "");
+      const isFinal = statusCode === "3";
+
+      rows.push({
+        externalId:  `wnba-stats-${r[idx("GAME_ID")]}`,
+        sport:       "WNBA",
+        date:        dateStr,
+        homeTeam:    r[idx("HOME_TEAM_ABBREVIATION")] ?? "?",
+        awayTeam:    r[idx("VISITOR_TEAM_ABBREVIATION")] ?? "?",
+        homeScore:   isFinal ? (r[idx("HOME_TEAM_PTS")] ?? null) : null,
+        awayScore:   isFinal ? (r[idx("VISITOR_TEAM_PTS")] ?? null) : null,
+        isCompleted: isFinal,
+        status:      isFinal ? "final" : "scheduled",
+        venue:       r[idx("ARENA_NAME")] ?? null,
+        startTime:   null,
+      });
+    }
+
+    if (rows.length === 0) throw new Error("stats.wnba.com returned 0 rows — falling back");
+    const synced = await upsertGames(rows);
+    return { sport: "WNBA", type: "schedule", synced, errors: 0 };
+  } catch {
+    // stats.wnba.com blocked or unavailable — fall back to ESPN WNBA scoreboard
+  }
+
+  // ── Fallback: ESPN WNBA scoreboard ─────────────────────────────────────────
+  return importWnbaScheduleEspn(fromDate);
 }
 
-// ─── WNBA Schedule (ESPN scoreboard) ─────────────────────────────────────────
-
-export async function importWnbaSchedule(fromDate?: string): Promise<SportImportResult> {
+async function importWnbaScheduleEspn(fromDate?: string): Promise<SportImportResult> {
   let errors = 0;
   const rows: any[] = [];
   const seen = new Set<string>();
@@ -422,6 +551,9 @@ export async function importWnbaSchedule(fromDate?: string): Promise<SportImport
 
     for (const dateStr of datesToFetch) {
       try {
+        const isoDate = `${dateStr.slice(0, 4)}-${dateStr.slice(4, 6)}-${dateStr.slice(6, 8)}`;
+        if (fromDate && isoDate < fromDate) continue;
+
         const res = await fetch(
           `https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/scoreboard?dates=${dateStr}&limit=50`,
           { headers: ESPN_HEADERS, signal: AbortSignal.timeout(10_000) }

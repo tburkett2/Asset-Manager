@@ -58,21 +58,21 @@ export async function recalcPlayerProps(playerId: number): Promise<number> {
   return count;
 }
 
-function getPrimaryStatTypes(sport: string, position: string): string[] {
+function getPrimaryStatType(sport: string, position: string): string | null {
   switch (sport) {
     case "NBA":
     case "WNBA":
-      return ["points", "rebounds", "assists"];
+      return "points";
     case "NFL":
-      if (position === "QB")             return ["passing_yards", "passing_touchdowns"];
-      if (position === "RB")             return ["rushing_yards"];
-      if (position === "WR" || position === "TE") return ["receiving_yards", "receptions"];
-      return [];
+      if (position === "QB")                        return "passing_yards";
+      if (position === "RB")                        return "rushing_yards";
+      if (position === "WR" || position === "TE")   return "receiving_yards";
+      return null;
     case "MLB":
-      if (["SP", "RP", "P", "CP"].includes(position)) return ["strikeouts"];
-      return ["hits"];
+      if (["SP", "RP", "P", "CP"].includes(position)) return "strikeouts";
+      return "hits";
     default:
-      return [];
+      return null;
   }
 }
 
@@ -94,8 +94,9 @@ export async function autoCreatePropLines(playerIds: number[]): Promise<number> 
   let created = 0;
 
   for (const player of players) {
-    const primaryStats = getPrimaryStatTypes(player.sport, player.position);
-    if (!primaryStats.length) continue;
+    const statType = getPrimaryStatType(player.sport, player.position ?? "");
+    if (!statType) continue;
+    if (existingSet.has(`${player.id}:${statType}`)) continue;
 
     const logs = await db
       .select()
@@ -106,44 +107,40 @@ export async function autoCreatePropLines(playerIds: number[]): Promise<number> 
 
     if (logs.length < 5) continue;
 
-    for (const statType of primaryStats) {
-      if (existingSet.has(`${player.id}:${statType}`)) continue;
+    const statKey = statKeyForType(statType);
+    const vals = logs
+      .map((l) => (l as any)[statKey])
+      .filter((v): v is number => typeof v === "number" && v !== null);
 
-      const statKey = statKeyForType(statType);
-      const vals = logs
-        .map((l) => (l as any)[statKey])
-        .filter((v): v is number => typeof v === "number" && v !== null);
+    if (vals.length < 5) continue;
 
-      if (vals.length < 5) continue;
+    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    if (avg < 0.5) continue;
 
-      const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
-      if (avg < 0.5) continue;
+    // Line = rolling average rounded to nearest 0.5
+    const lineNumber = Math.round(avg * 2) / 2;
 
-      // Line = average rounded to nearest 0.5
-      const lineNumber = Math.round(avg * 2) / 2;
+    const overProb   = calculateOverProb(logs, statKey, lineNumber);
+    const hr5        = calculateHitRate(logs.slice(0, 5),  statKey, lineNumber);
+    const hr10       = calculateHitRate(logs.slice(0, 10), statKey, lineNumber);
+    const hr20       = calculateHitRate(logs,              statKey, lineNumber);
+    const confidence = calcConfidence(hr10, logs.length);
 
-      const overProb   = calculateOverProb(logs, statKey, lineNumber);
-      const hr5        = calculateHitRate(logs.slice(0, 5),  statKey, lineNumber);
-      const hr10       = calculateHitRate(logs.slice(0, 10), statKey, lineNumber);
-      const hr20       = calculateHitRate(logs,              statKey, lineNumber);
-      const confidence = calcConfidence(hr10, logs.length);
+    await db.insert(propLinesTable).values({
+      playerId:            player.id,
+      statType,
+      lineNumber,
+      calculatedOverProb:  overProb,
+      calculatedUnderProb: 100 - overProb,
+      hitRateLast5:        hr5,
+      hitRateLast10:       hr10,
+      hitRateLast20:       hr20,
+      avgStatValue:        Math.round(avg * 10) / 10,
+      confidence,
+    });
 
-      await db.insert(propLinesTable).values({
-        playerId:            player.id,
-        statType,
-        lineNumber,
-        calculatedOverProb:  overProb,
-        calculatedUnderProb: 100 - overProb,
-        hitRateLast5:        hr5,
-        hitRateLast10:       hr10,
-        hitRateLast20:       hr20,
-        avgStatValue:        Math.round(avg * 10) / 10,
-        confidence,
-      });
-
-      existingSet.add(`${player.id}:${statType}`);
-      created++;
-    }
+    existingSet.add(`${player.id}:${statType}`);
+    created++;
   }
 
   return created;
