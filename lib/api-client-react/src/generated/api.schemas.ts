@@ -987,6 +987,27 @@ export interface GameLogEditInput {
   atBats?: number | null;
 }
 
+export interface WnbaUnknownTeamCode {
+  /** The Sleeper team abbreviation code not found in WNBA_TEAM_FULL_NAMES */
+  code: string;
+  /** Sleeper team display name from the Sleeper teams endpoint when available; falls back to "{CODE} (e.g. playerName1, playerName2)" derived from player data so the field is always populated and immediately actionable.
+   */
+  displayName: string;
+  /** Number of active Sleeper players carrying this team code */
+  playerCount: number;
+  /** Up to 3 player full names from this team to help identify it */
+  samplePlayers: string[];
+}
+
+export interface WnbaTeamDiff {
+  /** Team codes present in Sleeper but missing from WNBA_TEAM_FULL_NAMES */
+  unknownCodes: WnbaUnknownTeamCode[];
+  /** Number of Sleeper codes that are already in WNBA_TEAM_FULL_NAMES */
+  knownCodeCount: number;
+  /** Total distinct team codes seen across all active Sleeper WNBA players */
+  totalSleeperCodes: number;
+}
+
 export type SharedBetStatsByDateItem = { [key: string]: unknown };
 
 export type SharedBetStatsBySportItem = { [key: string]: unknown };

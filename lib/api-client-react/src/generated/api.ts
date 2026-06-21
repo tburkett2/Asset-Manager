@@ -93,7 +93,8 @@ import type {
   UpsertLeagueInput,
   UpsertPlayerInput,
   UpsertTeamInput,
-  UserRole
+  UserRole,
+  WnbaTeamDiff
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -4601,6 +4602,85 @@ export const useAdminDeleteGameLog = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getAdminDeleteGameLogMutationOptions(options));
     }
+
+export const getAdminWnbaTeamDiffUrl = () => {
+
+
+
+
+  return `/api/admin/wnba-team-diff`
+}
+
+/**
+ * Fetches current WNBA team codes from the Sleeper API and returns any codes not present in WNBA_TEAM_FULL_NAMES so that expansion-team gaps can be identified and patched before a full import.
+
+ * @summary Diff live Sleeper WNBA team codes against known map (admin)
+ */
+export const adminWnbaTeamDiff = async ( options?: RequestInit): Promise<WnbaTeamDiff> => {
+
+  return customFetch<WnbaTeamDiff>(getAdminWnbaTeamDiffUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminWnbaTeamDiffQueryKey = () => {
+    return [
+    `/api/admin/wnba-team-diff`
+    ] as const;
+    }
+
+
+export const getAdminWnbaTeamDiffQueryOptions = <TData = Awaited<ReturnType<typeof adminWnbaTeamDiff>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminWnbaTeamDiff>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminWnbaTeamDiffQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminWnbaTeamDiff>>> = ({ signal }) => adminWnbaTeamDiff({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminWnbaTeamDiff>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type AdminWnbaTeamDiffQueryResult = NonNullable<Awaited<ReturnType<typeof adminWnbaTeamDiff>>>
+export type AdminWnbaTeamDiffQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Diff live Sleeper WNBA team codes against known map (admin)
+ */
+
+export function useAdminWnbaTeamDiff<TData = Awaited<ReturnType<typeof adminWnbaTeamDiff>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminWnbaTeamDiff>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getAdminWnbaTeamDiffQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getPredictTeamMatchupUrl = () => {
 

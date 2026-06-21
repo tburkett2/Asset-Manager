@@ -21,6 +21,7 @@ import dataImportRouter from "./dataImport";
 import standingsRouter from "./standings";
 import teamDetailRouter from "./teamDetail";
 import gameAdminRouter from "./gameAdmin";
+import wnbaTeamDiffRouter from "./wnbaTeamDiff";
 
 const router: IRouter = Router();
 
@@ -46,5 +47,6 @@ router.use(dataImportRouter);
 router.use(standingsRouter);
 router.use(teamDetailRouter);
 router.use(gameAdminRouter);
+router.use(wnbaTeamDiffRouter);
 
 export default router;

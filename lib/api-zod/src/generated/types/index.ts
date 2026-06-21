@@ -108,3 +108,5 @@ export * from './upsertLeagueInput';
 export * from './upsertPlayerInput';
 export * from './upsertTeamInput';
 export * from './userRole';
+export * from './wnbaTeamDiff';
+export * from './wnbaUnknownTeamCode';

@@ -1640,6 +1640,23 @@ export const AdminDeleteGameLogParams = zod.object({
 
 
 /**
+ * Fetches current WNBA team codes from the Sleeper API and returns any codes not present in WNBA_TEAM_FULL_NAMES so that expansion-team gaps can be identified and patched before a full import.
+
+ * @summary Diff live Sleeper WNBA team codes against known map (admin)
+ */
+export const AdminWnbaTeamDiffResponse = zod.object({
+  "unknownCodes": zod.array(zod.object({
+  "code": zod.string().describe('The Sleeper team abbreviation code not found in WNBA_TEAM_FULL_NAMES'),
+  "displayName": zod.string().describe('Sleeper team display name from the Sleeper teams endpoint when available; falls back to \"{CODE} (e.g. playerName1, playerName2)\" derived from player data so the field is always populated and immediately actionable.\n'),
+  "playerCount": zod.number().describe('Number of active Sleeper players carrying this team code'),
+  "samplePlayers": zod.array(zod.string()).describe('Up to 3 player full names from this team to help identify it')
+})).describe('Team codes present in Sleeper but missing from WNBA_TEAM_FULL_NAMES'),
+  "knownCodeCount": zod.number().describe('Number of Sleeper codes that are already in WNBA_TEAM_FULL_NAMES'),
+  "totalSleeperCodes": zod.number().describe('Total distinct team codes seen across all active Sleeper WNBA players')
+})
+
+
+/**
  * @summary Predict team matchup winner (premium)
  */
 export const PredictTeamMatchupBody = zod.object({

@@ -1194,6 +1194,23 @@ paths:
         "204":
           description: Deleted
 
+  /admin/wnba-team-diff:
+    get:
+      operationId: adminWnbaTeamDiff
+      tags: [admin]
+      summary: Diff live Sleeper WNBA team codes against known map (admin)
+      description: >
+        Fetches current WNBA team codes from the Sleeper API and returns any codes
+        not present in WNBA_TEAM_FULL_NAMES so that expansion-team gaps can be
+        identified and patched before a full import.
+      responses:
+        "200":
+          description: Diff result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WnbaTeamDiff"
+
   /ai/team-matchup:
     post:
       operationId: predictTeamMatchup
@@ -2943,6 +2960,44 @@ components:
           type: ["number", "null"]
         atBats:
           type: ["number", "null"]
+
+    WnbaUnknownTeamCode:
+      type: object
+      required: [code, displayName, playerCount, samplePlayers]
+      properties:
+        code:
+          type: string
+          description: The Sleeper team abbreviation code not found in WNBA_TEAM_FULL_NAMES
+        displayName:
+          type: string
+          description: >
+            Sleeper team display name from the Sleeper teams endpoint when available;
+            falls back to "{CODE} (e.g. playerName1, playerName2)" derived from
+            player data so the field is always populated and immediately actionable.
+        playerCount:
+          type: integer
+          description: Number of active Sleeper players carrying this team code
+        samplePlayers:
+          type: array
+          items:
+            type: string
+          description: Up to 3 player full names from this team to help identify it
+
+    WnbaTeamDiff:
+      type: object
+      required: [unknownCodes, knownCodeCount, totalSleeperCodes]
+      properties:
+        unknownCodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/WnbaUnknownTeamCode"
+          description: Team codes present in Sleeper but missing from WNBA_TEAM_FULL_NAMES
+        knownCodeCount:
+          type: integer
+          description: Number of Sleeper codes that are already in WNBA_TEAM_FULL_NAMES
+        totalSleeperCodes:
+          type: integer
+          description: Total distinct team codes seen across all active Sleeper WNBA players
 
     SharedBetStats:
       type: object
