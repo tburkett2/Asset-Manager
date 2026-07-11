@@ -1965,6 +1965,10 @@ components:
           type: ["string", "null"]
         modelOverProb:
           type: ["number", "null"]
+        fdOverPrice:
+          type: ["number", "null"]
+        fdUnderPrice:
+          type: ["number", "null"]
         fetchedAt:
           type: string
 

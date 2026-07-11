@@ -9,29 +9,29 @@ import { Input } from "@/components/ui/input";
 const SPORTS = ["All", "NBA", "WNBA", "NFL", "MLB"];
 
 const BOOKMAKERS = [
-  { key: "all",         label: "All Books" },
-  { key: "fanduel",     label: "FanDuel" },
-  { key: "draftkings",  label: "DraftKings" },
-  { key: "betmgm",      label: "BetMGM" },
-  { key: "betrivers",   label: "BetRivers" },
+  { key: "all",        label: "All Books" },
+  { key: "fanduel",    label: "FanDuel" },
+  { key: "draftkings", label: "DraftKings" },
+  { key: "betmgm",     label: "BetMGM" },
+  { key: "betrivers",  label: "BetRivers" },
 ];
 
-// American odds → implied probability (0–1)
+// American odds → implied probability (0–1, includes vig)
 function americanToImplied(price: number): number {
   return price > 0 ? 100 / (price + 100) : -price / (-price + 100);
 }
 
-// Remove the vig and return no-vig over probability (0–1)
-function noVigOverProb(overPrice: number | null | undefined, underPrice: number | null | undefined): number | null {
-  if (overPrice == null || underPrice == null) return null;
-  const io = americanToImplied(overPrice);
-  const iu = americanToImplied(underPrice);
+// Remove vig using FanDuel's over/under prices → true over probability (0–1)
+function fdNoVigOverProb(fdOver: number | null | undefined, fdUnder: number | null | undefined): number | null {
+  if (fdOver == null || fdUnder == null) return null;
+  const io = americanToImplied(fdOver);
+  const iu = americanToImplied(fdUnder);
   const total = io + iu;
   if (total === 0) return null;
   return io / total;
 }
 
-// No-vig probability → American odds string
+// True probability → American odds string
 function probToAmerican(p: number): string {
   if (p >= 1) return "-∞";
   if (p <= 0) return "+∞";
@@ -49,15 +49,26 @@ function OddsChip({ price }: { price: number | null | undefined }) {
   );
 }
 
-function EVBadge({ modelOverProb, noVig }: { modelOverProb: number | null | undefined; noVig: number | null }) {
-  if (modelOverProb == null || noVig == null) return null;
-  const modelP = modelOverProb / 100;
-  const ev = modelP - noVig;
+// EV = model probability vs FanDuel no-vig probability
+// Positive → our model thinks this is more likely than FD's fair line → +EV
+function EVBadge({
+  modelOverProb,
+  fdNoVig,
+}: {
+  modelOverProb: number | null | undefined;
+  fdNoVig: number | null;
+}) {
+  if (modelOverProb == null || fdNoVig == null) return null;
+  const ev = modelOverProb / 100 - fdNoVig;
   if (Math.abs(ev) < 0.02) return null; // too close to call
   const positive = ev > 0;
   return (
-    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${positive ? "bg-emerald-500/20 text-emerald-400" : "bg-rose-500/20 text-rose-400"}`}>
-      {positive ? "+EV" : "-EV"}
+    <span
+      className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+        positive ? "bg-emerald-500/20 text-emerald-400" : "bg-rose-500/20 text-rose-400"
+      }`}
+    >
+      {positive ? `+EV` : `-EV`}
     </span>
   );
 }
@@ -79,10 +90,11 @@ export default function OddsPage() {
 
   const filtered = odds.filter((o) => {
     if (!search) return true;
+    const q = search.toLowerCase();
     return (
-      o.playerName?.toLowerCase().includes(search.toLowerCase()) ||
-      o.homeTeam?.toLowerCase().includes(search.toLowerCase()) ||
-      o.awayTeam?.toLowerCase().includes(search.toLowerCase())
+      o.playerName?.toLowerCase().includes(q) ||
+      o.homeTeam?.toLowerCase().includes(q) ||
+      o.awayTeam?.toLowerCase().includes(q)
     );
   });
 
@@ -104,13 +116,12 @@ export default function OddsPage() {
           </h1>
           <p className="text-muted-foreground mt-1 flex items-center gap-2">
             <Clock className="w-4 h-4" />
-            Refreshed every 2 hours · True odds remove the vig
+            Refreshed every 2 hours · True odds &amp; EV based on FanDuel lines
           </p>
         </div>
 
         {/* Filters */}
         <div className="space-y-3">
-          {/* Sport filter */}
           <div className="flex gap-2 flex-wrap">
             {SPORTS.map((s) => (
               <button
@@ -127,7 +138,6 @@ export default function OddsPage() {
             ))}
           </div>
 
-          {/* Bookmaker filter */}
           <div className="flex gap-2 flex-wrap items-center">
             <span className="text-xs text-muted-foreground">Book:</span>
             {BOOKMAKERS.map((b) => (
@@ -153,6 +163,16 @@ export default function OddsPage() {
           />
         </div>
 
+        {/* Legend */}
+        <div className="flex gap-4 text-xs text-muted-foreground flex-wrap">
+          <span><span className="text-sky-400 font-semibold">True Odds</span> — FanDuel no-vig fair line</span>
+          <span><span className="text-violet-400 font-semibold">Model %</span> — our probability engine</span>
+          <span>
+            <span className="bg-emerald-500/20 text-emerald-400 font-bold px-1 rounded">+EV</span>{" "}
+            model thinks Over is underpriced vs FanDuel fair value
+          </span>
+        </div>
+
         {isLoading ? (
           <div className="grid gap-3">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -168,18 +188,24 @@ export default function OddsPage() {
         ) : (
           <div className="grid gap-3">
             {filtered.map((entry, i) => {
-              const noVig = noVigOverProb(entry.overPrice, entry.underPrice);
+              // True odds always derived from FanDuel's prices
+              const fdNoVig = fdNoVigOverProb(entry.fdOverPrice, entry.fdUnderPrice);
               return (
-                <div key={`${entry.id ?? i}`} className="bg-card border border-border rounded-xl p-4 flex items-center gap-4">
+                <div
+                  key={`${entry.id ?? i}`}
+                  className="bg-card border border-border rounded-xl p-4 flex items-center gap-4"
+                >
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1 flex-wrap">
                       <p className="font-semibold text-foreground">{entry.playerName}</p>
                       <Badge variant="outline" className="text-xs">{entry.sport}</Badge>
-                      <EVBadge modelOverProb={entry.modelOverProb} noVig={noVig} />
+                      <EVBadge modelOverProb={entry.modelOverProb} fdNoVig={fdNoVig} />
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {entry.awayTeam} @ {entry.homeTeam}
-                      {entry.commenceTime ? ` · ${new Date(entry.commenceTime).toLocaleDateString()}` : ""}
+                      {entry.commenceTime
+                        ? ` · ${new Date(entry.commenceTime).toLocaleDateString()}`
+                        : ""}
                     </p>
                     <p className="text-xs text-muted-foreground capitalize mt-0.5">
                       {entry.statType?.replace(/_/g, " ")} — Line:{" "}
@@ -187,8 +213,8 @@ export default function OddsPage() {
                     </p>
                   </div>
 
-                  <div className="flex gap-5 items-start">
-                    {/* Sportsbook odds */}
+                  <div className="flex gap-5 items-start flex-wrap justify-end">
+                    {/* Book's actual odds */}
                     <div className="flex gap-4">
                       <div className="text-center">
                         <p className="text-xs text-muted-foreground mb-1">Over</p>
@@ -200,15 +226,15 @@ export default function OddsPage() {
                       </div>
                     </div>
 
-                    {/* True (no-vig) odds */}
-                    {noVig != null && (
+                    {/* FanDuel true (no-vig) odds */}
+                    {fdNoVig != null && (
                       <div className="text-center border-l border-border pl-5">
                         <p className="text-xs text-muted-foreground mb-1">True Over</p>
                         <span className="font-bold tabular-nums text-sm text-sky-400">
-                          {probToAmerican(noVig)}
+                          {probToAmerican(fdNoVig)}
                         </span>
                         <p className="text-[10px] text-muted-foreground mt-0.5">
-                          {(noVig * 100).toFixed(1)}%
+                          {(fdNoVig * 100).toFixed(1)}%
                         </p>
                       </div>
                     )}
@@ -223,7 +249,7 @@ export default function OddsPage() {
                       </div>
                     )}
 
-                    {/* Bookmaker */}
+                    {/* Bookmaker label */}
                     <div className="text-center">
                       <p className="text-xs text-muted-foreground mb-1">Book</p>
                       <span className="text-xs font-mono text-foreground uppercase">

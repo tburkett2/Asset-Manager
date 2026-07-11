@@ -665,6 +665,8 @@ export const ListOddsResponseItem = zod.object({
   "underPrice": zod.number().nullish(),
   "bookmaker": zod.string().nullish(),
   "modelOverProb": zod.number().nullish(),
+  "fdOverPrice": zod.number().nullish(),
+  "fdUnderPrice": zod.number().nullish(),
   "fetchedAt": zod.string()
 })
 export const ListOddsResponse = zod.array(ListOddsResponseItem)

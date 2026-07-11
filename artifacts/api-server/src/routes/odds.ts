@@ -27,33 +27,61 @@ router.get("/odds", requirePremium, async (req, res): Promise<void> => {
     .orderBy(desc(oddsCacheTable.fetchedAt))
     .limit(limit ?? 50);
 
-  // Enrich each row with modelOverProb from prop_lines (best-effort match)
+  // Pre-fetch all FanDuel rows for the same events so we can join without N+1
+  const eventIds = [...new Set(rows.map((r) => r.eventId))];
+  const fdRows = eventIds.length > 0
+    ? await db
+        .select({
+          eventId: oddsCacheTable.eventId,
+          playerName: oddsCacheTable.playerName,
+          statType: oddsCacheTable.statType,
+          overPrice: oddsCacheTable.overPrice,
+          underPrice: oddsCacheTable.underPrice,
+        })
+        .from(oddsCacheTable)
+        .where(and(eq(oddsCacheTable.bookmaker, "fanduel")))
+    : [];
+
+  // Build a lookup: eventId|playerName|statType → FD prices
+  const fdMap = new Map<string, { overPrice: number | null; underPrice: number | null }>();
+  for (const fd of fdRows) {
+    const key = `${fd.eventId}|${fd.playerName}|${fd.statType}`;
+    if (!fdMap.has(key)) fdMap.set(key, { overPrice: fd.overPrice, underPrice: fd.underPrice });
+  }
+
+  // Enrich rows with modelOverProb + FanDuel reference prices
   const enriched = await Promise.all(
     rows.map(async (row) => {
-      if (!row.playerName || !row.statType) return { ...row, modelOverProb: null };
+      // FanDuel reference
+      const fdKey = `${row.eventId}|${row.playerName}|${row.statType}`;
+      const fd = fdMap.get(fdKey) ?? { overPrice: null, underPrice: null };
 
-      const lastName = row.playerName.split(" ").pop() ?? row.playerName;
-      const [player] = await db
-        .select({ id: playersTable.id })
-        .from(playersTable)
-        .where(and(
-          eq(playersTable.sport, row.sport),
-          ilike(playersTable.name, `%${lastName}%`)
-        ))
-        .limit(1);
+      // Model prob from prop_lines
+      let modelOverProb: number | null = null;
+      if (row.playerName && row.statType) {
+        const lastName = row.playerName.split(" ").pop() ?? row.playerName;
+        const [player] = await db
+          .select({ id: playersTable.id })
+          .from(playersTable)
+          .where(and(eq(playersTable.sport, row.sport), ilike(playersTable.name, `%${lastName}%`)))
+          .limit(1);
 
-      if (!player) return { ...row, modelOverProb: null };
+        if (player) {
+          const [propLine] = await db
+            .select({ calculatedOverProb: propLinesTable.calculatedOverProb })
+            .from(propLinesTable)
+            .where(and(eq(propLinesTable.playerId, player.id), eq(propLinesTable.statType, row.statType)))
+            .limit(1);
+          modelOverProb = propLine?.calculatedOverProb ?? null;
+        }
+      }
 
-      const [propLine] = await db
-        .select({ calculatedOverProb: propLinesTable.calculatedOverProb })
-        .from(propLinesTable)
-        .where(and(
-          eq(propLinesTable.playerId, player.id),
-          eq(propLinesTable.statType, row.statType)
-        ))
-        .limit(1);
-
-      return { ...row, modelOverProb: propLine?.calculatedOverProb ?? null };
+      return {
+        ...row,
+        modelOverProb,
+        fdOverPrice: fd.overPrice,
+        fdUnderPrice: fd.underPrice,
+      };
     })
   );
 
