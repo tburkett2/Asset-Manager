@@ -13,6 +13,22 @@ const SPORT_KEYS: Record<string, string> = {
   MLB: "baseball_mlb",
 };
 
+// Inclusive month ranges (1=Jan … 12=Dec). Ranges that wrap the year-end
+// (e.g. NFL Sep–Feb) are expressed as two separate spans.
+const SEASON_MONTHS: Record<string, number[][]> = {
+  NBA:  [[10, 12], [1, 6]],  // Oct–Jun
+  WNBA: [[5, 10]],            // May–Oct
+  NFL:  [[9, 12], [1, 2]],   // Sep–Feb
+  MLB:  [[4, 10]],            // Apr–Oct
+};
+
+function isInSeason(sport: string): boolean {
+  const spans = SEASON_MONTHS[sport];
+  if (!spans) return true; // unknown sport — attempt anyway
+  const month = new Date().getMonth() + 1; // 1-based
+  return spans.some(([start, end]) => month >= start && month <= end);
+}
+
 const PLAYER_MARKETS: Record<string, string[]> = {
   NBA: ["player_points", "player_rebounds", "player_assists", "player_threes"],
   WNBA: ["player_points", "player_rebounds", "player_assists"],
@@ -46,6 +62,11 @@ async function fetchJson<T>(url: string): Promise<T | null> {
 export async function refreshOddsForSport(sport: string, triggeredBy = "cron"): Promise<number> {
   const sportKey = SPORT_KEYS[sport];
   if (!sportKey) return 0;
+
+  if (!isInSeason(sport)) {
+    logger.info({ sport }, "Odds refresh: skipping off-season sport");
+    return 0;
+  }
 
   const markets = PLAYER_MARKETS[sport] ?? [];
   let totalFetched = 0;
