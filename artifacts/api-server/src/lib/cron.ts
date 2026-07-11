@@ -10,5 +10,12 @@ export function startCronJobs() {
     logger.info({ total }, "Cron: odds refresh complete");
   });
 
+  // Run once shortly after startup to populate fresh data
+  setTimeout(async () => {
+    logger.info("Startup: starting initial odds refresh");
+    const total = await refreshAllOdds("startup");
+    logger.info({ total }, "Startup: initial odds refresh complete");
+  }, 10000);
+
   logger.info("Cron jobs started (odds refresh every 2h)");
 }

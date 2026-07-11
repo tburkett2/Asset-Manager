@@ -34,6 +34,15 @@ const MARKET_TO_STAT: Record<string, string> = {
   batter_home_runs: "home_runs",
 };
 
+async function fetchJson<T>(url: string): Promise<T | null> {
+  const resp = await fetch(url);
+  if (!resp.ok) {
+    logger.debug({ status: resp.status, url }, "Odds API non-OK response");
+    return null;
+  }
+  return resp.json() as Promise<T>;
+}
+
 export async function refreshOddsForSport(sport: string, triggeredBy = "cron"): Promise<number> {
   const sportKey = SPORT_KEYS[sport];
   if (!sportKey) return 0;
@@ -42,63 +51,69 @@ export async function refreshOddsForSport(sport: string, triggeredBy = "cron"): 
   let totalFetched = 0;
 
   try {
-    for (const market of markets) {
-      const url = `${BASE_URL}/sports/${sportKey}/odds/?apiKey=${ODDS_API_KEY}&regions=us&markets=${market}&oddsFormat=american&bookmakers=draftkings,fanduel,betmgm`;
-      const resp = await fetch(url);
-      if (!resp.ok) {
-        logger.debug({ sport, market, status: resp.status }, "Odds API no data (market unavailable or off-season)");
-        continue;
-      }
-      const events = await resp.json() as any[];
+    // Step 1: fetch upcoming events for this sport
+    const events = await fetchJson<any[]>(
+      `${BASE_URL}/sports/${sportKey}/events?apiKey=${ODDS_API_KEY}`
+    );
 
-      for (const event of events) {
-        for (const bookmaker of (event.bookmakers ?? [])) {
-          for (const mkt of (bookmaker.markets ?? [])) {
-            for (const outcome of (mkt.outcomes ?? [])) {
-              if (!outcome.description) continue; // player name
-              const line = outcome.point;
-              if (!line) continue;
+    if (!events || events.length === 0) {
+      logger.info({ sport }, "Odds refresh: no upcoming events");
+      await db.insert(oddsRefreshLogTable).values({
+        sport, status: "success", recordsFetched: 0, triggeredBy,
+      });
+      return 0;
+    }
 
-              await db.insert(oddsCacheTable).values({
-                sport,
-                eventId: event.id,
-                homeTeam: event.home_team,
-                awayTeam: event.away_team,
-                commenceTime: event.commence_time ? new Date(event.commence_time) : null,
-                playerName: outcome.description,
-                market,
-                statType: MARKET_TO_STAT[market] ?? market,
-                lineNumber: line,
-                overPrice: outcome.name === "Over" ? outcome.price : null,
-                underPrice: outcome.name === "Under" ? outcome.price : null,
-                bookmaker: bookmaker.key,
-                rawData: outcome,
-              }).onConflictDoNothing();
-              totalFetched++;
+    logger.info({ sport, eventCount: events.length }, "Odds refresh: fetching props for events");
 
-              // Try to match to a player in DB and update/create prop line
-              await syncPropLineFromOdds(sport, outcome.description, MARKET_TO_STAT[market] ?? market, line);
-            }
+    // Step 2: for each event fetch player props (cap at 10 events to save quota)
+    const eventsToFetch = events.slice(0, 10);
+
+    for (const event of eventsToFetch) {
+      // Batch all markets into one request using comma-separated list
+      const marketsParam = markets.join(",");
+      const url = `${BASE_URL}/sports/${sportKey}/events/${event.id}/odds?apiKey=${ODDS_API_KEY}&regions=us&markets=${marketsParam}&oddsFormat=american`;
+      const eventOdds = await fetchJson<any>(url);
+      if (!eventOdds) continue;
+
+      for (const bookmaker of (eventOdds.bookmakers ?? [])) {
+        for (const mkt of (bookmaker.markets ?? [])) {
+          for (const outcome of (mkt.outcomes ?? [])) {
+            if (!outcome.description) continue;
+            const line = outcome.point;
+            if (line == null) continue;
+
+            await db.insert(oddsCacheTable).values({
+              sport,
+              eventId: event.id,
+              homeTeam: event.home_team,
+              awayTeam: event.away_team,
+              commenceTime: event.commence_time ? new Date(event.commence_time) : null,
+              playerName: outcome.description,
+              market: mkt.key,
+              statType: MARKET_TO_STAT[mkt.key] ?? mkt.key,
+              lineNumber: line,
+              overPrice: outcome.name === "Over" ? outcome.price : null,
+              underPrice: outcome.name === "Under" ? outcome.price : null,
+              bookmaker: bookmaker.key,
+              rawData: outcome,
+            }).onConflictDoNothing();
+            totalFetched++;
+
+            await syncPropLineFromOdds(sport, outcome.description, MARKET_TO_STAT[mkt.key] ?? mkt.key, line);
           }
         }
       }
     }
 
     await db.insert(oddsRefreshLogTable).values({
-      sport,
-      status: "success",
-      recordsFetched: totalFetched,
-      triggeredBy,
+      sport, status: "success", recordsFetched: totalFetched, triggeredBy,
     });
 
     logger.info({ sport, totalFetched }, "Odds refresh complete");
   } catch (err: any) {
     await db.insert(oddsRefreshLogTable).values({
-      sport,
-      status: "error",
-      recordsFetched: 0,
-      errorMessage: err?.message ?? "unknown",
-      triggeredBy,
+      sport, status: "error", recordsFetched: 0, errorMessage: err?.message ?? "unknown", triggeredBy,
     });
     logger.error({ sport, err: err?.message }, "Odds refresh failed");
   }
@@ -135,7 +150,6 @@ async function syncPropLineFromOdds(sport: string, playerName: string, statType:
   }).filter((v: any) => v !== null) as number[];
   const avg = vals.length > 0 ? vals.reduce((a: number, b: number) => a + b, 0) / vals.length : null;
 
-  // Upsert prop line
   const [existing] = await db
     .select()
     .from(propLinesTable)
