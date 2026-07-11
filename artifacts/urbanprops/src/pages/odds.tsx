@@ -133,12 +133,13 @@ export default function OddsPage() {
         ) : (
           <>
             {/* Column headers */}
-            <div className="grid grid-cols-[1fr_auto_auto_auto_auto_auto] gap-x-6 px-4 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+            <div className="grid grid-cols-[1fr_auto_auto_auto_auto_auto_auto] gap-x-6 px-4 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
               <span>Player / Line</span>
               <span className="text-right">Over</span>
               <span className="text-right">Under</span>
               <span className="text-right">True Over</span>
               <span className="text-right">Model</span>
+              <span className="text-right">Pick</span>
               <span className="text-right">Book</span>
             </div>
 
@@ -149,9 +150,16 @@ export default function OddsPage() {
                 const ev = modelP != null && fdNoVig != null ? modelP - fdNoVig : null;
                 const hasEV = ev != null && Math.abs(ev) >= 0.02;
 
+                // Suggestion: prefer model prob, fall back to true no-vig odds
+                const signalP = modelP ?? fdNoVig;
+                const pick: "over" | "under" | null =
+                  signalP != null && signalP > 0.55 ? "over"
+                  : signalP != null && signalP < 0.45 ? "under"
+                  : null;
+
                 return (
                   <div key={`${entry.id ?? i}`}
-                    className="grid grid-cols-[1fr_auto_auto_auto_auto_auto] gap-x-6 items-center bg-card border border-border rounded-xl px-4 py-3">
+                    className="grid grid-cols-[1fr_auto_auto_auto_auto_auto_auto] gap-x-6 items-center bg-card border border-border rounded-xl px-4 py-3">
 
                     {/* Player / stat / game */}
                     <div className="min-w-0">
@@ -208,6 +216,21 @@ export default function OddsPage() {
                           {entry.modelOverProb.toFixed(1)}%
                         </span>
                       ) : <span className="text-muted-foreground text-xs">—</span>}
+                    </div>
+
+                    {/* Pick suggestion */}
+                    <div className="text-right">
+                      {pick === "over" ? (
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 uppercase tracking-wide">
+                          Over ↑
+                        </span>
+                      ) : pick === "under" ? (
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-400 uppercase tracking-wide">
+                          Under ↓
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground text-xs">—</span>
+                      )}
                     </div>
 
                     {/* Bookmaker */}
