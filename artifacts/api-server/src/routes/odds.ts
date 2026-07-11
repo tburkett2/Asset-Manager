@@ -25,10 +25,27 @@ router.get("/odds", requirePremium, async (req, res): Promise<void> => {
     .from(oddsCacheTable)
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(desc(oddsCacheTable.fetchedAt))
-    .limit(limit ?? 50);
+    .limit((limit ?? 50) * 4); // fetch extra to account for split rows that get merged
 
-  // Pre-fetch all FanDuel rows for the same events so we can join without N+1
-  const eventIds = [...new Set(rows.map((r) => r.eventId))];
+  // Merge any split Over/Under rows (legacy data) into one per player/book/market/line
+  type MergedRow = typeof rows[number] & { modelOverProb: number | null; fdOverPrice: number | null; fdUnderPrice: number | null };
+  const mergeMap = new Map<string, MergedRow>();
+
+  for (const row of rows) {
+    const key = `${row.bookmaker}|${row.eventId}|${row.playerName}|${row.statType}|${row.lineNumber}`;
+    const existing = mergeMap.get(key);
+    if (existing) {
+      if (row.overPrice != null) existing.overPrice = row.overPrice;
+      if (row.underPrice != null) existing.underPrice = row.underPrice;
+    } else {
+      mergeMap.set(key, { ...row, modelOverProb: null, fdOverPrice: null, fdUnderPrice: null });
+    }
+  }
+
+  const merged = Array.from(mergeMap.values()).slice(0, limit ?? 50);
+
+  // Pre-fetch FanDuel rows for EV/true-odds reference
+  const eventIds = [...new Set(merged.map((r) => r.eventId))];
   const fdRows = eventIds.length > 0
     ? await db
         .select({
@@ -39,24 +56,21 @@ router.get("/odds", requirePremium, async (req, res): Promise<void> => {
           underPrice: oddsCacheTable.underPrice,
         })
         .from(oddsCacheTable)
-        .where(and(eq(oddsCacheTable.bookmaker, "fanduel")))
+        .where(eq(oddsCacheTable.bookmaker, "fanduel"))
     : [];
 
-  // Build a lookup: eventId|playerName|statType → FD prices
   const fdMap = new Map<string, { overPrice: number | null; underPrice: number | null }>();
   for (const fd of fdRows) {
     const key = `${fd.eventId}|${fd.playerName}|${fd.statType}`;
     if (!fdMap.has(key)) fdMap.set(key, { overPrice: fd.overPrice, underPrice: fd.underPrice });
   }
 
-  // Enrich rows with modelOverProb + FanDuel reference prices
+  // Enrich with modelOverProb + FanDuel reference prices
   const enriched = await Promise.all(
-    rows.map(async (row) => {
-      // FanDuel reference
+    merged.map(async (row) => {
       const fdKey = `${row.eventId}|${row.playerName}|${row.statType}`;
       const fd = fdMap.get(fdKey) ?? { overPrice: null, underPrice: null };
 
-      // Model prob from prop_lines
       let modelOverProb: number | null = null;
       if (row.playerName && row.statType) {
         const lastName = row.playerName.split(" ").pop() ?? row.playerName;
@@ -76,12 +90,7 @@ router.get("/odds", requirePremium, async (req, res): Promise<void> => {
         }
       }
 
-      return {
-        ...row,
-        modelOverProb,
-        fdOverPrice: fd.overPrice,
-        fdUnderPrice: fd.underPrice,
-      };
+      return { ...row, modelOverProb, fdOverPrice: fd.overPrice, fdUnderPrice: fd.underPrice };
     })
   );
 
@@ -90,11 +99,7 @@ router.get("/odds", requirePremium, async (req, res): Promise<void> => {
 
 router.post("/odds/refresh", requireAdmin, async (_req, res): Promise<void> => {
   const total = await refreshAllOdds("admin");
-  res.json({
-    status: "success",
-    recordsFetched: total,
-    message: `Fetched ${total} odds records across all sports`,
-  });
+  res.json({ status: "success", recordsFetched: total, message: `Fetched ${total} odds records across all sports` });
 });
 
 export default router;

@@ -13,19 +13,18 @@ const SPORT_KEYS: Record<string, string> = {
   MLB: "baseball_mlb",
 };
 
-// Inclusive month ranges (1=Jan … 12=Dec). Ranges that wrap the year-end
-// (e.g. NFL Sep–Feb) are expressed as two separate spans.
+// Inclusive month ranges (1=Jan … 12=Dec).
 const SEASON_MONTHS: Record<string, number[][]> = {
-  NBA:  [[10, 12], [1, 6]],  // Oct–Jun
-  WNBA: [[5, 10]],            // May–Oct
-  NFL:  [[9, 12], [1, 2]],   // Sep–Feb
-  MLB:  [[4, 10]],            // Apr–Oct
+  NBA:  [[10, 12], [1, 6]],
+  WNBA: [[5, 10]],
+  NFL:  [[9, 12], [1, 2]],
+  MLB:  [[4, 10]],
 };
 
 function isInSeason(sport: string): boolean {
   const spans = SEASON_MONTHS[sport];
-  if (!spans) return true; // unknown sport — attempt anyway
-  const month = new Date().getMonth() + 1; // 1-based
+  if (!spans) return true;
+  const month = new Date().getMonth() + 1;
   return spans.some(([start, end]) => month >= start && month <= end);
 }
 
@@ -72,26 +71,29 @@ export async function refreshOddsForSport(sport: string, triggeredBy = "cron"): 
   let totalFetched = 0;
 
   try {
-    // Step 1: fetch upcoming events for this sport
     const events = await fetchJson<any[]>(
       `${BASE_URL}/sports/${sportKey}/events?apiKey=${ODDS_API_KEY}`
     );
 
     if (!events || events.length === 0) {
       logger.info({ sport }, "Odds refresh: no upcoming events");
-      await db.insert(oddsRefreshLogTable).values({
-        sport, status: "success", recordsFetched: 0, triggeredBy,
-      });
+      await db.insert(oddsRefreshLogTable).values({ sport, status: "success", recordsFetched: 0, triggeredBy });
       return 0;
     }
 
     logger.info({ sport, eventCount: events.length }, "Odds refresh: fetching props for events");
 
-    // Step 2: for each event fetch player props (cap at 10 events to save quota)
+    // Clear stale rows for this sport (older than 12h) before inserting fresh data
+    await db.delete(oddsCacheTable).where(
+      and(
+        eq(oddsCacheTable.sport, sport),
+        sql`${oddsCacheTable.fetchedAt} < NOW() - INTERVAL '12 hours'`
+      )
+    );
+
     const eventsToFetch = events.slice(0, 10);
 
     for (const event of eventsToFetch) {
-      // Batch all markets into one request using comma-separated list
       const marketsParam = markets.join(",");
       const url = `${BASE_URL}/sports/${sportKey}/events/${event.id}/odds?apiKey=${ODDS_API_KEY}&regions=us&markets=${marketsParam}&oddsFormat=american`;
       const eventOdds = await fetchJson<any>(url);
@@ -99,10 +101,22 @@ export async function refreshOddsForSport(sport: string, triggeredBy = "cron"): 
 
       for (const bookmaker of (eventOdds.bookmakers ?? [])) {
         for (const mkt of (bookmaker.markets ?? [])) {
+          // Group Over/Under outcomes by (playerName, lineNumber) → one row per player
+          const playerMap = new Map<string, { over: number | null; under: number | null }>();
+
           for (const outcome of (mkt.outcomes ?? [])) {
-            if (!outcome.description) continue;
-            const line = outcome.point;
-            if (line == null) continue;
+            if (!outcome.description || outcome.point == null) continue;
+            const key = `${outcome.description}|||${outcome.point}`;
+            const entry = playerMap.get(key) ?? { over: null, under: null };
+            if (outcome.name === "Over") entry.over = outcome.price;
+            else if (outcome.name === "Under") entry.under = outcome.price;
+            playerMap.set(key, entry);
+          }
+
+          for (const [key, prices] of playerMap) {
+            const sep = key.indexOf("|||");
+            const playerName = key.slice(0, sep);
+            const lineNumber = parseFloat(key.slice(sep + 3));
 
             await db.insert(oddsCacheTable).values({
               sport,
@@ -110,27 +124,24 @@ export async function refreshOddsForSport(sport: string, triggeredBy = "cron"): 
               homeTeam: event.home_team,
               awayTeam: event.away_team,
               commenceTime: event.commence_time ? new Date(event.commence_time) : null,
-              playerName: outcome.description,
+              playerName,
               market: mkt.key,
               statType: MARKET_TO_STAT[mkt.key] ?? mkt.key,
-              lineNumber: line,
-              overPrice: outcome.name === "Over" ? outcome.price : null,
-              underPrice: outcome.name === "Under" ? outcome.price : null,
+              lineNumber,
+              overPrice: prices.over,
+              underPrice: prices.under,
               bookmaker: bookmaker.key,
-              rawData: outcome,
+              rawData: prices,
             }).onConflictDoNothing();
             totalFetched++;
 
-            await syncPropLineFromOdds(sport, outcome.description, MARKET_TO_STAT[mkt.key] ?? mkt.key, line);
+            await syncPropLineFromOdds(sport, playerName, MARKET_TO_STAT[mkt.key] ?? mkt.key, lineNumber);
           }
         }
       }
     }
 
-    await db.insert(oddsRefreshLogTable).values({
-      sport, status: "success", recordsFetched: totalFetched, triggeredBy,
-    });
-
+    await db.insert(oddsRefreshLogTable).values({ sport, status: "success", recordsFetched: totalFetched, triggeredBy });
     logger.info({ sport, totalFetched }, "Odds refresh complete");
   } catch (err: any) {
     await db.insert(oddsRefreshLogTable).values({
@@ -178,27 +189,16 @@ async function syncPropLineFromOdds(sport: string, playerName: string, statType:
 
   if (existing) {
     await db.update(propLinesTable).set({
-      lineNumber,
-      calculatedOverProb: overProb,
-      calculatedUnderProb: 100 - overProb,
-      hitRateLast5: hr5,
-      hitRateLast10: hr10,
-      hitRateLast20: hr20,
-      avgStatValue: avg ? Math.round(avg * 10) / 10 : null,
-      confidence,
+      lineNumber, calculatedOverProb: overProb, calculatedUnderProb: 100 - overProb,
+      hitRateLast5: hr5, hitRateLast10: hr10, hitRateLast20: hr20,
+      avgStatValue: avg ? Math.round(avg * 10) / 10 : null, confidence,
     }).where(eq(propLinesTable.id, existing.id));
   } else {
     await db.insert(propLinesTable).values({
-      playerId: player.id,
-      statType,
-      lineNumber,
-      calculatedOverProb: overProb,
-      calculatedUnderProb: 100 - overProb,
-      hitRateLast5: hr5,
-      hitRateLast10: hr10,
-      hitRateLast20: hr20,
-      avgStatValue: avg ? Math.round(avg * 10) / 10 : null,
-      confidence,
+      playerId: player.id, statType, lineNumber,
+      calculatedOverProb: overProb, calculatedUnderProb: 100 - overProb,
+      hitRateLast5: hr5, hitRateLast10: hr10, hitRateLast20: hr20,
+      avgStatValue: avg ? Math.round(avg * 10) / 10 : null, confidence,
     });
   }
 }

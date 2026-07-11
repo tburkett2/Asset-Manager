@@ -3,8 +3,8 @@ import { refreshAllOdds } from "./oddsService";
 import { logger } from "./logger";
 
 export function startCronJobs() {
-  // Refresh odds every 2 hours
-  cron.schedule("0 */2 * * *", async () => {
+  // Refresh odds every 12 hours
+  cron.schedule("0 */12 * * *", async () => {
     logger.info("Cron: starting odds refresh");
     const total = await refreshAllOdds("cron");
     logger.info({ total }, "Cron: odds refresh complete");
@@ -17,5 +17,5 @@ export function startCronJobs() {
     logger.info({ total }, "Startup: initial odds refresh complete");
   }, 10000);
 
-  logger.info("Cron jobs started (odds refresh every 2h)");
+  logger.info("Cron jobs started (odds refresh every 12h)");
 }
