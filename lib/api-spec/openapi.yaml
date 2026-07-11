@@ -446,6 +446,9 @@ paths:
         - name: market
           in: query
           schema: { type: string }
+        - name: bookmaker
+          in: query
+          schema: { type: string }
         - name: limit
           in: query
           schema: { type: integer, default: 50 }
@@ -1960,6 +1963,8 @@ components:
           type: ["number", "null"]
         bookmaker:
           type: ["string", "null"]
+        modelOverProb:
+          type: ["number", "null"]
         fetchedAt:
           type: string
 

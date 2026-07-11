@@ -2,17 +2,42 @@ import { useState } from "react";
 import { useListOdds } from "@workspace/api-client-react";
 import { useMyRole } from "@/hooks/useMyRole";
 import { TierGate } from "@/components/tier-gate";
-import { TrendingUp, TrendingDown, RefreshCw, Clock } from "lucide-react";
+import { TrendingUp, RefreshCw, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 
 const SPORTS = ["All", "NBA", "WNBA", "NFL", "MLB"];
 
-const BOOKMAKER_LOGOS: Record<string, string> = {
-  draftkings: "DK",
-  fanduel: "FD",
-  betmgm: "MGM",
-};
+const BOOKMAKERS = [
+  { key: "all",         label: "All Books" },
+  { key: "fanduel",     label: "FanDuel" },
+  { key: "draftkings",  label: "DraftKings" },
+  { key: "betmgm",      label: "BetMGM" },
+  { key: "betrivers",   label: "BetRivers" },
+];
+
+// American odds → implied probability (0–1)
+function americanToImplied(price: number): number {
+  return price > 0 ? 100 / (price + 100) : -price / (-price + 100);
+}
+
+// Remove the vig and return no-vig over probability (0–1)
+function noVigOverProb(overPrice: number | null | undefined, underPrice: number | null | undefined): number | null {
+  if (overPrice == null || underPrice == null) return null;
+  const io = americanToImplied(overPrice);
+  const iu = americanToImplied(underPrice);
+  const total = io + iu;
+  if (total === 0) return null;
+  return io / total;
+}
+
+// No-vig probability → American odds string
+function probToAmerican(p: number): string {
+  if (p >= 1) return "-∞";
+  if (p <= 0) return "+∞";
+  const odds = p >= 0.5 ? -Math.round((p / (1 - p)) * 100) : Math.round(((1 - p) / p) * 100);
+  return odds > 0 ? `+${odds}` : `${odds}`;
+}
 
 function OddsChip({ price }: { price: number | null | undefined }) {
   if (price == null) return <span className="text-muted-foreground text-xs">—</span>;
@@ -24,17 +49,32 @@ function OddsChip({ price }: { price: number | null | undefined }) {
   );
 }
 
+function EVBadge({ modelOverProb, noVig }: { modelOverProb: number | null | undefined; noVig: number | null }) {
+  if (modelOverProb == null || noVig == null) return null;
+  const modelP = modelOverProb / 100;
+  const ev = modelP - noVig;
+  if (Math.abs(ev) < 0.02) return null; // too close to call
+  const positive = ev > 0;
+  return (
+    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${positive ? "bg-emerald-500/20 text-emerald-400" : "bg-rose-500/20 text-rose-400"}`}>
+      {positive ? "+EV" : "-EV"}
+    </span>
+  );
+}
+
 export default function OddsPage() {
   const { tier, isLoading: roleLoading } = useMyRole();
   const [sport, setSport] = useState("All");
+  const [bookmaker, setBookmaker] = useState("all");
   const [search, setSearch] = useState("");
 
   const { data: odds = [], isLoading } = useListOdds(
     {
       sport: sport === "All" ? undefined : sport,
-      limit: 100,
+      bookmaker: bookmaker === "all" ? undefined : bookmaker,
+      limit: 200,
     },
-    { query: { enabled: tier !== "free", queryKey: ["/api/odds", sport] } }
+    { query: { enabled: tier !== "free", queryKey: ["/api/odds", sport, bookmaker] } }
   );
 
   const filtered = odds.filter((o) => {
@@ -64,13 +104,14 @@ export default function OddsPage() {
           </h1>
           <p className="text-muted-foreground mt-1 flex items-center gap-2">
             <Clock className="w-4 h-4" />
-            Refreshed every 2 hours from major sportsbooks
+            Refreshed every 2 hours · True odds remove the vig
           </p>
         </div>
 
         {/* Filters */}
-        <div className="flex gap-3 flex-wrap items-center">
-          <div className="flex gap-2">
+        <div className="space-y-3">
+          {/* Sport filter */}
+          <div className="flex gap-2 flex-wrap">
             {SPORTS.map((s) => (
               <button
                 key={s}
@@ -85,11 +126,30 @@ export default function OddsPage() {
               </button>
             ))}
           </div>
+
+          {/* Bookmaker filter */}
+          <div className="flex gap-2 flex-wrap items-center">
+            <span className="text-xs text-muted-foreground">Book:</span>
+            {BOOKMAKERS.map((b) => (
+              <button
+                key={b.key}
+                onClick={() => setBookmaker(b.key)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                  bookmaker === b.key
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted text-muted-foreground hover:bg-muted/80"
+                }`}
+              >
+                {b.label}
+              </button>
+            ))}
+          </div>
+
           <Input
             placeholder="Search player or team..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-56"
+            className="w-64"
           />
         </div>
 
@@ -107,39 +167,73 @@ export default function OddsPage() {
           </div>
         ) : (
           <div className="grid gap-3">
-            {filtered.map((entry: any, i) => (
-              <div key={`${entry.id ?? i}`} className="bg-card border border-border rounded-xl p-4 flex items-center gap-4">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <p className="font-semibold text-foreground">{entry.playerName}</p>
-                    <Badge variant="outline" className="text-xs">{entry.sport}</Badge>
+            {filtered.map((entry, i) => {
+              const noVig = noVigOverProb(entry.overPrice, entry.underPrice);
+              return (
+                <div key={`${entry.id ?? i}`} className="bg-card border border-border rounded-xl p-4 flex items-center gap-4">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1 flex-wrap">
+                      <p className="font-semibold text-foreground">{entry.playerName}</p>
+                      <Badge variant="outline" className="text-xs">{entry.sport}</Badge>
+                      <EVBadge modelOverProb={entry.modelOverProb} noVig={noVig} />
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {entry.awayTeam} @ {entry.homeTeam}
+                      {entry.commenceTime ? ` · ${new Date(entry.commenceTime).toLocaleDateString()}` : ""}
+                    </p>
+                    <p className="text-xs text-muted-foreground capitalize mt-0.5">
+                      {entry.statType?.replace(/_/g, " ")} — Line:{" "}
+                      <span className="text-foreground font-medium">{entry.lineNumber}</span>
+                    </p>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    {entry.awayTeam} @ {entry.homeTeam}
-                    {entry.commenceTime ? ` · ${new Date(entry.commenceTime).toLocaleDateString()}` : ""}
-                  </p>
-                  <p className="text-xs text-muted-foreground capitalize mt-0.5">
-                    {entry.statType?.replace(/_/g, " ")} — Line: <span className="text-foreground font-medium">{entry.lineNumber}</span>
-                  </p>
+
+                  <div className="flex gap-5 items-start">
+                    {/* Sportsbook odds */}
+                    <div className="flex gap-4">
+                      <div className="text-center">
+                        <p className="text-xs text-muted-foreground mb-1">Over</p>
+                        <OddsChip price={entry.overPrice} />
+                      </div>
+                      <div className="text-center">
+                        <p className="text-xs text-muted-foreground mb-1">Under</p>
+                        <OddsChip price={entry.underPrice} />
+                      </div>
+                    </div>
+
+                    {/* True (no-vig) odds */}
+                    {noVig != null && (
+                      <div className="text-center border-l border-border pl-5">
+                        <p className="text-xs text-muted-foreground mb-1">True Over</p>
+                        <span className="font-bold tabular-nums text-sm text-sky-400">
+                          {probToAmerican(noVig)}
+                        </span>
+                        <p className="text-[10px] text-muted-foreground mt-0.5">
+                          {(noVig * 100).toFixed(1)}%
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Model probability */}
+                    {entry.modelOverProb != null && (
+                      <div className="text-center border-l border-border pl-5">
+                        <p className="text-xs text-muted-foreground mb-1">Model</p>
+                        <span className="font-bold tabular-nums text-sm text-violet-400">
+                          {entry.modelOverProb.toFixed(1)}%
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Bookmaker */}
+                    <div className="text-center">
+                      <p className="text-xs text-muted-foreground mb-1">Book</p>
+                      <span className="text-xs font-mono text-foreground uppercase">
+                        {entry.bookmaker ?? "—"}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex gap-6">
-                  <div className="text-center">
-                    <p className="text-xs text-muted-foreground mb-1">Over</p>
-                    <OddsChip price={entry.overPrice} />
-                  </div>
-                  <div className="text-center">
-                    <p className="text-xs text-muted-foreground mb-1">Under</p>
-                    <OddsChip price={entry.underPrice} />
-                  </div>
-                  <div className="text-center">
-                    <p className="text-xs text-muted-foreground mb-1">Book</p>
-                    <span className="text-xs font-mono text-foreground uppercase">
-                      {BOOKMAKER_LOGOS[entry.bookmaker ?? ""] ?? entry.bookmaker ?? "—"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

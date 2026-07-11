@@ -28,5 +28,7 @@ export interface OddsEntry {
   underPrice?: number | null;
   /** @nullable */
   bookmaker?: string | null;
+  /** @nullable */
+  modelOverProb?: number | null;
   fetchedAt: string;
 }

@@ -646,6 +646,7 @@ export const listOddsQueryLimitDefault = 50;
 export const ListOddsQueryParams = zod.object({
   "sport": zod.coerce.string().optional(),
   "market": zod.coerce.string().optional(),
+  "bookmaker": zod.coerce.string().optional(),
   "limit": zod.coerce.number().default(listOddsQueryLimitDefault)
 })
 
@@ -663,6 +664,7 @@ export const ListOddsResponseItem = zod.object({
   "overPrice": zod.number().nullish(),
   "underPrice": zod.number().nullish(),
   "bookmaker": zod.string().nullish(),
+  "modelOverProb": zod.number().nullish(),
   "fetchedAt": zod.string()
 })
 export const ListOddsResponse = zod.array(ListOddsResponseItem)

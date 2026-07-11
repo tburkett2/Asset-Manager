@@ -9,5 +9,6 @@
 export type ListOddsParams = {
 sport?: string;
 market?: string;
+bookmaker?: string;
 limit?: number;
 };
