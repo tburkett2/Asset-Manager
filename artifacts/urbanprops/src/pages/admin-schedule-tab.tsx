@@ -188,7 +188,13 @@ function EditGameModal({ game, onClose }: { game: Game; onClose: () => void }) {
           </div>
           <div className="space-y-1">
             <label className="text-xs text-muted-foreground">Status</label>
-            <Input value={status} onChange={e => setStatus(e.target.value)} className="h-8 text-sm" placeholder="final / scheduled" />
+            <Select value={status} onValueChange={setStatus}>
+              <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select status" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="scheduled">Scheduled</SelectItem>
+                <SelectItem value="final">Final</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
         <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
@@ -456,7 +462,13 @@ function AddGameModal({ onClose }: { onClose: () => void }) {
           </div>
           <div className="space-y-1">
             <label className="text-xs text-muted-foreground">Status <span className="opacity-60">(optional)</span></label>
-            <Input value={status} onChange={e => setStatus(e.target.value)} className="h-8 text-sm" placeholder="scheduled / final" />
+            <Select value={status} onValueChange={setStatus}>
+              <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select status" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="scheduled">Scheduled</SelectItem>
+                <SelectItem value="final">Final</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-1">
             <label className="text-xs text-muted-foreground">Home Score <span className="opacity-60">(optional)</span></label>
