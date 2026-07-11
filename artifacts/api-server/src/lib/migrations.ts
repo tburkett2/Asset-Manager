@@ -129,6 +129,101 @@ export async function normalizePlayerTeams(): Promise<void> {
       CREATE UNIQUE INDEX IF NOT EXISTS player_game_logs_player_game_idx
       ON player_game_logs(player_id, game_id)
     `);
+
+    // Normalize abbreviated team codes in the games table (home_team / away_team)
+    // NFL — must be done separately because codes like SEA/ATL/MIN differ from WNBA
+    const nflGames = await db.execute(sql`
+      UPDATE games SET
+        home_team = CASE home_team
+          WHEN 'ARI' THEN 'Arizona Cardinals'   WHEN 'ATL' THEN 'Atlanta Falcons'
+          WHEN 'BAL' THEN 'Baltimore Ravens'     WHEN 'BUF' THEN 'Buffalo Bills'
+          WHEN 'CAR' THEN 'Carolina Panthers'    WHEN 'CHI' THEN 'Chicago Bears'
+          WHEN 'CIN' THEN 'Cincinnati Bengals'   WHEN 'CLE' THEN 'Cleveland Browns'
+          WHEN 'DAL' THEN 'Dallas Cowboys'       WHEN 'DEN' THEN 'Denver Broncos'
+          WHEN 'DET' THEN 'Detroit Lions'        WHEN 'GB'  THEN 'Green Bay Packers'
+          WHEN 'HOU' THEN 'Houston Texans'       WHEN 'IND' THEN 'Indianapolis Colts'
+          WHEN 'JAX' THEN 'Jacksonville Jaguars' WHEN 'JAC' THEN 'Jacksonville Jaguars'
+          WHEN 'KC'  THEN 'Kansas City Chiefs'   WHEN 'LAC' THEN 'Los Angeles Chargers'
+          WHEN 'LAR' THEN 'Los Angeles Rams'     WHEN 'LV'  THEN 'Las Vegas Raiders'
+          WHEN 'MIA' THEN 'Miami Dolphins'       WHEN 'MIN' THEN 'Minnesota Vikings'
+          WHEN 'NE'  THEN 'New England Patriots' WHEN 'NO'  THEN 'New Orleans Saints'
+          WHEN 'NYG' THEN 'New York Giants'      WHEN 'NYJ' THEN 'New York Jets'
+          WHEN 'PHI' THEN 'Philadelphia Eagles'  WHEN 'PIT' THEN 'Pittsburgh Steelers'
+          WHEN 'SEA' THEN 'Seattle Seahawks'     WHEN 'SF'  THEN 'San Francisco 49ers'
+          WHEN 'TB'  THEN 'Tampa Bay Buccaneers' WHEN 'TEN' THEN 'Tennessee Titans'
+          WHEN 'WAS' THEN 'Washington Commanders' WHEN 'WSH' THEN 'Washington Commanders'
+          ELSE home_team END,
+        away_team = CASE away_team
+          WHEN 'ARI' THEN 'Arizona Cardinals'   WHEN 'ATL' THEN 'Atlanta Falcons'
+          WHEN 'BAL' THEN 'Baltimore Ravens'     WHEN 'BUF' THEN 'Buffalo Bills'
+          WHEN 'CAR' THEN 'Carolina Panthers'    WHEN 'CHI' THEN 'Chicago Bears'
+          WHEN 'CIN' THEN 'Cincinnati Bengals'   WHEN 'CLE' THEN 'Cleveland Browns'
+          WHEN 'DAL' THEN 'Dallas Cowboys'       WHEN 'DEN' THEN 'Denver Broncos'
+          WHEN 'DET' THEN 'Detroit Lions'        WHEN 'GB'  THEN 'Green Bay Packers'
+          WHEN 'HOU' THEN 'Houston Texans'       WHEN 'IND' THEN 'Indianapolis Colts'
+          WHEN 'JAX' THEN 'Jacksonville Jaguars' WHEN 'JAC' THEN 'Jacksonville Jaguars'
+          WHEN 'KC'  THEN 'Kansas City Chiefs'   WHEN 'LAC' THEN 'Los Angeles Chargers'
+          WHEN 'LAR' THEN 'Los Angeles Rams'     WHEN 'LV'  THEN 'Las Vegas Raiders'
+          WHEN 'MIA' THEN 'Miami Dolphins'       WHEN 'MIN' THEN 'Minnesota Vikings'
+          WHEN 'NE'  THEN 'New England Patriots' WHEN 'NO'  THEN 'New Orleans Saints'
+          WHEN 'NYG' THEN 'New York Giants'      WHEN 'NYJ' THEN 'New York Jets'
+          WHEN 'PHI' THEN 'Philadelphia Eagles'  WHEN 'PIT' THEN 'Pittsburgh Steelers'
+          WHEN 'SEA' THEN 'Seattle Seahawks'     WHEN 'SF'  THEN 'San Francisco 49ers'
+          WHEN 'TB'  THEN 'Tampa Bay Buccaneers' WHEN 'TEN' THEN 'Tennessee Titans'
+          WHEN 'WAS' THEN 'Washington Commanders' WHEN 'WSH' THEN 'Washington Commanders'
+          ELSE away_team END
+      WHERE sport = 'NFL'
+        AND (home_team = ANY(ARRAY['ARI','ATL','BAL','BUF','CAR','CHI','CIN','CLE',
+          'DAL','DEN','DET','GB','HOU','IND','JAX','JAC','KC','LAC','LAR','LV',
+          'MIA','MIN','NE','NO','NYG','NYJ','PHI','PIT','SEA','SF','TB','TEN','WAS','WSH'])
+          OR away_team = ANY(ARRAY['ARI','ATL','BAL','BUF','CAR','CHI','CIN','CLE',
+          'DAL','DEN','DET','GB','HOU','IND','JAX','JAC','KC','LAC','LAR','LV',
+          'MIA','MIN','NE','NO','NYG','NYJ','PHI','PIT','SEA','SF','TB','TEN','WAS','WSH']))
+    `);
+
+    // WNBA games — different full names from NFL for shared codes (SEA, ATL, MIN, etc.)
+    const wnbaGames = await db.execute(sql`
+      UPDATE games SET
+        home_team = CASE home_team
+          WHEN 'ATL' THEN 'Atlanta Dream'            WHEN 'CHI' THEN 'Chicago Sky'
+          WHEN 'CON' THEN 'Connecticut Sun'           WHEN 'CT'  THEN 'Connecticut Sun'
+          WHEN 'DAL' THEN 'Dallas Wings'              WHEN 'GS'  THEN 'Golden State Valkyries'
+          WHEN 'GSV' THEN 'Golden State Valkyries'    WHEN 'IND' THEN 'Indiana Fever'
+          WHEN 'LA'  THEN 'Los Angeles Sparks'        WHEN 'LAS' THEN 'Las Vegas Aces'
+          WHEN 'LV'  THEN 'Las Vegas Aces'            WHEN 'LVA' THEN 'Las Vegas Aces'
+          WHEN 'MIN' THEN 'Minnesota Lynx'            WHEN 'NY'  THEN 'New York Liberty'
+          WHEN 'NYL' THEN 'New York Liberty'          WHEN 'PHX' THEN 'Phoenix Mercury'
+          WHEN 'PHO' THEN 'Phoenix Mercury'           WHEN 'PDX' THEN 'Portland Fire'
+          WHEN 'POR' THEN 'Portland Fire'             WHEN 'SEA' THEN 'Seattle Storm'
+          WHEN 'TOR' THEN 'Toronto Tempo'             WHEN 'WAS' THEN 'Washington Mystics'
+          WHEN 'WSH' THEN 'Washington Mystics'
+          ELSE home_team END,
+        away_team = CASE away_team
+          WHEN 'ATL' THEN 'Atlanta Dream'            WHEN 'CHI' THEN 'Chicago Sky'
+          WHEN 'CON' THEN 'Connecticut Sun'           WHEN 'CT'  THEN 'Connecticut Sun'
+          WHEN 'DAL' THEN 'Dallas Wings'              WHEN 'GS'  THEN 'Golden State Valkyries'
+          WHEN 'GSV' THEN 'Golden State Valkyries'    WHEN 'IND' THEN 'Indiana Fever'
+          WHEN 'LA'  THEN 'Los Angeles Sparks'        WHEN 'LAS' THEN 'Las Vegas Aces'
+          WHEN 'LV'  THEN 'Las Vegas Aces'            WHEN 'LVA' THEN 'Las Vegas Aces'
+          WHEN 'MIN' THEN 'Minnesota Lynx'            WHEN 'NY'  THEN 'New York Liberty'
+          WHEN 'NYL' THEN 'New York Liberty'          WHEN 'PHX' THEN 'Phoenix Mercury'
+          WHEN 'PHO' THEN 'Phoenix Mercury'           WHEN 'PDX' THEN 'Portland Fire'
+          WHEN 'POR' THEN 'Portland Fire'             WHEN 'SEA' THEN 'Seattle Storm'
+          WHEN 'TOR' THEN 'Toronto Tempo'             WHEN 'WAS' THEN 'Washington Mystics'
+          WHEN 'WSH' THEN 'Washington Mystics'
+          ELSE away_team END
+      WHERE sport = 'WNBA'
+        AND (home_team = ANY(ARRAY['ATL','CHI','CON','CT','DAL','GS','GSV','IND','LA',
+          'LAS','LV','LVA','MIN','NY','NYL','PHX','PHO','PDX','POR','SEA','TOR','WAS','WSH'])
+          OR away_team = ANY(ARRAY['ATL','CHI','CON','CT','DAL','GS','GSV','IND','LA',
+          'LAS','LV','LVA','MIN','NY','NYL','PHX','PHO','PDX','POR','SEA','TOR','WAS','WSH']))
+    `);
+
+    const nflGameRows = (nflGames as unknown as { rowCount: number }).rowCount ?? 0;
+    const wnbaGameRows = (wnbaGames as unknown as { rowCount: number }).rowCount ?? 0;
+    if (nflGameRows + wnbaGameRows > 0) {
+      logger.info({ nflGameRows, wnbaGameRows }, "Startup migration: normalized game team names");
+    }
   } catch (err) {
     logger.error({ err }, "Startup migration: failed");
   }
