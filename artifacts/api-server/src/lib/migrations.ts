@@ -123,7 +123,13 @@ export async function normalizePlayerTeams(): Promise<void> {
     if (total > 0) {
       logger.info({ nbaRows, nflRows, mlbRows, wnbaRows }, "Startup migration: normalized player team names");
     }
+
+    // Ensure unique constraint on (player_id, game_id) so ON CONFLICT upserts work
+    await db.execute(sql`
+      CREATE UNIQUE INDEX IF NOT EXISTS player_game_logs_player_game_idx
+      ON player_game_logs(player_id, game_id)
+    `);
   } catch (err) {
-    logger.error({ err }, "Startup migration: failed to normalize player team names");
+    logger.error({ err }, "Startup migration: failed");
   }
 }

@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, real, timestamp, date } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, real, timestamp, date, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -6,6 +6,7 @@ export const playerGameLogsTable = pgTable("player_game_logs", {
   id: serial("id").primaryKey(),
   playerId: integer("player_id").notNull(),
   gameId: integer("game_id").notNull(),
+
   gameDate: date("game_date", { mode: "string" }).notNull(),
   opponent: text("opponent").notNull(),
   homeAway: text("home_away").notNull().default("home"), // home or away
@@ -47,7 +48,9 @@ export const playerGameLogsTable = pgTable("player_game_logs", {
   strikeoutsAsPitcher: real("strikeouts_as_pitcher"),
   earnedRuns: real("earned_runs"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => [
+  uniqueIndex("player_game_logs_player_game_idx").on(table.playerId, table.gameId),
+]);
 
 export const insertPlayerGameLogSchema = createInsertSchema(playerGameLogsTable).omit({ id: true, createdAt: true });
 export type InsertPlayerGameLog = z.infer<typeof insertPlayerGameLogSchema>;

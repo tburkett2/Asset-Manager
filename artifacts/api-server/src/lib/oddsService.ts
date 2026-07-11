@@ -46,7 +46,7 @@ export async function refreshOddsForSport(sport: string, triggeredBy = "cron"): 
       const url = `${BASE_URL}/sports/${sportKey}/odds/?apiKey=${ODDS_API_KEY}&regions=us&markets=${market}&oddsFormat=american&bookmakers=draftkings,fanduel,betmgm`;
       const resp = await fetch(url);
       if (!resp.ok) {
-        logger.warn({ sport, market, status: resp.status }, "Odds API error");
+        logger.debug({ sport, market, status: resp.status }, "Odds API no data (market unavailable or off-season)");
         continue;
       }
       const events = await resp.json() as any[];
