@@ -6,12 +6,14 @@ import { Badge } from "@/components/ui/badge";
 const SPORTS = ["NBA", "WNBA", "NFL", "MLB"];
 
 const BASKETBALL_STATS = [
-  { key: "points",   label: "Points" },
-  { key: "rebounds", label: "Rebounds" },
-  { key: "assists",  label: "Assists" },
-  { key: "steals",   label: "Steals" },
-  { key: "blocks",   label: "Blocks" },
-  { key: "threes",   label: "3-Pointers" },
+  { key: "points",    label: "Points" },
+  { key: "rebounds",  label: "Rebounds" },
+  { key: "assists",   label: "Assists" },
+  { key: "steals",    label: "Steals" },
+  { key: "blocks",    label: "Blocks" },
+  { key: "threes",    label: "3-Pointers" },
+  { key: "turnovers", label: "Turnovers" },
+  { key: "pie",       label: "PIE" },
 ];
 
 const SPORT_STATS: Record<string, { key: string; label: string }[]> = {
