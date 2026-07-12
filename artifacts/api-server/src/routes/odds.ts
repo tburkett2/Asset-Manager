@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, desc, ilike } from "drizzle-orm";
+import { eq, and, desc, ilike, sql } from "drizzle-orm";
 import { db, oddsCacheTable, propLinesTable, playersTable } from "@workspace/db";
 import { requireAdmin, requirePremium } from "../lib/roleAuth";
 import { ListOddsQueryParams } from "@workspace/api-zod";
@@ -19,6 +19,13 @@ router.get("/odds", requirePremium, async (req, res): Promise<void> => {
   if (sport) conditions.push(eq(oddsCacheTable.sport, sport));
   if (market) conditions.push(eq(oddsCacheTable.market, market));
   if (bookmaker) conditions.push(eq(oddsCacheTable.bookmaker, bookmaker));
+  // Only show odds for today's games — commence_time check uses a ±5h buffer
+  // around midnight UTC to cover all US time zones
+  conditions.push(
+    sql`${oddsCacheTable.commenceTime} IS NOT NULL
+      AND ${oddsCacheTable.commenceTime} >= CURRENT_DATE - INTERVAL '5 hours'
+      AND ${oddsCacheTable.commenceTime} < CURRENT_DATE + INTERVAL '29 hours'`
+  );
 
   const rows = await db
     .select()

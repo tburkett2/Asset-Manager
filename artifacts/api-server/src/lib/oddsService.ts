@@ -81,7 +81,24 @@ export async function refreshOddsForSport(sport: string, triggeredBy = "cron"): 
       return 0;
     }
 
-    logger.info({ sport, eventCount: events.length }, "Odds refresh: fetching props for events");
+    // Keep only today's games (UTC date prefix match, e.g. "2025-07-12")
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    const todayEvents = events.filter((e) => {
+      if (!e.commence_time) return false;
+      // commence_time is ISO UTC — keep if it starts today or within a 5-hour
+      // lookahead to cover late US games that tip off close to midnight UTC
+      const t = new Date(e.commence_time);
+      const diffHours = (t.getTime() - Date.now()) / 36e5;
+      return (e.commence_time as string).startsWith(todayUtc) || (diffHours >= 0 && diffHours <= 5);
+    });
+
+    logger.info({ sport, eventCount: events.length, todayCount: todayEvents.length }, "Odds refresh: fetching props for today's events");
+
+    if (todayEvents.length === 0) {
+      logger.info({ sport }, "Odds refresh: no games today");
+      await db.insert(oddsRefreshLogTable).values({ sport, status: "success", recordsFetched: 0, triggeredBy });
+      return 0;
+    }
 
     // Clear stale rows for this sport (older than 12h) before inserting fresh data
     await db.delete(oddsCacheTable).where(
@@ -91,7 +108,7 @@ export async function refreshOddsForSport(sport: string, triggeredBy = "cron"): 
       )
     );
 
-    const eventsToFetch = events.slice(0, 10);
+    const eventsToFetch = todayEvents.slice(0, 10);
 
     for (const event of eventsToFetch) {
       const marketsParam = markets.join(",");
