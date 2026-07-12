@@ -8,6 +8,7 @@ import {
   useRemoveSavedPlayer,
   useGetSavedPlayers,
   getGetSavedPlayersQueryKey,
+  getGetPlayerQueryKey,
   useAdminUpdatePlayer,
 } from "@workspace/api-client-react";
 import { useState } from "react";
@@ -219,10 +220,23 @@ export default function PlayerDetail() {
   const handleSavePhoto = async () => {
     if (!player) return;
     try {
-      await updatePlayer({ id: playerId, data: { name: (player as any).name, team: (player as any).team, sport: (player as any).sport, position: (player as any).position, activeStatus: (player as any).activeStatus ?? true, imageUrl: photoInput || undefined } });
-      queryClient.invalidateQueries({ queryKey: ["/api/players", playerId] });
+      await updatePlayer({
+        id: playerId,
+        data: {
+          name: player.name,
+          team: player.team,
+          sport: player.sport,
+          position: player.position,
+          activeStatus: player.activeStatus ?? true,
+          imageUrl: photoInput.trim() || undefined,
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: getGetPlayerQueryKey(playerId) });
       setEditingPhoto(false);
-    } catch { /* silent — server will respond */ }
+    } catch (err) {
+      console.error("Failed to save player image:", err);
+      alert("Failed to save image. Make sure the URL is valid and try again.");
+    }
   };
 
   const activeStat = selectedStat ?? propLines?.[0]?.statType ?? null;
@@ -262,14 +276,14 @@ export default function PlayerDetail() {
         <div className="flex items-start gap-4">
           <div className="flex-shrink-0 space-y-1">
             <div className="relative w-16 h-16 rounded-xl bg-muted flex items-center justify-center overflow-hidden group/avatar">
-              {(player as any).imageUrl ? (
-                <img src={(player as any).imageUrl} alt={player.name} className="w-full h-full object-cover" />
+              {player.imageUrl ? (
+                <img src={player.imageUrl} alt={player.name} className="w-full h-full object-cover" />
               ) : (
                 <Users className="w-8 h-8 text-muted-foreground" />
               )}
               {isAdmin && (
                 <button
-                  onClick={() => { setEditingPhoto((v) => !v); setPhotoInput((player as any).imageUrl ?? ""); }}
+                  onClick={() => { setEditingPhoto((v) => !v); setPhotoInput(player.imageUrl ?? ""); }}
                   className="absolute inset-0 bg-black/50 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center rounded-xl"
                   title="Edit photo URL"
                 >
