@@ -5,6 +5,7 @@ import { TierGate } from "@/components/tier-gate";
 import { TrendingUp, RefreshCw, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { PlayerPropModal } from "@/components/player-prop-modal";
 
 const SPORTS = ["All", "NBA", "WNBA", "NFL", "MLB"];
 
@@ -35,17 +36,14 @@ function probToAmerican(p: number): string {
   return odds > 0 ? `+${odds}` : `${odds}`;
 }
 
-function OddsChip({ price, label }: { price: number | null | undefined; label: string }) {
-  if (price == null) return null;
-  const isPos = price > 0;
-  return (
-    <span className="text-xs text-muted-foreground">
-      {label}{" "}
-      <span className={`font-bold tabular-nums ${isPos ? "text-emerald-400" : "text-rose-400"}`}>
-        {isPos ? `+${price}` : price}
-      </span>
-    </span>
-  );
+interface SelectedEntry {
+  playerName: string;
+  sport: string;
+  statType: string;
+  lineNumber: number;
+  bookmaker?: string | null;
+  overPrice?: number | null;
+  underPrice?: number | null;
 }
 
 export default function OddsPage() {
@@ -53,6 +51,7 @@ export default function OddsPage() {
   const [sport, setSport] = useState("All");
   const [bookmaker, setBookmaker] = useState("all");
   const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<SelectedEntry | null>(null);
 
   const { data: odds = [], isLoading } = useListOdds(
     {
@@ -91,7 +90,7 @@ export default function OddsPage() {
           </h1>
           <p className="text-muted-foreground mt-1 flex items-center gap-2">
             <Clock className="w-4 h-4" />
-            Refreshed every 12 hours · True odds &amp; EV based on FanDuel lines
+            Refreshed every 12 hours · True odds &amp; EV based on FanDuel lines · Click any row to see player stats
           </p>
         </div>
 
@@ -150,7 +149,6 @@ export default function OddsPage() {
                 const ev = modelP != null && fdNoVig != null ? modelP - fdNoVig : null;
                 const hasEV = ev != null && Math.abs(ev) >= 0.02;
 
-                // Suggestion: prefer model prob, fall back to true no-vig odds
                 const signalP = modelP ?? fdNoVig;
                 const pick: "over" | "under" | null =
                   signalP != null && signalP > 0.55 ? "over"
@@ -158,9 +156,19 @@ export default function OddsPage() {
                   : null;
 
                 return (
-                  <div key={`${entry.id ?? i}`}
-                    className="grid grid-cols-[1fr_auto_auto_auto_auto_auto_auto] gap-x-6 items-center bg-card border border-border rounded-xl px-4 py-3">
-
+                  <div
+                    key={`${entry.id ?? i}`}
+                    onClick={() => entry.playerName && entry.statType && entry.lineNumber != null && setSelected({
+                      playerName: entry.playerName,
+                      sport: entry.sport ?? "",
+                      statType: entry.statType,
+                      lineNumber: entry.lineNumber,
+                      bookmaker: entry.bookmaker,
+                      overPrice: entry.overPrice,
+                      underPrice: entry.underPrice,
+                    })}
+                    className="grid grid-cols-[1fr_auto_auto_auto_auto_auto_auto] gap-x-6 items-center bg-card border border-border rounded-xl px-4 py-3 cursor-pointer hover:border-primary/40 hover:bg-card/80 transition-colors"
+                  >
                     {/* Player / stat / game */}
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -246,6 +254,21 @@ export default function OddsPage() {
           </>
         )}
       </div>
+
+      {/* Player prop detail modal */}
+      {selected && (
+        <PlayerPropModal
+          open={!!selected}
+          onClose={() => setSelected(null)}
+          playerName={selected.playerName}
+          sport={selected.sport}
+          statType={selected.statType}
+          lineNumber={selected.lineNumber}
+          bookmaker={selected.bookmaker}
+          overPrice={selected.overPrice}
+          underPrice={selected.underPrice}
+        />
+      )}
     </TierGate>
   );
 }
