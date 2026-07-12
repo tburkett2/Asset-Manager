@@ -111,7 +111,7 @@ export default function Leaderboards() {
           <Trophy className="w-8 h-8 text-yellow-400" />
           Leaderboards
         </h1>
-        <p className="text-muted-foreground mt-1">Top performers by stat — averages over last 10 games</p>
+        <p className="text-muted-foreground mt-1">Top performers by stat — season averages</p>
       </div>
 
       {/* Sport Tabs */}

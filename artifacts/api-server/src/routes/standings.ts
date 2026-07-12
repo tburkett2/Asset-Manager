@@ -162,7 +162,11 @@ router.get("/standings/:sport", async (req, res): Promise<void> => {
     return map.get(team)!;
   };
 
+  // Conference/All-Star placeholder entries — skip them
+  const SKIP_TEAMS = new Set(["AFC", "NFC", "AL", "NL", "American League", "National League"]);
+
   for (const g of games) {
+    if (SKIP_TEAMS.has(g.homeTeam) || SKIP_TEAMS.has(g.awayTeam)) continue;
     if (g.homeScore === null || g.homeScore === undefined || g.awayScore === null || g.awayScore === undefined) continue;
     const home = ensure(g.homeTeam);
     const away = ensure(g.awayTeam);
