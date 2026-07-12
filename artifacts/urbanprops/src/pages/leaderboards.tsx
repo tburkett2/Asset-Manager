@@ -5,20 +5,18 @@ import { Badge } from "@/components/ui/badge";
 
 const SPORTS = ["NBA", "WNBA", "NFL", "MLB"];
 
+const BASKETBALL_STATS = [
+  { key: "points",   label: "Points" },
+  { key: "rebounds", label: "Rebounds" },
+  { key: "assists",  label: "Assists" },
+  { key: "steals",   label: "Steals" },
+  { key: "blocks",   label: "Blocks" },
+  { key: "threes",   label: "3-Pointers" },
+];
+
 const SPORT_STATS: Record<string, { key: string; label: string }[]> = {
-  NBA: [
-    { key: "points", label: "Points" },
-    { key: "rebounds", label: "Rebounds" },
-    { key: "assists", label: "Assists" },
-    { key: "steals", label: "Steals" },
-    { key: "blocks", label: "Blocks" },
-    { key: "three_pointers_made", label: "3-Pointers" },
-  ],
-  WNBA: [
-    { key: "points", label: "Points" },
-    { key: "rebounds", label: "Rebounds" },
-    { key: "assists", label: "Assists" },
-  ],
+  NBA:  BASKETBALL_STATS,
+  WNBA: BASKETBALL_STATS,
   NFL: [
     { key: "passing_yards", label: "Pass Yards" },
     { key: "rushing_yards", label: "Rush Yards" },
