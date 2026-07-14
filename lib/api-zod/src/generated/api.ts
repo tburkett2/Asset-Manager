@@ -295,6 +295,64 @@ export const GetGameBoxScoreResponse = zod.object({
 
 
 /**
+ * @summary List players from both teams in a game (for box score entry)
+ */
+export const GetGameEligiblePlayersParams = zod.object({
+  "gameId": zod.coerce.number()
+})
+
+export const GetGameEligiblePlayersResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "team": zod.string(),
+  "position": zod.string()
+})
+export const GetGameEligiblePlayersResponse = zod.array(GetGameEligiblePlayersResponseItem)
+
+
+/**
+ * @summary Upsert a player's stats for a specific game
+ */
+export const UpsertGamePlayerLogParams = zod.object({
+  "gameId": zod.coerce.number()
+})
+
+export const UpsertGamePlayerLogBody = zod.object({
+  "playerId": zod.number(),
+  "minutesPlayed": zod.number().nullish(),
+  "points": zod.number().nullish(),
+  "rebounds": zod.number().nullish(),
+  "assists": zod.number().nullish(),
+  "steals": zod.number().nullish(),
+  "blocks": zod.number().nullish(),
+  "threePointersMade": zod.number().nullish(),
+  "fieldGoalsMade": zod.number().nullish(),
+  "fieldGoalAttempts": zod.number().nullish(),
+  "turnovers": zod.number().nullish(),
+  "freeThrowsMade": zod.number().nullish(),
+  "freeThrowAttempts": zod.number().nullish(),
+  "passingYards": zod.number().nullish(),
+  "passingTouchdowns": zod.number().nullish(),
+  "rushingYards": zod.number().nullish(),
+  "rushingTouchdowns": zod.number().nullish(),
+  "receivingYards": zod.number().nullish(),
+  "receptions": zod.number().nullish(),
+  "receivingTouchdowns": zod.number().nullish(),
+  "interceptions": zod.number().nullish(),
+  "hits": zod.number().nullish(),
+  "homeRuns": zod.number().nullish(),
+  "rbi": zod.number().nullish(),
+  "strikeoutsAsPitcher": zod.number().nullish(),
+  "atBats": zod.number().nullish()
+})
+
+export const UpsertGamePlayerLogResponse = zod.object({
+  "success": zod.boolean(),
+  "logId": zod.number()
+})
+
+
+/**
  * @summary Get standings for a sport derived from completed games
  */
 export const GetStandingsParams = zod.object({

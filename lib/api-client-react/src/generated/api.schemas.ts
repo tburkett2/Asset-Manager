@@ -1014,6 +1014,72 @@ export interface WnbaTeamDiff {
   totalSleeperCodes: number;
 }
 
+export interface EligiblePlayer {
+  id: number;
+  name: string;
+  team: string;
+  position: string;
+}
+
+export interface PlayerLogUpsertInput {
+  playerId: number;
+  /** @nullable */
+  minutesPlayed?: number | null;
+  /** @nullable */
+  points?: number | null;
+  /** @nullable */
+  rebounds?: number | null;
+  /** @nullable */
+  assists?: number | null;
+  /** @nullable */
+  steals?: number | null;
+  /** @nullable */
+  blocks?: number | null;
+  /** @nullable */
+  threePointersMade?: number | null;
+  /** @nullable */
+  fieldGoalsMade?: number | null;
+  /** @nullable */
+  fieldGoalAttempts?: number | null;
+  /** @nullable */
+  turnovers?: number | null;
+  /** @nullable */
+  freeThrowsMade?: number | null;
+  /** @nullable */
+  freeThrowAttempts?: number | null;
+  /** @nullable */
+  passingYards?: number | null;
+  /** @nullable */
+  passingTouchdowns?: number | null;
+  /** @nullable */
+  rushingYards?: number | null;
+  /** @nullable */
+  rushingTouchdowns?: number | null;
+  /** @nullable */
+  receivingYards?: number | null;
+  /** @nullable */
+  receptions?: number | null;
+  /** @nullable */
+  receivingTouchdowns?: number | null;
+  /** @nullable */
+  interceptions?: number | null;
+  /** @nullable */
+  hits?: number | null;
+  /** @nullable */
+  homeRuns?: number | null;
+  /** @nullable */
+  rbi?: number | null;
+  /** @nullable */
+  strikeoutsAsPitcher?: number | null;
+  /** @nullable */
+  atBats?: number | null;
+}
+
+export interface PlayerLogUpsertResult {
+  success: boolean;
+  logId: number;
+}
+
 export type SharedBetStatsByDateItem = { [key: string]: unknown };
 
 export type SharedBetStatsBySportItem = { [key: string]: unknown };

@@ -41,6 +41,7 @@ import type {
   CsvImportInput,
   DashboardSummary,
   DuplicatePlayerGroup,
+  EligiblePlayer,
   EspnRosterCommitInput,
   EspnRosterCommitResult,
   EspnRosterPreviewData,
@@ -74,6 +75,8 @@ import type {
   PaypalCaptureInput,
   Player,
   PlayerGameLog,
+  PlayerLogUpsertInput,
+  PlayerLogUpsertResult,
   PlayerMergeBody,
   PlayerMergeResult,
   PlayerTrend,
@@ -904,6 +907,155 @@ export function useGetGameBoxScore<TData = Awaited<ReturnType<typeof getGameBoxS
 
 
 
+
+export const getGetGameEligiblePlayersUrl = (gameId: number,) => {
+
+
+
+
+  return `/api/games/${gameId}/eligible-players`
+}
+
+/**
+ * @summary List players from both teams in a game (for box score entry)
+ */
+export const getGameEligiblePlayers = async (gameId: number, options?: RequestInit): Promise<EligiblePlayer[]> => {
+
+  return customFetch<EligiblePlayer[]>(getGetGameEligiblePlayersUrl(gameId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGameEligiblePlayersQueryKey = (gameId: number,) => {
+    return [
+    `/api/games/${gameId}/eligible-players`
+    ] as const;
+    }
+
+
+export const getGetGameEligiblePlayersQueryOptions = <TData = Awaited<ReturnType<typeof getGameEligiblePlayers>>, TError = ErrorType<unknown>>(gameId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGameEligiblePlayers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGameEligiblePlayersQueryKey(gameId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGameEligiblePlayers>>> = ({ signal }) => getGameEligiblePlayers(gameId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(gameId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGameEligiblePlayers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetGameEligiblePlayersQueryResult = NonNullable<Awaited<ReturnType<typeof getGameEligiblePlayers>>>
+export type GetGameEligiblePlayersQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List players from both teams in a game (for box score entry)
+ */
+
+export function useGetGameEligiblePlayers<TData = Awaited<ReturnType<typeof getGameEligiblePlayers>>, TError = ErrorType<unknown>>(
+ gameId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGameEligiblePlayers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetGameEligiblePlayersQueryOptions(gameId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpsertGamePlayerLogUrl = (gameId: number,) => {
+
+
+
+
+  return `/api/games/${gameId}/player-logs`
+}
+
+/**
+ * @summary Upsert a player's stats for a specific game
+ */
+export const upsertGamePlayerLog = async (gameId: number,
+    playerLogUpsertInput: PlayerLogUpsertInput, options?: RequestInit): Promise<PlayerLogUpsertResult> => {
+
+  return customFetch<PlayerLogUpsertResult>(getUpsertGamePlayerLogUrl(gameId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      playerLogUpsertInput,)
+  }
+);}
+
+
+
+
+export const getUpsertGamePlayerLogMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertGamePlayerLog>>, TError,{gameId: number;data: BodyType<PlayerLogUpsertInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof upsertGamePlayerLog>>, TError,{gameId: number;data: BodyType<PlayerLogUpsertInput>}, TContext> => {
+
+const mutationKey = ['upsertGamePlayerLog'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof upsertGamePlayerLog>>, {gameId: number;data: BodyType<PlayerLogUpsertInput>}> = (props) => {
+          const {gameId,data} = props ?? {};
+
+          return  upsertGamePlayerLog(gameId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpsertGamePlayerLogMutationResult = NonNullable<Awaited<ReturnType<typeof upsertGamePlayerLog>>>
+    export type UpsertGamePlayerLogMutationBody = BodyType<PlayerLogUpsertInput>
+    export type UpsertGamePlayerLogMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Upsert a player's stats for a specific game
+ */
+export const useUpsertGamePlayerLog = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertGamePlayerLog>>, TError,{gameId: number;data: BodyType<PlayerLogUpsertInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof upsertGamePlayerLog>>,
+        TError,
+        {gameId: number;data: BodyType<PlayerLogUpsertInput>},
+        TContext
+      > => {
+      return useMutation(getUpsertGamePlayerLogMutationOptions(options));
+    }
 
 export const getGetStandingsUrl = (sport: string,) => {
 

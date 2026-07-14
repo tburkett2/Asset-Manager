@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq, and, or, ilike, gte, lte, sql } from "drizzle-orm";
 import { db, gamesTable, playerGameLogsTable, playersTable } from "@workspace/db";
 import { ListGamesQueryParams } from "@workspace/api-zod";
+import { recalcPlayerProps, autoCreatePropLines } from "./playerAdmin";
 
 const router: IRouter = Router();
 
@@ -104,6 +105,118 @@ router.get("/games/:id/box-score", async (req, res): Promise<void> => {
     homePlayers: logs.filter((l) => l.homeAway === "home").map(toPlayer),
     awayPlayers: logs.filter((l) => l.homeAway === "away").map(toPlayer),
   });
+});
+
+// ─── Eligible players for a game (for box score entry UI) ───────────────────
+router.get("/games/:gameId/eligible-players", async (req, res): Promise<void> => {
+  const gameId = parseInt(req.params["gameId"] as string, 10);
+  if (isNaN(gameId)) {
+    res.status(400).json({ error: "Invalid game id" });
+    return;
+  }
+
+  const [game] = await db.select().from(gamesTable).where(eq(gamesTable.id, gameId)).limit(1);
+  if (!game) {
+    res.status(404).json({ error: "Game not found" });
+    return;
+  }
+
+  const players = await db
+    .select({
+      id: playersTable.id,
+      name: playersTable.name,
+      team: playersTable.team,
+      position: playersTable.position,
+    })
+    .from(playersTable)
+    .where(or(eq(playersTable.team, game.homeTeam), eq(playersTable.team, game.awayTeam)))
+    .orderBy(playersTable.team, playersTable.name);
+
+  res.json(players);
+});
+
+// ─── Upsert a player's stats for a specific game ────────────────────────────
+const numOrNull = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return isNaN(n) ? null : n;
+};
+
+router.post("/games/:gameId/player-logs", async (req, res): Promise<void> => {
+  const gameId = parseInt(req.params["gameId"] as string, 10);
+  if (isNaN(gameId)) {
+    res.status(400).json({ error: "Invalid game id" });
+    return;
+  }
+
+  const body = req.body as Record<string, unknown>;
+  const playerId = typeof body.playerId === "number" ? body.playerId : parseInt(String(body.playerId), 10);
+  if (!playerId || isNaN(playerId)) {
+    res.status(400).json({ error: "playerId required" });
+    return;
+  }
+
+  const [[game], [player]] = await Promise.all([
+    db.select().from(gamesTable).where(eq(gamesTable.id, gameId)).limit(1),
+    db.select().from(playersTable).where(eq(playersTable.id, playerId)).limit(1),
+  ]);
+  if (!game) { res.status(404).json({ error: "Game not found" }); return; }
+  if (!player) { res.status(404).json({ error: "Player not found" }); return; }
+
+  const homeAway = player.team === game.homeTeam ? "home" : "away";
+  const opponent = homeAway === "home" ? game.awayTeam : game.homeTeam;
+
+  const statValues = {
+    minutesPlayed:       numOrNull(body.minutesPlayed),
+    points:              numOrNull(body.points),
+    rebounds:            numOrNull(body.rebounds),
+    assists:             numOrNull(body.assists),
+    steals:              numOrNull(body.steals),
+    blocks:              numOrNull(body.blocks),
+    threePointersMade:   numOrNull(body.threePointersMade),
+    fieldGoalsMade:      numOrNull(body.fieldGoalsMade),
+    fieldGoalAttempts:   numOrNull(body.fieldGoalAttempts),
+    turnovers:           numOrNull(body.turnovers),
+    freeThrowsMade:      numOrNull(body.freeThrowsMade),
+    freeThrowAttempts:   numOrNull(body.freeThrowAttempts),
+    passingYards:        numOrNull(body.passingYards),
+    passingTouchdowns:   numOrNull(body.passingTouchdowns),
+    rushingYards:        numOrNull(body.rushingYards),
+    rushingTouchdowns:   numOrNull(body.rushingTouchdowns),
+    receivingYards:      numOrNull(body.receivingYards),
+    receptions:          numOrNull(body.receptions),
+    receivingTouchdowns: numOrNull(body.receivingTouchdowns),
+    interceptions:       numOrNull(body.interceptions),
+    hits:                numOrNull(body.hits),
+    homeRuns:            numOrNull(body.homeRuns),
+    rbi:                 numOrNull(body.rbi),
+    strikeoutsAsPitcher: numOrNull(body.strikeoutsAsPitcher),
+    atBats:              numOrNull(body.atBats),
+  };
+
+  const [upserted] = await db
+    .insert(playerGameLogsTable)
+    .values({
+      playerId,
+      gameId,
+      gameDate: game.date,
+      opponent,
+      homeAway,
+      ...statValues,
+    })
+    .onConflictDoUpdate({
+      target: [playerGameLogsTable.playerId, playerGameLogsTable.gameId],
+      set: { ...statValues, gameDate: game.date, opponent, homeAway },
+    })
+    .returning({ id: playerGameLogsTable.id });
+
+  // Fire-and-forget prop line recalc
+  Promise.all([
+    recalcPlayerProps(playerId),
+    autoCreatePropLines([playerId]),
+  ]).catch(() => {});
+
+  res.json({ success: true, logId: upserted.id });
 });
 
 export default router;

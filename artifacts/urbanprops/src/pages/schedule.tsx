@@ -1,12 +1,36 @@
-import { useState } from "react";
-import { useListGames, useGetGameBoxScore } from "@workspace/api-client-react";
+import { useState, useEffect } from "react";
+import {
+  useListGames,
+  useGetGameBoxScore,
+  useGetGameEligiblePlayers,
+  useUpsertGamePlayerLog,
+  getGetGameBoxScoreQueryKey,
+  getGetGameEligiblePlayersQueryKey,
+} from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Link } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ChevronDown, ChevronUp, Calendar, MapPin, Clock,
-  Trophy, Users,
+  Trophy, Users, ClipboardEdit, Loader2, CheckCircle,
 } from "lucide-react";
 
 const SPORTS = ["All", "NBA", "NFL", "MLB", "WNBA"] as const;
@@ -19,6 +43,50 @@ const SPORT_COLORS: Record<string, string> = {
   MLB: "text-blue-400",
   WNBA: "text-pink-400",
 };
+
+type StatField = { key: string; label: string };
+
+const BASKETBALL_FIELDS: StatField[] = [
+  { key: "minutesPlayed",     label: "MIN" },
+  { key: "points",            label: "PTS" },
+  { key: "rebounds",          label: "REB" },
+  { key: "assists",           label: "AST" },
+  { key: "steals",            label: "STL" },
+  { key: "blocks",            label: "BLK" },
+  { key: "threePointersMade", label: "3PM" },
+  { key: "fieldGoalsMade",    label: "FGM" },
+  { key: "fieldGoalAttempts", label: "FGA" },
+  { key: "freeThrowsMade",    label: "FTM" },
+  { key: "freeThrowAttempts", label: "FTA" },
+  { key: "turnovers",         label: "TO" },
+];
+
+const NFL_FIELDS: StatField[] = [
+  { key: "passingYards",        label: "Pass Yds" },
+  { key: "passingTouchdowns",   label: "Pass TD" },
+  { key: "rushingYards",        label: "Rush Yds" },
+  { key: "rushingTouchdowns",   label: "Rush TD" },
+  { key: "receivingYards",      label: "Rec Yds" },
+  { key: "receptions",          label: "Rec" },
+  { key: "receivingTouchdowns", label: "Rec TD" },
+  { key: "interceptions",       label: "INT" },
+];
+
+const MLB_FIELDS: StatField[] = [
+  { key: "atBats",              label: "AB" },
+  { key: "hits",                label: "H" },
+  { key: "homeRuns",            label: "HR" },
+  { key: "rbi",                 label: "RBI" },
+  { key: "inningsPitched",      label: "IP" },
+  { key: "strikeoutsAsPitcher", label: "K (P)" },
+];
+
+function getSportFields(sport: string): StatField[] {
+  if (sport === "NBA" || sport === "WNBA") return BASKETBALL_FIELDS;
+  if (sport === "NFL") return NFL_FIELDS;
+  if (sport === "MLB") return MLB_FIELDS;
+  return BASKETBALL_FIELDS;
+}
 
 function StatusBadge({ status, isCompleted }: { status: string | null; isCompleted: boolean }) {
   if (isCompleted) return <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px]">Final</Badge>;
@@ -39,7 +107,6 @@ function BoxScoreTable({ gameId, sport }: { gameId: number; sport: string }) {
 
   const isBasketball = sport === "NBA" || sport === "WNBA";
   const isNFL = sport === "NFL";
-  const isMLB = sport === "MLB";
 
   const cols = isBasketball
     ? [
@@ -116,12 +183,208 @@ function BoxScoreTable({ gameId, sport }: { gameId: number; sport: string }) {
   );
 }
 
-function GameCard({ game }: { game: {
-  id: number; sport: string; date: string; homeTeam: string; awayTeam: string;
-  homeScore?: number | null; awayScore?: number | null; isCompleted: boolean;
-  status?: string | null; venue?: string | null; startTime?: string | null;
-}}) {
+// ─── Player Stats Entry Modal ───────────────────────────────────────────────
+
+interface GameShape {
+  id: number;
+  sport: string;
+  homeTeam: string;
+  awayTeam: string;
+}
+
+function PlayerStatsModal({ game, open, onClose }: {
+  game: GameShape;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string>("");
+  const [form, setForm] = useState<Record<string, string>>({});
+  const [saved, setSaved] = useState(false);
+
+  const queryClient = useQueryClient();
+  const { data: eligible, isLoading: loadingPlayers } = useGetGameEligiblePlayers(game.id, {
+    query: { enabled: open, queryKey: getGetGameEligiblePlayersQueryKey(game.id) },
+  });
+  const { data: boxScore } = useGetGameBoxScore(game.id, {
+    query: { enabled: open, queryKey: getGetGameBoxScoreQueryKey(game.id) },
+  });
+  const mutation = useUpsertGamePlayerLog();
+  const fields = getSportFields(game.sport);
+
+  // Reset on open/close
+  useEffect(() => {
+    if (!open) {
+      setSelectedPlayerId("");
+      setForm({});
+      setSaved(false);
+    }
+  }, [open]);
+
+  // Pre-fill from existing box score when player is selected
+  useEffect(() => {
+    if (!selectedPlayerId || !boxScore) {
+      if (!selectedPlayerId) setForm({});
+      return;
+    }
+    const pid = parseInt(selectedPlayerId, 10);
+    const allPlayers = [...(boxScore.homePlayers ?? []), ...(boxScore.awayPlayers ?? [])];
+    const existing = allPlayers.find((p) => p.playerId === pid);
+    if (existing) {
+      const prefill: Record<string, string> = {};
+      const record = existing as unknown as Record<string, unknown>;
+      for (const f of fields) {
+        const v = record[f.key];
+        if (v != null) prefill[f.key] = String(v);
+      }
+      setForm(prefill);
+    } else {
+      setForm({});
+    }
+  }, [selectedPlayerId, boxScore]);
+
+  const setField = (key: string, value: string) =>
+    setForm((prev) => ({ ...prev, [key]: value }));
+
+  const handleSubmit = async () => {
+    if (!selectedPlayerId) return;
+    const playerId = parseInt(selectedPlayerId, 10);
+    const statData: Record<string, number | null> = {};
+    for (const f of fields) {
+      const v = form[f.key];
+      statData[f.key] = v === "" || v === undefined ? null : Number(v);
+    }
+    await mutation.mutateAsync({ gameId: game.id, data: { playerId, ...statData } });
+    await queryClient.invalidateQueries({ queryKey: getGetGameBoxScoreQueryKey(game.id) });
+    setSaved(true);
+    setTimeout(() => {
+      setSaved(false);
+      setSelectedPlayerId("");
+      setForm({});
+    }, 1500);
+  };
+
+  const homePlayers = (eligible ?? []).filter((p) => p.team === game.homeTeam);
+  const awayPlayers = (eligible ?? []).filter((p) => p.team === game.awayTeam);
+  const selectedName = eligible?.find((p) => String(p.id) === selectedPlayerId)?.name;
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-base">
+            Add / Edit Player Stats
+            <span className="ml-2 text-xs font-normal text-muted-foreground">
+              {game.homeTeam} vs {game.awayTeam}
+            </span>
+          </DialogTitle>
+        </DialogHeader>
+
+        {/* Player selector */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+            Select Player
+          </label>
+          {loadingPlayers ? (
+            <Skeleton className="h-9 w-full" />
+          ) : (
+            <Select value={selectedPlayerId} onValueChange={setSelectedPlayerId}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Choose a player from either team…" />
+              </SelectTrigger>
+              <SelectContent>
+                {homePlayers.length > 0 && (
+                  <SelectGroup>
+                    <SelectLabel className="text-xs">🏠 {game.homeTeam}</SelectLabel>
+                    {homePlayers.map((p) => (
+                      <SelectItem key={p.id} value={String(p.id)}>
+                        {p.name}
+                        {p.position ? <span className="text-muted-foreground ml-1 text-[10px]">{p.position}</span> : null}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )}
+                {awayPlayers.length > 0 && (
+                  <SelectGroup>
+                    <SelectLabel className="text-xs">✈️ {game.awayTeam}</SelectLabel>
+                    {awayPlayers.map((p) => (
+                      <SelectItem key={p.id} value={String(p.id)}>
+                        {p.name}
+                        {p.position ? <span className="text-muted-foreground ml-1 text-[10px]">{p.position}</span> : null}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )}
+                {homePlayers.length === 0 && awayPlayers.length === 0 && (
+                  <div className="px-2 py-3 text-sm text-muted-foreground text-center">
+                    No players found for these teams.
+                  </div>
+                )}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
+
+        {/* Stat inputs — only shown once a player is selected */}
+        {selectedPlayerId && (
+          <div className="space-y-3 pt-1">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              Stats for {selectedName ?? "Player"}
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {fields.map((f) => (
+                <div key={f.key} className="space-y-1">
+                  <label className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                    {f.label}
+                  </label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={form[f.key] ?? ""}
+                    onChange={(e) => setField(f.key, e.target.value)}
+                    placeholder="—"
+                    className="h-8 text-sm text-center"
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-border/40">
+              <Button variant="outline" size="sm" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleSubmit}
+                disabled={mutation.isPending || saved}
+              >
+                {saved ? (
+                  <><CheckCircle className="w-3.5 h-3.5 mr-1.5 text-emerald-400" />Saved</>
+                ) : mutation.isPending ? (
+                  <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />Saving…</>
+                ) : (
+                  "Save Stats"
+                )}
+              </Button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─── Game Card ───────────────────────────────────────────────────────────────
+
+function GameCard({ game }: {
+  game: {
+    id: number; sport: string; date: string; homeTeam: string; awayTeam: string;
+    homeScore?: number | null; awayScore?: number | null; isCompleted: boolean;
+    status?: string | null; venue?: string | null; startTime?: string | null;
+  }
+}) {
   const [expanded, setExpanded] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
 
   const homeWon = game.isCompleted && game.homeScore != null && game.awayScore != null && game.homeScore > game.awayScore;
   const awayWon = game.isCompleted && game.homeScore != null && game.awayScore != null && game.awayScore > game.homeScore;
@@ -196,23 +459,40 @@ function GameCard({ game }: { game: {
           )}
         </div>
 
-        {/* Box score toggle */}
-        {game.isCompleted && (
+        {/* Action buttons */}
+        <div className="mt-3 flex items-center gap-3">
+          {game.isCompleted && (
+            <button
+              onClick={() => setExpanded(!expanded)}
+              className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors"
+            >
+              <Users className="w-3 h-3" />
+              {expanded ? "Hide" : "View"} Box Score
+              {expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            </button>
+          )}
           <button
-            onClick={() => setExpanded(!expanded)}
-            className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors"
+            onClick={() => setModalOpen(true)}
+            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors"
           >
-            <Users className="w-3 h-3" />
-            {expanded ? "Hide" : "View"} Box Score
-            {expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            <ClipboardEdit className="w-3 h-3" />
+            Add / Edit Player Stats
           </button>
-        )}
+        </div>
       </div>
 
       {expanded && <BoxScoreTable gameId={game.id} sport={game.sport} />}
+
+      <PlayerStatsModal
+        game={game}
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+      />
     </div>
   );
 }
+
+// ─── Schedule Page ───────────────────────────────────────────────────────────
 
 export default function Schedule() {
   const [sport, setSport] = useState<Sport>("All");

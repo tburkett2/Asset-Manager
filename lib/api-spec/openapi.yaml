@@ -231,6 +231,50 @@ paths:
               schema:
                 $ref: "#/components/schemas/BoxScoreResult"
 
+  /games/{gameId}/eligible-players:
+    get:
+      operationId: getGameEligiblePlayers
+      tags: [games]
+      summary: List players from both teams in a game (for box score entry)
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Players from both teams
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EligiblePlayer"
+
+  /games/{gameId}/player-logs:
+    post:
+      operationId: upsertGamePlayerLog
+      tags: [games]
+      summary: Upsert a player's stats for a specific game
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayerLogUpsertInput"
+      responses:
+        "200":
+          description: Upserted log result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerLogUpsertResult"
+
   /standings/{sport}:
     get:
       operationId: getStandings
@@ -3007,6 +3051,85 @@ components:
         totalSleeperCodes:
           type: integer
           description: Total distinct team codes seen across all active Sleeper WNBA players
+
+    EligiblePlayer:
+      type: object
+      required: [id, name, team, position]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        team:
+          type: string
+        position:
+          type: string
+
+    PlayerLogUpsertInput:
+      type: object
+      required: [playerId]
+      properties:
+        playerId:
+          type: integer
+        minutesPlayed:
+          type: ["number", "null"]
+        points:
+          type: ["number", "null"]
+        rebounds:
+          type: ["number", "null"]
+        assists:
+          type: ["number", "null"]
+        steals:
+          type: ["number", "null"]
+        blocks:
+          type: ["number", "null"]
+        threePointersMade:
+          type: ["number", "null"]
+        fieldGoalsMade:
+          type: ["number", "null"]
+        fieldGoalAttempts:
+          type: ["number", "null"]
+        turnovers:
+          type: ["number", "null"]
+        freeThrowsMade:
+          type: ["number", "null"]
+        freeThrowAttempts:
+          type: ["number", "null"]
+        passingYards:
+          type: ["number", "null"]
+        passingTouchdowns:
+          type: ["number", "null"]
+        rushingYards:
+          type: ["number", "null"]
+        rushingTouchdowns:
+          type: ["number", "null"]
+        receivingYards:
+          type: ["number", "null"]
+        receptions:
+          type: ["number", "null"]
+        receivingTouchdowns:
+          type: ["number", "null"]
+        interceptions:
+          type: ["number", "null"]
+        hits:
+          type: ["number", "null"]
+        homeRuns:
+          type: ["number", "null"]
+        rbi:
+          type: ["number", "null"]
+        strikeoutsAsPitcher:
+          type: ["number", "null"]
+        atBats:
+          type: ["number", "null"]
+
+    PlayerLogUpsertResult:
+      type: object
+      required: [success, logId]
+      properties:
+        success:
+          type: boolean
+        logId:
+          type: integer
 
     SharedBetStats:
       type: object
