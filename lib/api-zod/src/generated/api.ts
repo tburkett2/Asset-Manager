@@ -254,42 +254,64 @@ export const GetGameBoxScoreResponse = zod.object({
   "playerName": zod.string(),
   "team": zod.string(),
   "position": zod.string().nullish(),
+  "minutesPlayed": zod.number().nullish(),
   "points": zod.number().nullish(),
   "rebounds": zod.number().nullish(),
   "assists": zod.number().nullish(),
   "steals": zod.number().nullish(),
   "blocks": zod.number().nullish(),
   "threePointersMade": zod.number().nullish(),
+  "fieldGoalsMade": zod.number().nullish(),
+  "fieldGoalAttempts": zod.number().nullish(),
+  "freeThrowsMade": zod.number().nullish(),
+  "freeThrowAttempts": zod.number().nullish(),
   "turnovers": zod.number().nullish(),
   "passingYards": zod.number().nullish(),
+  "passingTouchdowns": zod.number().nullish(),
   "rushingYards": zod.number().nullish(),
+  "rushingTouchdowns": zod.number().nullish(),
   "receivingYards": zod.number().nullish(),
   "receptions": zod.number().nullish(),
+  "receivingTouchdowns": zod.number().nullish(),
+  "interceptions": zod.number().nullish(),
   "hits": zod.number().nullish(),
   "homeRuns": zod.number().nullish(),
   "rbi": zod.number().nullish(),
-  "strikeoutsAsPitcher": zod.number().nullish()
+  "strikeoutsAsPitcher": zod.number().nullish(),
+  "atBats": zod.number().nullish(),
+  "inningsPitched": zod.number().nullish()
 })),
   "awayPlayers": zod.array(zod.object({
   "playerId": zod.number(),
   "playerName": zod.string(),
   "team": zod.string(),
   "position": zod.string().nullish(),
+  "minutesPlayed": zod.number().nullish(),
   "points": zod.number().nullish(),
   "rebounds": zod.number().nullish(),
   "assists": zod.number().nullish(),
   "steals": zod.number().nullish(),
   "blocks": zod.number().nullish(),
   "threePointersMade": zod.number().nullish(),
+  "fieldGoalsMade": zod.number().nullish(),
+  "fieldGoalAttempts": zod.number().nullish(),
+  "freeThrowsMade": zod.number().nullish(),
+  "freeThrowAttempts": zod.number().nullish(),
   "turnovers": zod.number().nullish(),
   "passingYards": zod.number().nullish(),
+  "passingTouchdowns": zod.number().nullish(),
   "rushingYards": zod.number().nullish(),
+  "rushingTouchdowns": zod.number().nullish(),
   "receivingYards": zod.number().nullish(),
   "receptions": zod.number().nullish(),
+  "receivingTouchdowns": zod.number().nullish(),
+  "interceptions": zod.number().nullish(),
   "hits": zod.number().nullish(),
   "homeRuns": zod.number().nullish(),
   "rbi": zod.number().nullish(),
-  "strikeoutsAsPitcher": zod.number().nullish()
+  "strikeoutsAsPitcher": zod.number().nullish(),
+  "atBats": zod.number().nullish(),
+  "inningsPitched": zod.number().nullish()
 }))
 })
 
@@ -343,7 +365,8 @@ export const UpsertGamePlayerLogBody = zod.object({
   "homeRuns": zod.number().nullish(),
   "rbi": zod.number().nullish(),
   "strikeoutsAsPitcher": zod.number().nullish(),
-  "atBats": zod.number().nullish()
+  "atBats": zod.number().nullish(),
+  "inningsPitched": zod.number().nullish()
 })
 
 export const UpsertGamePlayerLogResponse = zod.object({

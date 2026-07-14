@@ -754,6 +754,8 @@ export interface BoxScorePlayer {
   /** @nullable */
   position?: string | null;
   /** @nullable */
+  minutesPlayed?: number | null;
+  /** @nullable */
   points?: number | null;
   /** @nullable */
   rebounds?: number | null;
@@ -766,15 +768,31 @@ export interface BoxScorePlayer {
   /** @nullable */
   threePointersMade?: number | null;
   /** @nullable */
+  fieldGoalsMade?: number | null;
+  /** @nullable */
+  fieldGoalAttempts?: number | null;
+  /** @nullable */
+  freeThrowsMade?: number | null;
+  /** @nullable */
+  freeThrowAttempts?: number | null;
+  /** @nullable */
   turnovers?: number | null;
   /** @nullable */
   passingYards?: number | null;
   /** @nullable */
+  passingTouchdowns?: number | null;
+  /** @nullable */
   rushingYards?: number | null;
+  /** @nullable */
+  rushingTouchdowns?: number | null;
   /** @nullable */
   receivingYards?: number | null;
   /** @nullable */
   receptions?: number | null;
+  /** @nullable */
+  receivingTouchdowns?: number | null;
+  /** @nullable */
+  interceptions?: number | null;
   /** @nullable */
   hits?: number | null;
   /** @nullable */
@@ -783,6 +801,10 @@ export interface BoxScorePlayer {
   rbi?: number | null;
   /** @nullable */
   strikeoutsAsPitcher?: number | null;
+  /** @nullable */
+  atBats?: number | null;
+  /** @nullable */
+  inningsPitched?: number | null;
 }
 
 export interface BoxScoreResult {
@@ -1073,6 +1095,8 @@ export interface PlayerLogUpsertInput {
   strikeoutsAsPitcher?: number | null;
   /** @nullable */
   atBats?: number | null;
+  /** @nullable */
+  inningsPitched?: number | null;
 }
 
 export interface PlayerLogUpsertResult {

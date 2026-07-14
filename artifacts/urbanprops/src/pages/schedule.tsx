@@ -18,20 +18,27 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+} from "@/components/ui/command";
 import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   ChevronDown, ChevronUp, Calendar, MapPin, Clock,
-  Trophy, Users, ClipboardEdit, Loader2, CheckCircle,
+  Users, ClipboardEdit, Loader2, CheckCircle, ChevronsUpDown, Check,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const SPORTS = ["All", "NBA", "NFL", "MLB", "WNBA"] as const;
 type Sport = typeof SPORTS[number];
@@ -183,7 +190,120 @@ function BoxScoreTable({ gameId, sport }: { gameId: number; sport: string }) {
   );
 }
 
-// ─── Player Stats Entry Modal ───────────────────────────────────────────────
+// ─── Searchable Player Combobox ───────────────────────────────────────────────
+
+interface EligiblePlayerOption {
+  id: number;
+  name: string;
+  team: string;
+  position?: string | null;
+}
+
+function PlayerCombobox({
+  players,
+  value,
+  onChange,
+  homeTeam,
+  awayTeam,
+  loading,
+}: {
+  players: EligiblePlayerOption[];
+  value: string;
+  onChange: (v: string) => void;
+  homeTeam: string;
+  awayTeam: string;
+  loading: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+
+  const homePlayers = players.filter((p) => p.team === homeTeam);
+  const awayPlayers = players.filter((p) => p.team === awayTeam);
+  const selectedPlayer = players.find((p) => String(p.id) === value);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          className="w-full justify-between font-normal"
+          disabled={loading}
+        >
+          {loading ? (
+            <span className="text-muted-foreground">Loading players…</span>
+          ) : selectedPlayer ? (
+            <span>
+              {selectedPlayer.name}
+              {selectedPlayer.position && (
+                <span className="text-muted-foreground ml-1.5 text-xs">{selectedPlayer.position}</span>
+              )}
+              <span className="text-muted-foreground ml-1.5 text-xs">— {selectedPlayer.team}</span>
+            </span>
+          ) : (
+            <span className="text-muted-foreground">Search players from both teams…</span>
+          )}
+          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+        <Command>
+          <CommandInput placeholder="Type to search by name or position…" />
+          <CommandList>
+            <CommandEmpty>No players found.</CommandEmpty>
+            {homePlayers.length > 0 && (
+              <CommandGroup heading={`🏠 ${homeTeam}`}>
+                {homePlayers.map((p) => (
+                  <CommandItem
+                    key={p.id}
+                    value={`${p.name} ${p.position ?? ""} ${p.team}`}
+                    onSelect={() => {
+                      onChange(String(p.id));
+                      setOpen(false);
+                    }}
+                  >
+                    <Check
+                      className={cn("mr-2 h-3.5 w-3.5", value === String(p.id) ? "opacity-100" : "opacity-0")}
+                    />
+                    <span className="flex-1">{p.name}</span>
+                    {p.position && (
+                      <span className="text-muted-foreground text-xs ml-2">{p.position}</span>
+                    )}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+            {homePlayers.length > 0 && awayPlayers.length > 0 && <CommandSeparator />}
+            {awayPlayers.length > 0 && (
+              <CommandGroup heading={`✈️ ${awayTeam}`}>
+                {awayPlayers.map((p) => (
+                  <CommandItem
+                    key={p.id}
+                    value={`${p.name} ${p.position ?? ""} ${p.team}`}
+                    onSelect={() => {
+                      onChange(String(p.id));
+                      setOpen(false);
+                    }}
+                  >
+                    <Check
+                      className={cn("mr-2 h-3.5 w-3.5", value === String(p.id) ? "opacity-100" : "opacity-0")}
+                    />
+                    <span className="flex-1">{p.name}</span>
+                    {p.position && (
+                      <span className="text-muted-foreground text-xs ml-2">{p.position}</span>
+                    )}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// ─── Player Stats Entry Modal ─────────────────────────────────────────────────
 
 interface GameShape {
   id: number;
@@ -202,16 +322,18 @@ function PlayerStatsModal({ game, open, onClose }: {
   const [saved, setSaved] = useState(false);
 
   const queryClient = useQueryClient();
+
   const { data: eligible, isLoading: loadingPlayers } = useGetGameEligiblePlayers(game.id, {
     query: { enabled: open, queryKey: getGetGameEligiblePlayersQueryKey(game.id) },
   });
   const { data: boxScore } = useGetGameBoxScore(game.id, {
     query: { enabled: open, queryKey: getGetGameBoxScoreQueryKey(game.id) },
   });
+
   const mutation = useUpsertGamePlayerLog();
   const fields = getSportFields(game.sport);
 
-  // Reset on open/close
+  // Reset state when modal opens/closes
   useEffect(() => {
     if (!open) {
       setSelectedPlayerId("");
@@ -220,12 +342,13 @@ function PlayerStatsModal({ game, open, onClose }: {
     }
   }, [open]);
 
-  // Pre-fill from existing box score when player is selected
+  // Pre-fill from existing box score data when a player is selected
   useEffect(() => {
-    if (!selectedPlayerId || !boxScore) {
-      if (!selectedPlayerId) setForm({});
+    if (!selectedPlayerId) {
+      setForm({});
       return;
     }
+    if (!boxScore) return;
     const pid = parseInt(selectedPlayerId, 10);
     const allPlayers = [...(boxScore.homePlayers ?? []), ...(boxScore.awayPlayers ?? [])];
     const existing = allPlayers.find((p) => p.playerId === pid);
@@ -253,18 +376,25 @@ function PlayerStatsModal({ game, open, onClose }: {
       const v = form[f.key];
       statData[f.key] = v === "" || v === undefined ? null : Number(v);
     }
-    await mutation.mutateAsync({ gameId: game.id, data: { playerId, ...statData } });
-    await queryClient.invalidateQueries({ queryKey: getGetGameBoxScoreQueryKey(game.id) });
-    setSaved(true);
-    setTimeout(() => {
-      setSaved(false);
-      setSelectedPlayerId("");
-      setForm({});
-    }, 1500);
+
+    try {
+      await mutation.mutateAsync({ gameId: game.id, data: { playerId, ...statData } });
+      await queryClient.invalidateQueries({ queryKey: getGetGameBoxScoreQueryKey(game.id) });
+
+      const playerName = eligible?.find((p) => String(p.id) === selectedPlayerId)?.name ?? "Player";
+      toast.success(`Stats saved for ${playerName}`);
+
+      setSaved(true);
+      setTimeout(() => {
+        setSaved(false);
+        setSelectedPlayerId("");
+        setForm({});
+      }, 1500);
+    } catch {
+      toast.error("Failed to save stats. Please try again.");
+    }
   };
 
-  const homePlayers = (eligible ?? []).filter((p) => p.team === game.homeTeam);
-  const awayPlayers = (eligible ?? []).filter((p) => p.team === game.awayTeam);
   const selectedName = eligible?.find((p) => String(p.id) === selectedPlayerId)?.name;
 
   return (
@@ -279,49 +409,19 @@ function PlayerStatsModal({ game, open, onClose }: {
           </DialogTitle>
         </DialogHeader>
 
-        {/* Player selector */}
+        {/* Searchable player combobox */}
         <div className="space-y-1.5">
           <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
             Select Player
           </label>
-          {loadingPlayers ? (
-            <Skeleton className="h-9 w-full" />
-          ) : (
-            <Select value={selectedPlayerId} onValueChange={setSelectedPlayerId}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Choose a player from either team…" />
-              </SelectTrigger>
-              <SelectContent>
-                {homePlayers.length > 0 && (
-                  <SelectGroup>
-                    <SelectLabel className="text-xs">🏠 {game.homeTeam}</SelectLabel>
-                    {homePlayers.map((p) => (
-                      <SelectItem key={p.id} value={String(p.id)}>
-                        {p.name}
-                        {p.position ? <span className="text-muted-foreground ml-1 text-[10px]">{p.position}</span> : null}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                )}
-                {awayPlayers.length > 0 && (
-                  <SelectGroup>
-                    <SelectLabel className="text-xs">✈️ {game.awayTeam}</SelectLabel>
-                    {awayPlayers.map((p) => (
-                      <SelectItem key={p.id} value={String(p.id)}>
-                        {p.name}
-                        {p.position ? <span className="text-muted-foreground ml-1 text-[10px]">{p.position}</span> : null}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                )}
-                {homePlayers.length === 0 && awayPlayers.length === 0 && (
-                  <div className="px-2 py-3 text-sm text-muted-foreground text-center">
-                    No players found for these teams.
-                  </div>
-                )}
-              </SelectContent>
-            </Select>
-          )}
+          <PlayerCombobox
+            players={eligible ?? []}
+            value={selectedPlayerId}
+            onChange={setSelectedPlayerId}
+            homeTeam={game.homeTeam}
+            awayTeam={game.awayTeam}
+            loading={loadingPlayers}
+          />
         </div>
 
         {/* Stat inputs — only shown once a player is selected */}
@@ -374,7 +474,7 @@ function PlayerStatsModal({ game, open, onClose }: {
   );
 }
 
-// ─── Game Card ───────────────────────────────────────────────────────────────
+// ─── Game Card ────────────────────────────────────────────────────────────────
 
 function GameCard({ game }: {
   game: {
@@ -392,8 +492,8 @@ function GameCard({ game }: {
   return (
     <div className="border border-border rounded-lg overflow-hidden bg-card hover:border-primary/30 transition-colors">
       <div className="p-4">
+        {/* Meta row */}
         <div className="flex items-center justify-between gap-3">
-          {/* Meta */}
           <div className="flex items-center gap-2 min-w-0">
             <span className={`text-[10px] font-bold uppercase tracking-wider ${SPORT_COLORS[game.sport] ?? "text-muted-foreground"}`}>
               {game.sport}
@@ -417,9 +517,7 @@ function GameCard({ game }: {
           <div className="flex-1 space-y-1.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Link href={`/teams/${game.sport}/${game.homeTeam}`} className="font-semibold text-sm hover:text-primary transition-colors">
-                  {game.homeTeam}
-                </Link>
+                <span className="font-semibold text-sm">{game.homeTeam}</span>
                 <span className="text-[10px] text-muted-foreground/60 uppercase">Home</span>
               </div>
               {game.isCompleted && game.homeScore != null && (
@@ -430,9 +528,7 @@ function GameCard({ game }: {
             </div>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Link href={`/teams/${game.sport}/${game.awayTeam}`} className="font-semibold text-sm hover:text-primary transition-colors">
-                  {game.awayTeam}
-                </Link>
+                <span className="font-semibold text-sm">{game.awayTeam}</span>
                 <span className="text-[10px] text-muted-foreground/60 uppercase">Away</span>
               </div>
               {game.isCompleted && game.awayScore != null && (
@@ -492,7 +588,7 @@ function GameCard({ game }: {
   );
 }
 
-// ─── Schedule Page ───────────────────────────────────────────────────────────
+// ─── Schedule Page ────────────────────────────────────────────────────────────
 
 export default function Schedule() {
   const [sport, setSport] = useState<Sport>("All");
@@ -515,22 +611,34 @@ export default function Schedule() {
     return true;
   });
 
-  const upcoming = filtered.filter((g) => !g.isCompleted).sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-  );
-  const completed = filtered.filter((g) => g.isCompleted).sort(
-    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-  );
-  const combined = statusFilter === "Upcoming" ? upcoming : statusFilter === "Completed" ? completed : [...upcoming, ...completed];
+  const upcoming = filtered
+    .filter((g) => !g.isCompleted)
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+  const completed = filtered
+    .filter((g) => g.isCompleted)
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+  const combined =
+    statusFilter === "Upcoming" ? upcoming :
+    statusFilter === "Completed" ? completed :
+    [...upcoming, ...completed];
+
   const seenIds = new Set<number>();
-  const ordered = combined.filter((g) => { if (seenIds.has(g.id)) return false; seenIds.add(g.id); return true; });
+  const ordered = combined.filter((g) => {
+    if (seenIds.has(g.id)) return false;
+    seenIds.add(g.id);
+    return true;
+  });
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-foreground">Schedule</h1>
-        <p className="text-muted-foreground text-sm mt-1">Game schedule, results, and box scores across all leagues</p>
+        <p className="text-muted-foreground text-sm mt-1">
+          Game schedule, results, and box scores across all leagues
+        </p>
       </div>
 
       {/* Sport tabs */}

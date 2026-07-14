@@ -2697,6 +2697,8 @@ components:
           type: string
         position:
           type: ["string", "null"]
+        minutesPlayed:
+          type: ["number", "null"]
         points:
           type: ["number", "null"]
         rebounds:
@@ -2709,15 +2711,31 @@ components:
           type: ["number", "null"]
         threePointersMade:
           type: ["number", "null"]
+        fieldGoalsMade:
+          type: ["number", "null"]
+        fieldGoalAttempts:
+          type: ["number", "null"]
+        freeThrowsMade:
+          type: ["number", "null"]
+        freeThrowAttempts:
+          type: ["number", "null"]
         turnovers:
           type: ["number", "null"]
         passingYards:
           type: ["number", "null"]
+        passingTouchdowns:
+          type: ["number", "null"]
         rushingYards:
+          type: ["number", "null"]
+        rushingTouchdowns:
           type: ["number", "null"]
         receivingYards:
           type: ["number", "null"]
         receptions:
+          type: ["number", "null"]
+        receivingTouchdowns:
+          type: ["number", "null"]
+        interceptions:
           type: ["number", "null"]
         hits:
           type: ["number", "null"]
@@ -2726,6 +2744,10 @@ components:
         rbi:
           type: ["number", "null"]
         strikeoutsAsPitcher:
+          type: ["number", "null"]
+        atBats:
+          type: ["number", "null"]
+        inningsPitched:
           type: ["number", "null"]
 
     StandingsEntry:
@@ -3120,6 +3142,8 @@ components:
         strikeoutsAsPitcher:
           type: ["number", "null"]
         atBats:
+          type: ["number", "null"]
+        inningsPitched:
           type: ["number", "null"]
 
     PlayerLogUpsertResult:

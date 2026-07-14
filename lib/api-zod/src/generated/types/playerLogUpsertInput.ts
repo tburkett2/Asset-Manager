@@ -58,4 +58,6 @@ export interface PlayerLogUpsertInput {
   strikeoutsAsPitcher?: number | null;
   /** @nullable */
   atBats?: number | null;
+  /** @nullable */
+  inningsPitched?: number | null;
 }
