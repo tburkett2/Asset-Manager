@@ -406,7 +406,7 @@ function BoxscoreModal({ game, onClose }: { game: Game; onClose: () => void }) {
         </div>
 
         {/* Table */}
-        <div className="overflow-auto flex-1 p-2">
+        <div className="overflow-auto flex-1 p-2 min-h-0">
           {isLoading ? (
             <div className="flex justify-center py-10">
               <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
