@@ -93,16 +93,20 @@ function statCols(sport: string): StatCol[] {
   const s = sport.toUpperCase();
   if (s === "NBA" || s === "WNBA") {
     return [
-      { key: "points",           label: "PTS" },
-      { key: "rebounds",         label: "REB" },
-      { key: "assists",          label: "AST" },
-      { key: "steals",           label: "STL" },
-      { key: "blocks",           label: "BLK" },
-      { key: "turnovers",        label: "TO"  },
-      { key: "threePointersMade",label: "3PM" },
-      { key: "fieldGoalsMade",   label: "FGM" },
-      { key: "fieldGoalAttempts",label: "FGA" },
-      { key: "minutesPlayed",    label: "MIN" },
+      { key: "minutesPlayed",      label: "MIN"  },
+      { key: "points",             label: "PTS"  },
+      { key: "fieldGoalsMade",     label: "FG"   },
+      { key: "threePointersMade",  label: "3PT"  },
+      { key: "freeThrowsMade",     label: "FT"   },
+      { key: "rebounds",           label: "REB"  },
+      { key: "assists",            label: "AST"  },
+      { key: "turnovers",          label: "TO"   },
+      { key: "steals",             label: "STL"  },
+      { key: "blocks",             label: "BLK"  },
+      { key: "offensiveRebounds",  label: "OREB" },
+      { key: "defensiveRebounds",  label: "DREB" },
+      { key: "personalFouls",      label: "PF"   },
+      { key: "plusMinus",          label: "+/-"  },
     ];
   }
   if (s === "NFL") {

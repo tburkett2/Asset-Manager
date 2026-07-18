@@ -3182,6 +3182,16 @@ components:
           type: ["number", "null"]
         atBats:
           type: ["number", "null"]
+        freeThrowsMade:
+          type: ["number", "null"]
+        offensiveRebounds:
+          type: ["number", "null"]
+        defensiveRebounds:
+          type: ["number", "null"]
+        personalFouls:
+          type: ["number", "null"]
+        plusMinus:
+          type: ["number", "null"]
 
     GameLogEditInput:
       type: object
