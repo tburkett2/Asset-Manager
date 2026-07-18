@@ -27,6 +27,7 @@ import Schedule from "@/pages/schedule";
 import Standings from "@/pages/standings";
 import TeamDetail from "@/pages/team-detail";
 import SharedStats from "@/pages/share";
+import Business from "@/pages/business";
 import NotFound from "@/pages/not-found";
 import { Layout } from "@/components/layout";
 
@@ -211,6 +212,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/schedule"><ProtectedRoute component={Schedule} /></Route>
           <Route path="/standings"><ProtectedRoute component={Standings} /></Route>
           <Route path="/teams/:sport/:abbr"><ProtectedRoute component={TeamDetail} /></Route>
+          <Route path="/business"><ProtectedRoute component={Business} /></Route>
           <Route path="/share/:token" component={SharedStats} />
 
           <Route component={NotFound} />

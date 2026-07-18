@@ -3,7 +3,7 @@ import { useClerk, useUser } from "@clerk/react";
 import {
   LayoutDashboard, Users, Activity, Bookmark, LogOut,
   TrendingUp, Trophy, Zap, Brain, Shield, Crown, Menu, X,
-  DollarSign, CalendarDays, Swords, Calendar, BarChart2,
+  DollarSign, CalendarDays, Swords, Calendar, BarChart2, Briefcase,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMyRole } from "@/hooks/useMyRole";
@@ -19,6 +19,7 @@ const FREE_NAV = [
   { href: "/saved", label: "Saved", icon: Bookmark },
   { href: "/bets", label: "Bet Tracker", icon: DollarSign },
   { href: "/pnl", label: "P&L Calendar", icon: CalendarDays },
+  { href: "/business", label: "Business", icon: Briefcase },
 ];
 
 const PREMIUM_NAV = [

@@ -1104,6 +1104,111 @@ export interface PlayerLogUpsertResult {
   logId: number;
 }
 
+export interface BrandDealRow {
+  id: number;
+  playerId: number;
+  playerName: string;
+  sport: string;
+  team: string;
+  brand: string;
+  /** @nullable */
+  dealValueM?: number | null;
+  /** @nullable */
+  annualValueM?: number | null;
+  /** @nullable */
+  startYear?: number | null;
+  /** @nullable */
+  endYear?: number | null;
+  createdAt?: string;
+}
+
+export interface BrandDealInput {
+  playerId: number;
+  brand: string;
+  /** @nullable */
+  dealValueM?: number | null;
+  /** @nullable */
+  annualValueM?: number | null;
+  /** @nullable */
+  startYear?: number | null;
+  /** @nullable */
+  endYear?: number | null;
+}
+
+export interface TeamMetricRow {
+  id: number;
+  team: string;
+  sport: string;
+  season: string;
+  /** @nullable */
+  valuationB?: number | null;
+  /** @nullable */
+  avgAttendance?: number | null;
+  /** @nullable */
+  totalRevenue?: number | null;
+  createdAt?: string;
+}
+
+export interface TeamMetricInput {
+  team: string;
+  sport: string;
+  season?: string;
+  /** @nullable */
+  valuationB?: number | null;
+  /** @nullable */
+  avgAttendance?: number | null;
+  /** @nullable */
+  totalRevenue?: number | null;
+}
+
+export interface JerseySaleRow {
+  id: number;
+  playerId: number;
+  playerName: string;
+  sport: string;
+  team: string;
+  season: string;
+  /** @nullable */
+  unitsSold?: number | null;
+  /** @nullable */
+  totalRevenue?: number | null;
+  createdAt?: string;
+}
+
+export interface JerseySaleInput {
+  playerId: number;
+  season: string;
+  /** @nullable */
+  unitsSold?: number | null;
+  /** @nullable */
+  totalRevenue?: number | null;
+}
+
+export interface ShoeSaleRow {
+  id: number;
+  playerId: number;
+  playerName: string;
+  sport: string;
+  team: string;
+  brand: string;
+  season: string;
+  /** @nullable */
+  unitsSold?: number | null;
+  /** @nullable */
+  totalRevenue?: number | null;
+  createdAt?: string;
+}
+
+export interface ShoeSaleInput {
+  playerId: number;
+  brand: string;
+  season: string;
+  /** @nullable */
+  unitsSold?: number | null;
+  /** @nullable */
+  totalRevenue?: number | null;
+}
+
 export type SharedBetStatsByDateItem = { [key: string]: unknown };
 
 export type SharedBetStatsBySportItem = { [key: string]: unknown };
@@ -1213,4 +1318,20 @@ export type GetPaymentStatus200 = {
   hasPremium: boolean;
   payments?: GetPaymentStatus200PaymentsItem[];
 };
+
+export type CreateBrandDeal201 = { [key: string]: unknown };
+
+export type DeleteBrandDeal200 = { [key: string]: unknown };
+
+export type CreateTeamMetric201 = { [key: string]: unknown };
+
+export type DeleteTeamMetric200 = { [key: string]: unknown };
+
+export type CreateJerseySale201 = { [key: string]: unknown };
+
+export type DeleteJerseySale200 = { [key: string]: unknown };
+
+export type CreateShoeSale201 = { [key: string]: unknown };
+
+export type DeleteShoeSale200 = { [key: string]: unknown };
 

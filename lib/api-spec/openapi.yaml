@@ -1475,6 +1475,206 @@ paths:
                     items:
                       type: object
 
+  /business/brand-deals:
+    get:
+      operationId: listBrandDeals
+      tags: [business]
+      summary: List all player brand deals sorted by annual value
+      responses:
+        "200":
+          description: Brand deals list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BrandDealRow"
+    post:
+      operationId: createBrandDeal
+      tags: [business]
+      summary: Add a player brand deal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrandDealInput"
+      responses:
+        "201":
+          description: Created brand deal
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /business/brand-deals/{id}:
+    delete:
+      operationId: deleteBrandDeal
+      tags: [business]
+      summary: Delete a brand deal
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /business/team-metrics:
+    get:
+      operationId: listTeamMetrics
+      tags: [business]
+      summary: List team valuations and attendance sorted by valuation
+      responses:
+        "200":
+          description: Team metrics list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TeamMetricRow"
+    post:
+      operationId: createTeamMetric
+      tags: [business]
+      summary: Add or update a team metric entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamMetricInput"
+      responses:
+        "201":
+          description: Created team metric
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /business/team-metrics/{id}:
+    delete:
+      operationId: deleteTeamMetric
+      tags: [business]
+      summary: Delete a team metric entry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /business/jersey-sales:
+    get:
+      operationId: listJerseySales
+      tags: [business]
+      summary: List jersey sales sorted by units sold
+      responses:
+        "200":
+          description: Jersey sales list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JerseySaleRow"
+    post:
+      operationId: createJerseySale
+      tags: [business]
+      summary: Add a jersey sales entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JerseySaleInput"
+      responses:
+        "201":
+          description: Created jersey sale
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /business/jersey-sales/{id}:
+    delete:
+      operationId: deleteJerseySale
+      tags: [business]
+      summary: Delete a jersey sales entry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /business/shoe-sales:
+    get:
+      operationId: listShoeSales
+      tags: [business]
+      summary: List shoe sales sorted by units sold
+      responses:
+        "200":
+          description: Shoe sales list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ShoeSaleRow"
+    post:
+      operationId: createShoeSale
+      tags: [business]
+      summary: Add a shoe sales entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShoeSaleInput"
+      responses:
+        "201":
+          description: Created shoe sale
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /business/shoe-sales/{id}:
+    delete:
+      operationId: deleteShoeSale
+      tags: [business]
+      summary: Delete a shoe sales entry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+
 components:
   schemas:
     HealthStatus:
@@ -3154,6 +3354,105 @@ components:
           type: boolean
         logId:
           type: integer
+
+    BrandDealRow:
+      type: object
+      required: [id, playerId, playerName, sport, team, brand]
+      properties:
+        id: { type: integer }
+        playerId: { type: integer }
+        playerName: { type: string }
+        sport: { type: string }
+        team: { type: string }
+        brand: { type: string }
+        dealValueM: { type: ["number", "null"] }
+        annualValueM: { type: ["number", "null"] }
+        startYear: { type: ["integer", "null"] }
+        endYear: { type: ["integer", "null"] }
+        createdAt: { type: string }
+
+    BrandDealInput:
+      type: object
+      required: [playerId, brand]
+      properties:
+        playerId: { type: integer }
+        brand: { type: string }
+        dealValueM: { type: ["number", "null"] }
+        annualValueM: { type: ["number", "null"] }
+        startYear: { type: ["integer", "null"] }
+        endYear: { type: ["integer", "null"] }
+
+    TeamMetricRow:
+      type: object
+      required: [id, team, sport, season]
+      properties:
+        id: { type: integer }
+        team: { type: string }
+        sport: { type: string }
+        season: { type: string }
+        valuationB: { type: ["number", "null"] }
+        avgAttendance: { type: ["integer", "null"] }
+        totalRevenue: { type: ["number", "null"] }
+        createdAt: { type: string }
+
+    TeamMetricInput:
+      type: object
+      required: [team, sport]
+      properties:
+        team: { type: string }
+        sport: { type: string }
+        season: { type: string }
+        valuationB: { type: ["number", "null"] }
+        avgAttendance: { type: ["integer", "null"] }
+        totalRevenue: { type: ["number", "null"] }
+
+    JerseySaleRow:
+      type: object
+      required: [id, playerId, playerName, sport, team, season]
+      properties:
+        id: { type: integer }
+        playerId: { type: integer }
+        playerName: { type: string }
+        sport: { type: string }
+        team: { type: string }
+        season: { type: string }
+        unitsSold: { type: ["integer", "null"] }
+        totalRevenue: { type: ["number", "null"] }
+        createdAt: { type: string }
+
+    JerseySaleInput:
+      type: object
+      required: [playerId, season]
+      properties:
+        playerId: { type: integer }
+        season: { type: string }
+        unitsSold: { type: ["integer", "null"] }
+        totalRevenue: { type: ["number", "null"] }
+
+    ShoeSaleRow:
+      type: object
+      required: [id, playerId, playerName, sport, team, brand, season]
+      properties:
+        id: { type: integer }
+        playerId: { type: integer }
+        playerName: { type: string }
+        sport: { type: string }
+        team: { type: string }
+        brand: { type: string }
+        season: { type: string }
+        unitsSold: { type: ["integer", "null"] }
+        totalRevenue: { type: ["number", "null"] }
+        createdAt: { type: string }
+
+    ShoeSaleInput:
+      type: object
+      required: [playerId, brand, season]
+      properties:
+        playerId: { type: integer }
+        brand: { type: string }
+        season: { type: string }
+        unitsSold: { type: ["integer", "null"] }
+        totalRevenue: { type: ["number", "null"] }
 
     SharedBetStats:
       type: object

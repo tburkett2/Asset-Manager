@@ -34,12 +34,22 @@ import type {
   BoxScoreResult,
   BoxscoreImportInput,
   BoxscoreImportResult,
+  BrandDealInput,
+  BrandDealRow,
   CapturePaypalOrder200,
   CreateBetInput,
+  CreateBrandDeal201,
+  CreateJerseySale201,
   CreatePaypalOrder200,
   CreateShareToken200,
+  CreateShoeSale201,
+  CreateTeamMetric201,
   CsvImportInput,
   DashboardSummary,
+  DeleteBrandDeal200,
+  DeleteJerseySale200,
+  DeleteShoeSale200,
+  DeleteTeamMetric200,
   DuplicatePlayerGroup,
   EligiblePlayer,
   EspnRosterCommitInput,
@@ -55,6 +65,8 @@ import type {
   GetTopPropsParams,
   HealthStatus,
   ImportResult,
+  JerseySaleInput,
+  JerseySaleRow,
   LeaderboardEntry,
   League,
   ListBetsParams,
@@ -86,11 +98,15 @@ import type {
   SavedPlayer,
   ScheduleImportInput,
   SharedBetStats,
+  ShoeSaleInput,
+  ShoeSaleRow,
   StandingsEntry,
   Team,
   TeamDetailResult,
   TeamMatchupInput,
   TeamMatchupResult,
+  TeamMetricInput,
+  TeamMetricRow,
   UpdateBetInput,
   UpdateUserTierInput,
   UpsertLeagueInput,
@@ -5643,4 +5659,876 @@ export function useGetPaymentStatus<TData = Awaited<ReturnType<typeof getPayment
 
 
 
+
+export const getListBrandDealsUrl = () => {
+
+
+
+
+  return `/api/business/brand-deals`
+}
+
+/**
+ * @summary List all player brand deals sorted by annual value
+ */
+export const listBrandDeals = async ( options?: RequestInit): Promise<BrandDealRow[]> => {
+
+  return customFetch<BrandDealRow[]>(getListBrandDealsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListBrandDealsQueryKey = () => {
+    return [
+    `/api/business/brand-deals`
+    ] as const;
+    }
+
+
+export const getListBrandDealsQueryOptions = <TData = Awaited<ReturnType<typeof listBrandDeals>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBrandDeals>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListBrandDealsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBrandDeals>>> = ({ signal }) => listBrandDeals({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBrandDeals>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListBrandDealsQueryResult = NonNullable<Awaited<ReturnType<typeof listBrandDeals>>>
+export type ListBrandDealsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all player brand deals sorted by annual value
+ */
+
+export function useListBrandDeals<TData = Awaited<ReturnType<typeof listBrandDeals>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBrandDeals>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListBrandDealsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateBrandDealUrl = () => {
+
+
+
+
+  return `/api/business/brand-deals`
+}
+
+/**
+ * @summary Add a player brand deal
+ */
+export const createBrandDeal = async (brandDealInput: BrandDealInput, options?: RequestInit): Promise<CreateBrandDeal201> => {
+
+  return customFetch<CreateBrandDeal201>(getCreateBrandDealUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      brandDealInput,)
+  }
+);}
+
+
+
+
+export const getCreateBrandDealMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBrandDeal>>, TError,{data: BodyType<BrandDealInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createBrandDeal>>, TError,{data: BodyType<BrandDealInput>}, TContext> => {
+
+const mutationKey = ['createBrandDeal'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createBrandDeal>>, {data: BodyType<BrandDealInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createBrandDeal(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateBrandDealMutationResult = NonNullable<Awaited<ReturnType<typeof createBrandDeal>>>
+    export type CreateBrandDealMutationBody = BodyType<BrandDealInput>
+    export type CreateBrandDealMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Add a player brand deal
+ */
+export const useCreateBrandDeal = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBrandDeal>>, TError,{data: BodyType<BrandDealInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createBrandDeal>>,
+        TError,
+        {data: BodyType<BrandDealInput>},
+        TContext
+      > => {
+      return useMutation(getCreateBrandDealMutationOptions(options));
+    }
+
+export const getDeleteBrandDealUrl = (id: number,) => {
+
+
+
+
+  return `/api/business/brand-deals/${id}`
+}
+
+/**
+ * @summary Delete a brand deal
+ */
+export const deleteBrandDeal = async (id: number, options?: RequestInit): Promise<DeleteBrandDeal200> => {
+
+  return customFetch<DeleteBrandDeal200>(getDeleteBrandDealUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteBrandDealMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBrandDeal>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteBrandDeal>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteBrandDeal'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteBrandDeal>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteBrandDeal(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteBrandDealMutationResult = NonNullable<Awaited<ReturnType<typeof deleteBrandDeal>>>
+
+    export type DeleteBrandDealMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Delete a brand deal
+ */
+export const useDeleteBrandDeal = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBrandDeal>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteBrandDeal>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteBrandDealMutationOptions(options));
+    }
+
+export const getListTeamMetricsUrl = () => {
+
+
+
+
+  return `/api/business/team-metrics`
+}
+
+/**
+ * @summary List team valuations and attendance sorted by valuation
+ */
+export const listTeamMetrics = async ( options?: RequestInit): Promise<TeamMetricRow[]> => {
+
+  return customFetch<TeamMetricRow[]>(getListTeamMetricsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTeamMetricsQueryKey = () => {
+    return [
+    `/api/business/team-metrics`
+    ] as const;
+    }
+
+
+export const getListTeamMetricsQueryOptions = <TData = Awaited<ReturnType<typeof listTeamMetrics>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTeamMetrics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTeamMetricsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTeamMetrics>>> = ({ signal }) => listTeamMetrics({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTeamMetrics>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListTeamMetricsQueryResult = NonNullable<Awaited<ReturnType<typeof listTeamMetrics>>>
+export type ListTeamMetricsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List team valuations and attendance sorted by valuation
+ */
+
+export function useListTeamMetrics<TData = Awaited<ReturnType<typeof listTeamMetrics>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTeamMetrics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListTeamMetricsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateTeamMetricUrl = () => {
+
+
+
+
+  return `/api/business/team-metrics`
+}
+
+/**
+ * @summary Add or update a team metric entry
+ */
+export const createTeamMetric = async (teamMetricInput: TeamMetricInput, options?: RequestInit): Promise<CreateTeamMetric201> => {
+
+  return customFetch<CreateTeamMetric201>(getCreateTeamMetricUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      teamMetricInput,)
+  }
+);}
+
+
+
+
+export const getCreateTeamMetricMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTeamMetric>>, TError,{data: BodyType<TeamMetricInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTeamMetric>>, TError,{data: BodyType<TeamMetricInput>}, TContext> => {
+
+const mutationKey = ['createTeamMetric'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTeamMetric>>, {data: BodyType<TeamMetricInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createTeamMetric(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTeamMetricMutationResult = NonNullable<Awaited<ReturnType<typeof createTeamMetric>>>
+    export type CreateTeamMetricMutationBody = BodyType<TeamMetricInput>
+    export type CreateTeamMetricMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Add or update a team metric entry
+ */
+export const useCreateTeamMetric = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTeamMetric>>, TError,{data: BodyType<TeamMetricInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createTeamMetric>>,
+        TError,
+        {data: BodyType<TeamMetricInput>},
+        TContext
+      > => {
+      return useMutation(getCreateTeamMetricMutationOptions(options));
+    }
+
+export const getDeleteTeamMetricUrl = (id: number,) => {
+
+
+
+
+  return `/api/business/team-metrics/${id}`
+}
+
+/**
+ * @summary Delete a team metric entry
+ */
+export const deleteTeamMetric = async (id: number, options?: RequestInit): Promise<DeleteTeamMetric200> => {
+
+  return customFetch<DeleteTeamMetric200>(getDeleteTeamMetricUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteTeamMetricMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteTeamMetric>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteTeamMetric>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteTeamMetric'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteTeamMetric>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteTeamMetric(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteTeamMetricMutationResult = NonNullable<Awaited<ReturnType<typeof deleteTeamMetric>>>
+
+    export type DeleteTeamMetricMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Delete a team metric entry
+ */
+export const useDeleteTeamMetric = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteTeamMetric>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteTeamMetric>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteTeamMetricMutationOptions(options));
+    }
+
+export const getListJerseySalesUrl = () => {
+
+
+
+
+  return `/api/business/jersey-sales`
+}
+
+/**
+ * @summary List jersey sales sorted by units sold
+ */
+export const listJerseySales = async ( options?: RequestInit): Promise<JerseySaleRow[]> => {
+
+  return customFetch<JerseySaleRow[]>(getListJerseySalesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListJerseySalesQueryKey = () => {
+    return [
+    `/api/business/jersey-sales`
+    ] as const;
+    }
+
+
+export const getListJerseySalesQueryOptions = <TData = Awaited<ReturnType<typeof listJerseySales>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listJerseySales>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListJerseySalesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listJerseySales>>> = ({ signal }) => listJerseySales({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listJerseySales>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListJerseySalesQueryResult = NonNullable<Awaited<ReturnType<typeof listJerseySales>>>
+export type ListJerseySalesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List jersey sales sorted by units sold
+ */
+
+export function useListJerseySales<TData = Awaited<ReturnType<typeof listJerseySales>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listJerseySales>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListJerseySalesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateJerseySaleUrl = () => {
+
+
+
+
+  return `/api/business/jersey-sales`
+}
+
+/**
+ * @summary Add a jersey sales entry
+ */
+export const createJerseySale = async (jerseySaleInput: JerseySaleInput, options?: RequestInit): Promise<CreateJerseySale201> => {
+
+  return customFetch<CreateJerseySale201>(getCreateJerseySaleUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      jerseySaleInput,)
+  }
+);}
+
+
+
+
+export const getCreateJerseySaleMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createJerseySale>>, TError,{data: BodyType<JerseySaleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createJerseySale>>, TError,{data: BodyType<JerseySaleInput>}, TContext> => {
+
+const mutationKey = ['createJerseySale'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createJerseySale>>, {data: BodyType<JerseySaleInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createJerseySale(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateJerseySaleMutationResult = NonNullable<Awaited<ReturnType<typeof createJerseySale>>>
+    export type CreateJerseySaleMutationBody = BodyType<JerseySaleInput>
+    export type CreateJerseySaleMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Add a jersey sales entry
+ */
+export const useCreateJerseySale = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createJerseySale>>, TError,{data: BodyType<JerseySaleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createJerseySale>>,
+        TError,
+        {data: BodyType<JerseySaleInput>},
+        TContext
+      > => {
+      return useMutation(getCreateJerseySaleMutationOptions(options));
+    }
+
+export const getDeleteJerseySaleUrl = (id: number,) => {
+
+
+
+
+  return `/api/business/jersey-sales/${id}`
+}
+
+/**
+ * @summary Delete a jersey sales entry
+ */
+export const deleteJerseySale = async (id: number, options?: RequestInit): Promise<DeleteJerseySale200> => {
+
+  return customFetch<DeleteJerseySale200>(getDeleteJerseySaleUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteJerseySaleMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteJerseySale>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteJerseySale>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteJerseySale'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteJerseySale>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteJerseySale(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteJerseySaleMutationResult = NonNullable<Awaited<ReturnType<typeof deleteJerseySale>>>
+
+    export type DeleteJerseySaleMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Delete a jersey sales entry
+ */
+export const useDeleteJerseySale = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteJerseySale>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteJerseySale>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteJerseySaleMutationOptions(options));
+    }
+
+export const getListShoeSalesUrl = () => {
+
+
+
+
+  return `/api/business/shoe-sales`
+}
+
+/**
+ * @summary List shoe sales sorted by units sold
+ */
+export const listShoeSales = async ( options?: RequestInit): Promise<ShoeSaleRow[]> => {
+
+  return customFetch<ShoeSaleRow[]>(getListShoeSalesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListShoeSalesQueryKey = () => {
+    return [
+    `/api/business/shoe-sales`
+    ] as const;
+    }
+
+
+export const getListShoeSalesQueryOptions = <TData = Awaited<ReturnType<typeof listShoeSales>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listShoeSales>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListShoeSalesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listShoeSales>>> = ({ signal }) => listShoeSales({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listShoeSales>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListShoeSalesQueryResult = NonNullable<Awaited<ReturnType<typeof listShoeSales>>>
+export type ListShoeSalesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List shoe sales sorted by units sold
+ */
+
+export function useListShoeSales<TData = Awaited<ReturnType<typeof listShoeSales>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listShoeSales>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListShoeSalesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateShoeSaleUrl = () => {
+
+
+
+
+  return `/api/business/shoe-sales`
+}
+
+/**
+ * @summary Add a shoe sales entry
+ */
+export const createShoeSale = async (shoeSaleInput: ShoeSaleInput, options?: RequestInit): Promise<CreateShoeSale201> => {
+
+  return customFetch<CreateShoeSale201>(getCreateShoeSaleUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      shoeSaleInput,)
+  }
+);}
+
+
+
+
+export const getCreateShoeSaleMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShoeSale>>, TError,{data: BodyType<ShoeSaleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createShoeSale>>, TError,{data: BodyType<ShoeSaleInput>}, TContext> => {
+
+const mutationKey = ['createShoeSale'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createShoeSale>>, {data: BodyType<ShoeSaleInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createShoeSale(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateShoeSaleMutationResult = NonNullable<Awaited<ReturnType<typeof createShoeSale>>>
+    export type CreateShoeSaleMutationBody = BodyType<ShoeSaleInput>
+    export type CreateShoeSaleMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Add a shoe sales entry
+ */
+export const useCreateShoeSale = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShoeSale>>, TError,{data: BodyType<ShoeSaleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createShoeSale>>,
+        TError,
+        {data: BodyType<ShoeSaleInput>},
+        TContext
+      > => {
+      return useMutation(getCreateShoeSaleMutationOptions(options));
+    }
+
+export const getDeleteShoeSaleUrl = (id: number,) => {
+
+
+
+
+  return `/api/business/shoe-sales/${id}`
+}
+
+/**
+ * @summary Delete a shoe sales entry
+ */
+export const deleteShoeSale = async (id: number, options?: RequestInit): Promise<DeleteShoeSale200> => {
+
+  return customFetch<DeleteShoeSale200>(getDeleteShoeSaleUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteShoeSaleMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteShoeSale>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteShoeSale>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteShoeSale'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteShoeSale>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteShoeSale(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteShoeSaleMutationResult = NonNullable<Awaited<ReturnType<typeof deleteShoeSale>>>
+
+    export type DeleteShoeSaleMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Delete a shoe sales entry
+ */
+export const useDeleteShoeSale = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteShoeSale>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteShoeSale>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteShoeSaleMutationOptions(options));
+    }
 

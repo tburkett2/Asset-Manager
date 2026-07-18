@@ -1964,3 +1964,170 @@ export const GetPaymentStatusResponse = zod.object({
 })
 
 
+/**
+ * @summary List all player brand deals sorted by annual value
+ */
+export const ListBrandDealsResponseItem = zod.object({
+  "id": zod.number(),
+  "playerId": zod.number(),
+  "playerName": zod.string(),
+  "sport": zod.string(),
+  "team": zod.string(),
+  "brand": zod.string(),
+  "dealValueM": zod.number().nullish(),
+  "annualValueM": zod.number().nullish(),
+  "startYear": zod.number().nullish(),
+  "endYear": zod.number().nullish(),
+  "createdAt": zod.string().optional()
+})
+export const ListBrandDealsResponse = zod.array(ListBrandDealsResponseItem)
+
+
+/**
+ * @summary Add a player brand deal
+ */
+export const CreateBrandDealBody = zod.object({
+  "playerId": zod.number(),
+  "brand": zod.string(),
+  "dealValueM": zod.number().nullish(),
+  "annualValueM": zod.number().nullish(),
+  "startYear": zod.number().nullish(),
+  "endYear": zod.number().nullish()
+})
+
+
+/**
+ * @summary Delete a brand deal
+ */
+export const DeleteBrandDealParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteBrandDealResponse = zod.object({
+
+}).passthrough()
+
+
+/**
+ * @summary List team valuations and attendance sorted by valuation
+ */
+export const ListTeamMetricsResponseItem = zod.object({
+  "id": zod.number(),
+  "team": zod.string(),
+  "sport": zod.string(),
+  "season": zod.string(),
+  "valuationB": zod.number().nullish(),
+  "avgAttendance": zod.number().nullish(),
+  "totalRevenue": zod.number().nullish(),
+  "createdAt": zod.string().optional()
+})
+export const ListTeamMetricsResponse = zod.array(ListTeamMetricsResponseItem)
+
+
+/**
+ * @summary Add or update a team metric entry
+ */
+export const CreateTeamMetricBody = zod.object({
+  "team": zod.string(),
+  "sport": zod.string(),
+  "season": zod.string().optional(),
+  "valuationB": zod.number().nullish(),
+  "avgAttendance": zod.number().nullish(),
+  "totalRevenue": zod.number().nullish()
+})
+
+
+/**
+ * @summary Delete a team metric entry
+ */
+export const DeleteTeamMetricParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteTeamMetricResponse = zod.object({
+
+}).passthrough()
+
+
+/**
+ * @summary List jersey sales sorted by units sold
+ */
+export const ListJerseySalesResponseItem = zod.object({
+  "id": zod.number(),
+  "playerId": zod.number(),
+  "playerName": zod.string(),
+  "sport": zod.string(),
+  "team": zod.string(),
+  "season": zod.string(),
+  "unitsSold": zod.number().nullish(),
+  "totalRevenue": zod.number().nullish(),
+  "createdAt": zod.string().optional()
+})
+export const ListJerseySalesResponse = zod.array(ListJerseySalesResponseItem)
+
+
+/**
+ * @summary Add a jersey sales entry
+ */
+export const CreateJerseySaleBody = zod.object({
+  "playerId": zod.number(),
+  "season": zod.string(),
+  "unitsSold": zod.number().nullish(),
+  "totalRevenue": zod.number().nullish()
+})
+
+
+/**
+ * @summary Delete a jersey sales entry
+ */
+export const DeleteJerseySaleParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteJerseySaleResponse = zod.object({
+
+}).passthrough()
+
+
+/**
+ * @summary List shoe sales sorted by units sold
+ */
+export const ListShoeSalesResponseItem = zod.object({
+  "id": zod.number(),
+  "playerId": zod.number(),
+  "playerName": zod.string(),
+  "sport": zod.string(),
+  "team": zod.string(),
+  "brand": zod.string(),
+  "season": zod.string(),
+  "unitsSold": zod.number().nullish(),
+  "totalRevenue": zod.number().nullish(),
+  "createdAt": zod.string().optional()
+})
+export const ListShoeSalesResponse = zod.array(ListShoeSalesResponseItem)
+
+
+/**
+ * @summary Add a shoe sales entry
+ */
+export const CreateShoeSaleBody = zod.object({
+  "playerId": zod.number(),
+  "brand": zod.string(),
+  "season": zod.string(),
+  "unitsSold": zod.number().nullish(),
+  "totalRevenue": zod.number().nullish()
+})
+
+
+/**
+ * @summary Delete a shoe sales entry
+ */
+export const DeleteShoeSaleParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteShoeSaleResponse = zod.object({
+
+}).passthrough()
+
+

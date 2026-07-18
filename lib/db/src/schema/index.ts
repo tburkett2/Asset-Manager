@@ -8,3 +8,7 @@ export * from "./leagues";
 export * from "./oddsCache";
 export * from "./payments";
 export * from "./bets";
+export * from "./brandDeals";
+export * from "./teamMetrics";
+export * from "./jerseySales";
+export * from "./shoeSales";
