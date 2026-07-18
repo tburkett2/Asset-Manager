@@ -4,6 +4,7 @@ import {
   useAdminGetGameLogs, useAdminUpdateGameLog, useAdminDeleteGameLog,
   useAdminCreateGame,
   getAdminListGamesQueryKey, getAdminGetGameLogsQueryKey,
+  useGetGameEligiblePlayers, useUpsertGamePlayerLog,
   type Game, type AdminGameLog,
 } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
@@ -274,6 +275,94 @@ function EditLogRow({
   );
 }
 
+// ─── Add Player Log Form ──────────────────────────────────────────────────────
+function AddPlayerLogForm({ game, onAdded }: { game: Game; onAdded: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { data: eligible, isLoading: loadingPlayers } = useGetGameEligiblePlayers(game.id);
+  const upsert = useUpsertGamePlayerLog();
+  const cols = statCols(game.sport);
+
+  const [playerId, setPlayerId] = useState<string>("");
+  const [vals, setVals] = useState<Record<string, string>>(() => {
+    const init: Record<string, string> = {};
+    for (const c of cols) init[c.key] = "";
+    return init;
+  });
+
+  const submit = async () => {
+    const pid = parseInt(playerId, 10);
+    if (!pid || isNaN(pid)) {
+      toast({ title: "Select a player first", variant: "destructive" });
+      return;
+    }
+    const data: Record<string, unknown> = { playerId: pid };
+    for (const c of cols) data[c.key] = num(vals[c.key]);
+    try {
+      await upsert.mutateAsync({ gameId: game.id, data: data as any });
+      toast({ title: "Player log saved" });
+      await qc.invalidateQueries({ queryKey: getAdminGetGameLogsQueryKey(game.id) });
+      setPlayerId("");
+      setVals(() => {
+        const reset: Record<string, string> = {};
+        for (const c of cols) reset[c.key] = "";
+        return reset;
+      });
+      onAdded();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to save log";
+      toast({ title: "Error", description: msg, variant: "destructive" });
+    }
+  };
+
+  return (
+    <div className="px-5 py-4 border-t border-border space-y-3 bg-muted/10">
+      <h3 className="text-sm font-semibold text-foreground">Add Player Log</h3>
+      <div className="flex flex-wrap gap-2 items-end">
+        <div className="space-y-1 min-w-[180px]">
+          <label className="text-xs text-muted-foreground">Player</label>
+          <Select value={playerId} onValueChange={setPlayerId}>
+            <SelectTrigger className="h-8 text-sm" data-testid="player-select">
+              <SelectValue placeholder={loadingPlayers ? "Loading…" : "Select player…"} />
+            </SelectTrigger>
+            <SelectContent className="max-h-60">
+              {(eligible ?? []).map(p => (
+                <SelectItem key={p.id} value={String(p.id)}>
+                  {p.name} <span className="text-muted-foreground text-xs">({p.team})</span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {cols.map(c => (
+          <div key={c.key} className="space-y-1">
+            <label className="text-xs text-muted-foreground">{c.label}</label>
+            <Input
+              type="number"
+              step="0.1"
+              value={vals[c.key]}
+              onChange={e => setVals(v => ({ ...v, [c.key]: e.target.value }))}
+              className="h-8 w-16 text-sm text-center px-1"
+              placeholder="—"
+              data-testid={`stat-${c.key}`}
+            />
+          </div>
+        ))}
+        <Button
+          size="sm"
+          onClick={submit}
+          disabled={upsert.isPending || !playerId}
+          className="h-8 self-end"
+          data-testid="add-player-log-btn"
+        >
+          {upsert.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Plus className="w-4 h-4 mr-1" />}
+          Add
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 // ─── Boxscore Modal ───────────────────────────────────────────────────────────
 function BoxscoreModal({ game, onClose }: { game: Game; onClose: () => void }) {
   const { toast } = useToast();
@@ -381,6 +470,11 @@ function BoxscoreModal({ game, onClose }: { game: Game; onClose: () => void }) {
               </tbody>
             </table>
           )}
+        </div>
+
+        {/* Add Player Log Form */}
+        <div className="shrink-0">
+          <AddPlayerLogForm game={game} onAdded={() => {}} />
         </div>
 
         <div className="px-5 py-3 border-t border-border shrink-0 flex justify-end">
