@@ -185,6 +185,11 @@ router.post("/games/:gameId/player-logs", async (req, res): Promise<void> => {
   if (!game) { res.status(404).json({ error: "Game not found" }); return; }
   if (!player) { res.status(404).json({ error: "Player not found" }); return; }
 
+  if (player.team !== game.homeTeam && player.team !== game.awayTeam) {
+    res.status(400).json({ error: "Player is not on either team in this game" });
+    return;
+  }
+
   const homeAway = player.team === game.homeTeam ? "home" : "away";
   const opponent = homeAway === "home" ? game.awayTeam : game.homeTeam;
 
