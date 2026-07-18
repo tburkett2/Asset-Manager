@@ -11,11 +11,13 @@ import {
   useAdminGetDuplicatePlayers, useAdminMergePlayers,
   useAdminEspnRosterPreview, useAdminEspnRosterCommit,
   useAdminImportLivePlayers, useAdminImportLiveSchedule, useAdminImportLiveBoxScores, useAdminImportAll,
+  useUpsertGamePlayerLog,
   type AiSeedPreviewData, type AiSeedTeam, type AiSeedPlayer, type AiSeedGame,
   type DuplicatePlayerGroup,
   type EspnRosterPreviewData, type EspnRosterEntry, type EspnRosterDeactivateEntry,
   type LiveImportResult,
 } from "@workspace/api-client-react";
+import { statCols, num } from "@/lib/statCols";
 import { useListPlayers } from "@workspace/api-client-react";
 import { useMyRole } from "@/hooks/useMyRole";
 import { TierGate } from "@/components/tier-gate";
@@ -25,7 +27,7 @@ import {
   Shield, Users, Building2, Trophy, Upload, RefreshCw,
   Trash2, Plus, ChevronDown, Database, Activity, Sparkles, CheckCircle2, GitMerge,
   Link as LinkIcon, UserPlus, UserCheck, UserMinus, AlertCircle, CloudDownload, Loader2,
-  Image, Check, X, BarChart2, CalendarDays, ExternalLink, ArrowRightLeft, Search,
+  Image, Check, X, BarChart2, CalendarDays, ExternalLink, ArrowRightLeft, Search, ClipboardList,
 } from "lucide-react";
 import { Link } from "wouter";
 import { ScheduleTab } from "./admin-schedule-tab";
@@ -108,6 +110,77 @@ function UsersTab() {
   );
 }
 
+// ─── Player Game Log Form ──────────────────────────────────────────────────────
+function PlayerGameLogForm({ player, onClose }: { player: { id: number; name: string; sport: string }; onClose: () => void }) {
+  const { toast } = useToast();
+  const cols = statCols(player.sport);
+  const { data: games = [] } = useAdminListGames({ sport: player.sport, limit: 200 }, { query: { enabled: true } } as any);
+  const upsert = useUpsertGamePlayerLog();
+
+  const [gameId, setGameId] = useState("");
+  const [vals, setVals] = useState<Record<string, string>>(() => {
+    const init: Record<string, string> = {};
+    for (const c of cols) init[c.key] = "";
+    return init;
+  });
+
+  const submit = async () => {
+    const gid = parseInt(gameId, 10);
+    if (!gid || isNaN(gid)) { toast({ title: "Select a game first", variant: "destructive" }); return; }
+    const data: Record<string, unknown> = { playerId: player.id };
+    for (const c of cols) data[c.key] = num(vals[c.key]);
+    try {
+      await upsert.mutateAsync({ gameId: gid, data: data as any });
+      toast({ title: `Log saved for ${player.name}` });
+      setGameId("");
+      setVals(() => { const r: Record<string, string> = {}; for (const c of cols) r[c.key] = ""; return r; });
+      onClose();
+    } catch (err: unknown) {
+      toast({ title: "Error", description: err instanceof Error ? err.message : "Failed", variant: "destructive" });
+    }
+  };
+
+  return (
+    <div className="px-3 pb-3 space-y-2 border-t border-border bg-muted/10 pt-2">
+      <p className="text-xs font-medium text-muted-foreground">Add game log for {player.name}</p>
+      <div className="flex flex-wrap gap-2 items-end">
+        <div className="space-y-1">
+          <label className="text-xs text-muted-foreground">Game</label>
+          <Select value={gameId} onValueChange={setGameId}>
+            <SelectTrigger className="h-8 text-xs w-56">
+              <SelectValue placeholder="Select game…" />
+            </SelectTrigger>
+            <SelectContent className="max-h-60">
+              {(games as any[]).map((g: any) => (
+                <SelectItem key={g.id} value={String(g.id)}>
+                  {g.date} — {g.awayTeam} @ {g.homeTeam}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {cols.map(c => (
+          <div key={c.key} className="space-y-1">
+            <label className="text-xs text-muted-foreground">{c.label}</label>
+            <Input
+              type="number" step="0.1"
+              value={vals[c.key]}
+              onChange={e => setVals(v => ({ ...v, [c.key]: e.target.value }))}
+              className="h-8 w-14 text-xs text-center px-1"
+              placeholder="—"
+            />
+          </div>
+        ))}
+        <Button size="sm" onClick={submit} disabled={upsert.isPending || !gameId} className="h-8 self-end">
+          {upsert.isPending ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Plus className="w-3 h-3 mr-1" />}
+          Save
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onClose} className="h-8 self-end">Cancel</Button>
+      </div>
+    </div>
+  );
+}
+
 // ─── Players Tab ──────────────────────────────────────────────────────────────
 function PlayersTab() {
   const { toast } = useToast();
@@ -121,6 +194,7 @@ function PlayersTab() {
   const [photoUrl, setPhotoUrl] = useState("");
   const [editTeamId, setEditTeamId] = useState<number | null>(null);
   const [newTeam, setNewTeam] = useState("");
+  const [logPlayerId, setLogPlayerId] = useState<number | null>(null);
   const [filterSport, setFilterSport] = useState("ALL");
   const [search, setSearch] = useState("");
 
@@ -228,6 +302,9 @@ function PlayersTab() {
                   <span className="text-xs text-muted-foreground ml-2">{p.team} · {p.sport} · {p.position}</span>
                 </div>
                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all">
+                  <button onClick={() => { setLogPlayerId(logPlayerId === p.id ? null : p.id); setEditTeamId(null); setEditPhotoId(null); }} className="text-sky-400 hover:text-sky-300 p-1 rounded" title="Add game log">
+                    <ClipboardList className="w-3.5 h-3.5" />
+                  </button>
                   <button onClick={() => editTeamId === p.id ? setEditTeamId(null) : openTeamEdit(p)} className="text-amber-400 hover:text-amber-300 p-1 rounded" title="Trade / change team">
                     <ArrowRightLeft className="w-3.5 h-3.5" />
                   </button>
@@ -275,6 +352,12 @@ function PlayersTab() {
                     <X className="w-4 h-4" />
                   </button>
                 </div>
+              )}
+              {logPlayerId === p.id && (
+                <PlayerGameLogForm
+                  player={{ id: p.id, name: p.name, sport: p.sport }}
+                  onClose={() => setLogPlayerId(null)}
+                />
               )}
             </div>
           ))}

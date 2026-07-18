@@ -7,6 +7,7 @@ import {
   useGetGameEligiblePlayers, useUpsertGamePlayerLog,
   type Game, type AdminGameLog,
 } from "@workspace/api-client-react";
+import { statCols, num, type StatCol } from "@/lib/statCols";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -79,57 +80,6 @@ function TeamSelect({
       </Select>
     </div>
   );
-}
-
-function num(v: string): number | null {
-  const n = parseFloat(v);
-  return isNaN(n) ? null : n;
-}
-
-// ─── Sport-specific stat columns ─────────────────────────────────────────────
-type StatCol = { key: keyof AdminGameLog; label: string };
-
-function statCols(sport: string): StatCol[] {
-  const s = sport.toUpperCase();
-  if (s === "NBA" || s === "WNBA") {
-    return [
-      { key: "minutesPlayed",      label: "MIN"  },
-      { key: "points",             label: "PTS"  },
-      { key: "fieldGoalsMade",     label: "FG"   },
-      { key: "threePointersMade",  label: "3PT"  },
-      { key: "freeThrowsMade",     label: "FT"   },
-      { key: "rebounds",           label: "REB"  },
-      { key: "assists",            label: "AST"  },
-      { key: "turnovers",          label: "TO"   },
-      { key: "steals",             label: "STL"  },
-      { key: "blocks",             label: "BLK"  },
-      { key: "offensiveRebounds",  label: "OREB" },
-      { key: "defensiveRebounds",  label: "DREB" },
-      { key: "personalFouls",      label: "PF"   },
-      { key: "plusMinus",          label: "+/-"  },
-    ];
-  }
-  if (s === "NFL") {
-    return [
-      { key: "passingYards",      label: "PASS YDS" },
-      { key: "passingTouchdowns", label: "PASS TD"  },
-      { key: "rushingYards",      label: "RUSH YDS" },
-      { key: "rushingTouchdowns", label: "RUSH TD"  },
-      { key: "receivingYards",    label: "REC YDS"  },
-      { key: "receptions",        label: "REC"       },
-      { key: "interceptions",     label: "INT"       },
-    ];
-  }
-  if (s === "MLB") {
-    return [
-      { key: "atBats",              label: "AB"   },
-      { key: "hits",                label: "H"    },
-      { key: "homeRuns",            label: "HR"   },
-      { key: "rbi",                 label: "RBI"  },
-      { key: "strikeoutsAsPitcher", label: "K(P)" },
-    ];
-  }
-  return [{ key: "points", label: "PTS" }];
 }
 
 // ─── Edit Game Modal ──────────────────────────────────────────────────────────

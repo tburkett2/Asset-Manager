@@ -1684,7 +1684,12 @@ export const AdminUpdateGameLogBody = zod.object({
   "homeRuns": zod.number().nullish(),
   "rbi": zod.number().nullish(),
   "strikeoutsAsPitcher": zod.number().nullish(),
-  "atBats": zod.number().nullish()
+  "atBats": zod.number().nullish(),
+  "freeThrowsMade": zod.number().nullish(),
+  "offensiveRebounds": zod.number().nullish(),
+  "defensiveRebounds": zod.number().nullish(),
+  "personalFouls": zod.number().nullish(),
+  "plusMinus": zod.number().nullish()
 })
 
 export const AdminUpdateGameLogResponse = zod.object({

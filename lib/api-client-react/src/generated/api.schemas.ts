@@ -1023,6 +1023,16 @@ export interface GameLogEditInput {
   strikeoutsAsPitcher?: number | null;
   /** @nullable */
   atBats?: number | null;
+  /** @nullable */
+  freeThrowsMade?: number | null;
+  /** @nullable */
+  offensiveRebounds?: number | null;
+  /** @nullable */
+  defensiveRebounds?: number | null;
+  /** @nullable */
+  personalFouls?: number | null;
+  /** @nullable */
+  plusMinus?: number | null;
 }
 
 export interface WnbaUnknownTeamCode {
