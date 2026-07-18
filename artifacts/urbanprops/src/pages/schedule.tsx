@@ -37,6 +37,7 @@ import { toast } from "sonner";
 import {
   ChevronDown, ChevronUp, Calendar, MapPin, Clock,
   Users, ClipboardEdit, Loader2, CheckCircle, ChevronsUpDown, Check,
+  Search, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -595,14 +596,23 @@ export default function Schedule() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
   const [dateFrom, setDateFrom] = useState<string>("");
   const [dateTo, setDateTo] = useState<string>("");
+  const [teamSearch, setTeamSearch] = useState<string>("");
+  const [teamQuery, setTeamQuery] = useState<string>("");
+
+  // Debounce team input so we don't fire a request on every keystroke
+  useEffect(() => {
+    const t = setTimeout(() => setTeamQuery(teamSearch.trim()), 350);
+    return () => clearTimeout(t);
+  }, [teamSearch]);
 
   const hasDateFilter = dateFrom || dateTo;
 
   const { data: games, isLoading } = useListGames({
     sport: sport !== "All" ? sport : undefined,
+    team: teamQuery || undefined,
     dateFrom: dateFrom || undefined,
     dateTo: dateTo || undefined,
-    limit: hasDateFilter ? 500 : 300,
+    limit: hasDateFilter || teamQuery ? 500 : 300,
   });
 
   const filtered = (games ?? []).filter((g) => {
@@ -656,6 +666,27 @@ export default function Schedule() {
             {s}
           </button>
         ))}
+      </div>
+
+      {/* Team search */}
+      <div className="relative w-full max-w-xs">
+        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+        <input
+          type="text"
+          value={teamSearch}
+          onChange={(e) => setTeamSearch(e.target.value)}
+          placeholder="Filter by team name…"
+          className="w-full pl-8 pr-8 py-1.5 rounded-md text-xs bg-muted border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+        />
+        {teamSearch && (
+          <button
+            onClick={() => setTeamSearch("")}
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+            aria-label="Clear team filter"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
 
       {/* Date range picker */}
