@@ -8,6 +8,7 @@
 
 export type AdminListGamesParams = {
 sport?: string;
+team?: string;
 dateFrom?: string;
 dateTo?: string;
 limit?: number;

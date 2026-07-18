@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, gte, lte, desc, sql, ilike, type SQL } from "drizzle-orm";
+import { eq, and, gte, lte, desc, sql, ilike, like, or, type SQL } from "drizzle-orm";
 import { db, gamesTable, playerGameLogsTable, playersTable } from "@workspace/db";
 import { requireAdmin } from "../lib/roleAuth";
 import {
@@ -105,9 +105,13 @@ const LOG_SELECT = {
 
 // ─── List games ───────────────────────────────────────────────────────────────
 router.get("/admin/games", requireAdmin, async (req, res): Promise<void> => {
-  const { sport, dateFrom, dateTo, limit = "100" } = req.query as Record<string, string>;
+  const { sport, team, dateFrom, dateTo, limit = "100" } = req.query as Record<string, string>;
   const conditions = [];
   if (sport) conditions.push(eq(gamesTable.sport, sport.toUpperCase()));
+  if (team) {
+    const t = `%${team}%`;
+    conditions.push(or(like(gamesTable.homeTeam, t), like(gamesTable.awayTeam, t)));
+  }
   if (dateFrom) conditions.push(gte(gamesTable.date, dateFrom));
   if (dateTo) conditions.push(lte(gamesTable.date, dateTo));
   const games = await db

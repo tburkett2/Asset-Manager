@@ -1500,6 +1500,7 @@ export const AdminImportAllResponse = zod.object({
  */
 export const AdminListGamesQueryParams = zod.object({
   "sport": zod.coerce.string().optional(),
+  "team": zod.coerce.string().optional(),
   "dateFrom": zod.coerce.string().optional(),
   "dateTo": zod.coerce.string().optional(),
   "limit": zod.coerce.number().optional()

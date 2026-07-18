@@ -1089,6 +1089,9 @@ paths:
         - name: sport
           in: query
           schema: { type: string }
+        - name: team
+          in: query
+          schema: { type: string }
         - name: dateFrom
           in: query
           schema: { type: string }

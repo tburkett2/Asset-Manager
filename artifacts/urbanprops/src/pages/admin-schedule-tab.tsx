@@ -599,12 +599,13 @@ export function ScheduleTab() {
   const qc = useQueryClient();
 
   const [sport,    setSport]    = useState("WNBA");
+  const [team,     setTeam]     = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo,   setDateTo]   = useState("");
   const [loaded,   setLoaded]   = useState(false);
 
   const { data: games, isLoading, refetch } = useAdminListGames(
-    loaded ? { sport, dateFrom: dateFrom || undefined, dateTo: dateTo || undefined, limit: dateFrom || dateTo ? 2000 : 200 } : undefined,
+    loaded ? { sport, team: team.trim() || undefined, dateFrom: dateFrom || undefined, dateTo: dateTo || undefined, limit: dateFrom || dateTo || team ? 2000 : 200 } : undefined,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     { query: { enabled: loaded } as any }
   );
@@ -645,6 +646,10 @@ export function ScheduleTab() {
               {SPORTS.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
             </SelectContent>
           </Select>
+        </div>
+        <div className="space-y-1">
+          <label className="text-xs text-muted-foreground">Team</label>
+          <Input value={team} onChange={e => setTeam(e.target.value)} placeholder="e.g. Lakers" className="h-8 text-sm w-36" />
         </div>
         <div className="space-y-1">
           <label className="text-xs text-muted-foreground">From</label>
