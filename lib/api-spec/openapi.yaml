@@ -3184,6 +3184,10 @@ components:
           type: ["number", "null"]
         freeThrowsMade:
           type: ["number", "null"]
+        freeThrowAttempts:
+          type: ["number", "null"]
+        threePointAttempts:
+          type: ["number", "null"]
         offensiveRebounds:
           type: ["number", "null"]
         defensiveRebounds:
@@ -3249,6 +3253,10 @@ components:
         atBats:
           type: ["number", "null"]
         freeThrowsMade:
+          type: ["number", "null"]
+        freeThrowAttempts:
+          type: ["number", "null"]
+        threePointAttempts:
           type: ["number", "null"]
         offensiveRebounds:
           type: ["number", "null"]

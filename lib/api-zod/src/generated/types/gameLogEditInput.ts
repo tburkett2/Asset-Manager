@@ -59,6 +59,10 @@ export interface GameLogEditInput {
   /** @nullable */
   freeThrowsMade?: number | null;
   /** @nullable */
+  freeThrowAttempts?: number | null;
+  /** @nullable */
+  threePointAttempts?: number | null;
+  /** @nullable */
   offensiveRebounds?: number | null;
   /** @nullable */
   defensiveRebounds?: number | null;

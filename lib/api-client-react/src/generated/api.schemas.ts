@@ -964,6 +964,10 @@ export interface AdminGameLog {
   /** @nullable */
   freeThrowsMade?: number | null;
   /** @nullable */
+  freeThrowAttempts?: number | null;
+  /** @nullable */
+  threePointAttempts?: number | null;
+  /** @nullable */
   offensiveRebounds?: number | null;
   /** @nullable */
   defensiveRebounds?: number | null;
@@ -1025,6 +1029,10 @@ export interface GameLogEditInput {
   atBats?: number | null;
   /** @nullable */
   freeThrowsMade?: number | null;
+  /** @nullable */
+  freeThrowAttempts?: number | null;
+  /** @nullable */
+  threePointAttempts?: number | null;
   /** @nullable */
   offensiveRebounds?: number | null;
   /** @nullable */
