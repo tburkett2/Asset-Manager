@@ -238,11 +238,13 @@ router.post("/games/:gameId/player-logs", async (req, res): Promise<void> => {
     })
     .returning({ id: playerGameLogsTable.id });
 
-  // Fire-and-forget prop line recalc
-  Promise.all([
-    recalcPlayerProps(playerId),
-    autoCreatePropLines([playerId]),
-  ]).catch(() => {});
+  // Fire-and-forget prop line recalc — log errors instead of silently swallowing them
+  recalcPlayerProps(playerId).catch((err: unknown) => {
+    req.log.error({ playerId, err }, "recalcPlayerProps failed after game log upsert");
+  });
+  autoCreatePropLines([playerId]).catch((err: unknown) => {
+    req.log.error({ playerId, err }, "autoCreatePropLines failed after game log upsert");
+  });
 
   res.json({ success: true, logId: upserted.id });
 });
