@@ -323,10 +323,36 @@ function BoxscoreModal({ game, onClose }: { game: Game; onClose: () => void }) {
   const qc = useQueryClient();
   const { data: logs, isLoading } = useAdminGetGameLogs(game.id);
   const delLog = useAdminDeleteGameLog();
+  const updateGame = useAdminUpdateGame();
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [homeScore, setHomeScore] = useState(game.homeScore?.toString() ?? "");
+  const [awayScore, setAwayScore] = useState(game.awayScore?.toString() ?? "");
+  const [scoreSaved, setScoreSaved] = useState(false);
 
   const sport = game.sport;
   const cols = statCols(sport);
+
+  const saveScore = async () => {
+    try {
+      await updateGame.mutateAsync({
+        gameId: game.id,
+        data: {
+          homeTeam: game.homeTeam,
+          awayTeam: game.awayTeam,
+          date: game.date,
+          homeScore: homeScore !== "" ? parseInt(homeScore, 10) : null,
+          awayScore: awayScore !== "" ? parseInt(awayScore, 10) : null,
+          isCompleted: game.isCompleted,
+        },
+      });
+      await qc.invalidateQueries({ queryKey: getAdminListGamesQueryKey() });
+      setScoreSaved(true);
+      setTimeout(() => setScoreSaved(false), 2000);
+      toast({ title: "Final score saved" });
+    } catch (err: unknown) {
+      toast({ title: "Error", description: err instanceof Error ? err.message : "Failed", variant: "destructive" });
+    }
+  };
 
   const handleDelete = async (logId: number, name: string) => {
     if (!confirm(`Delete log for ${name}?`)) return;
@@ -349,14 +375,43 @@ function BoxscoreModal({ game, onClose }: { game: Game; onClose: () => void }) {
             <h2 className="text-lg font-bold text-foreground">
               Boxscore — {game.homeTeam} vs {game.awayTeam}
             </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {game.date} · {game.sport}
-              {game.homeScore != null && ` · ${game.homeScore}–${game.awayScore}`}
-            </p>
+            <p className="text-xs text-muted-foreground mt-0.5">{game.date} · {game.sport}</p>
           </div>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
             <X className="w-5 h-5" />
           </button>
+        </div>
+
+        {/* Final Score Bar */}
+        <div className="px-5 py-3 border-b border-border bg-muted/10 shrink-0">
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Final Score</span>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-foreground font-medium w-40 truncate">{game.homeTeam}</span>
+              <Input
+                type="number"
+                value={homeScore}
+                onChange={e => setHomeScore(e.target.value)}
+                className="h-8 w-16 text-sm text-center px-1"
+                placeholder="—"
+              />
+            </div>
+            <span className="text-muted-foreground text-sm">–</span>
+            <div className="flex items-center gap-2">
+              <Input
+                type="number"
+                value={awayScore}
+                onChange={e => setAwayScore(e.target.value)}
+                className="h-8 w-16 text-sm text-center px-1"
+                placeholder="—"
+              />
+              <span className="text-sm text-foreground font-medium w-40 truncate">{game.awayTeam}</span>
+            </div>
+            <Button size="sm" onClick={saveScore} disabled={updateGame.isPending || (!homeScore && !awayScore)} className="h-8">
+              {updateGame.isPending ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : null}
+              {scoreSaved ? "Saved ✓" : "Save Score"}
+            </Button>
+          </div>
         </div>
 
         {/* Table */}
