@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and } from "drizzle-orm";
+import { eq, and, isNotNull } from "drizzle-orm";
 import { db, gamesTable } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -138,7 +138,7 @@ router.get("/standings/:sport", async (req, res): Promise<void> => {
   const games = await db
     .select()
     .from(gamesTable)
-    .where(and(eq(gamesTable.sport, sport.toUpperCase()), eq(gamesTable.isCompleted, true)))
+    .where(and(eq(gamesTable.sport, sport.toUpperCase()), isNotNull(gamesTable.homeScore), isNotNull(gamesTable.awayScore)))
     .orderBy(gamesTable.date);
 
   type TeamStats = {

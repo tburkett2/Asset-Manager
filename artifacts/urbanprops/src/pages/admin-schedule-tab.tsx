@@ -455,9 +455,6 @@ function AddGameModal({ onClose }: { onClose: () => void }) {
   const [completed,  setCompleted]  = useState(false);
   const [venue,      setVenue]      = useState("");
 
-  const bothScores = homeScore !== "" && awayScore !== "";
-  const effectiveCompleted = bothScores ? true : completed;
-
   const save = async () => {
     if (!date || !homeTeam || !awayTeam) {
       toast({ title: "Date, Home Team, and Away Team are required", variant: "destructive" });
@@ -472,8 +469,8 @@ function AddGameModal({ onClose }: { onClose: () => void }) {
           awayTeam,
           homeScore: homeScore !== "" ? parseInt(homeScore, 10) : null,
           awayScore: awayScore !== "" ? parseInt(awayScore, 10) : null,
-          status:    status || (bothScores ? "final" : null),
-          isCompleted: effectiveCompleted,
+          status:    status || null,
+          isCompleted: completed,
           venue:     venue || null,
         },
       });
@@ -535,11 +532,8 @@ function AddGameModal({ onClose }: { onClose: () => void }) {
           <Input value={venue} onChange={e => setVenue(e.target.value)} className="h-8 text-sm" placeholder="Arena or stadium name" />
         </div>
         <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
-          <input type="checkbox" checked={effectiveCompleted} onChange={e => setCompleted(e.target.checked)} disabled={bothScores} className="w-4 h-4 accent-primary" />
-          <span className="text-foreground">
-            Mark as completed
-            {bothScores && <span className="text-muted-foreground ml-1 text-xs">(auto — scores entered)</span>}
-          </span>
+          <input type="checkbox" checked={completed} onChange={e => setCompleted(e.target.checked)} className="w-4 h-4 accent-primary" />
+          <span className="text-foreground">Box score complete</span>
         </label>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
