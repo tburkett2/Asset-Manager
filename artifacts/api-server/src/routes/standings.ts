@@ -163,7 +163,7 @@ router.get("/standings/:sport", async (req, res): Promise<void> => {
   };
 
   // Conference/All-Star placeholder entries — skip them
-  const SKIP_TEAMS = new Set(["AFC", "NFC", "AL", "NL", "American League", "National League"]);
+  const SKIP_TEAMS = new Set(["AFC", "NFC", "AL", "NL", "American League", "National League", "TBD", "tbd", "TBA", "tba"]);
 
   for (const g of games) {
     if (SKIP_TEAMS.has(g.homeTeam) || SKIP_TEAMS.has(g.awayTeam)) continue;
