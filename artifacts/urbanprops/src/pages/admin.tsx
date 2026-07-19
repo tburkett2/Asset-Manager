@@ -11,7 +11,7 @@ import {
   useAdminGetDuplicatePlayers, useAdminMergePlayers,
   useAdminEspnRosterPreview, useAdminEspnRosterCommit,
   useAdminImportLivePlayers, useAdminImportLiveSchedule, useAdminImportLiveBoxScores, useAdminImportAll,
-  useUpsertGamePlayerLog,
+  useUpsertGamePlayerLog, useGetPlayerGameLogs,
   type AiSeedPreviewData, type AiSeedTeam, type AiSeedPlayer, type AiSeedGame,
   type DuplicatePlayerGroup,
   type EspnRosterPreviewData, type EspnRosterEntry, type EspnRosterDeactivateEntry,
@@ -115,14 +115,38 @@ function PlayerGameLogForm({ player, onClose }: { player: { id: number; name: st
   const { toast } = useToast();
   const cols = statCols(player.sport);
   const { data: games = [] } = useAdminListGames({ sport: player.sport, limit: 200 }, { query: { enabled: true } } as any);
+  const { data: existingLogs = [] } = useGetPlayerGameLogs(player.id);
   const upsert = useUpsertGamePlayerLog();
 
+  const existingByGameId = React.useMemo(() => {
+    const map: Record<number, typeof existingLogs[0]> = {};
+    for (const log of existingLogs as any[]) map[log.gameId] = log;
+    return map;
+  }, [existingLogs]);
+
+  const emptyVals = () => {
+    const r: Record<string, string> = {};
+    for (const c of cols) r[c.key] = "";
+    return r;
+  };
+
   const [gameId, setGameId] = useState("");
-  const [vals, setVals] = useState<Record<string, string>>(() => {
-    const init: Record<string, string> = {};
-    for (const c of cols) init[c.key] = "";
-    return init;
-  });
+  const [vals, setVals] = useState<Record<string, string>>(emptyVals);
+
+  const handleGameChange = (gid: string) => {
+    setGameId(gid);
+    const existing = existingByGameId[parseInt(gid, 10)];
+    if (existing) {
+      const populated: Record<string, string> = {};
+      for (const c of cols) {
+        const v = (existing as any)[c.key];
+        populated[c.key] = v != null ? String(v) : "";
+      }
+      setVals(populated);
+    } else {
+      setVals(emptyVals());
+    }
+  };
 
   const submit = async () => {
     const gid = parseInt(gameId, 10);
@@ -131,31 +155,42 @@ function PlayerGameLogForm({ player, onClose }: { player: { id: number; name: st
     for (const c of cols) data[c.key] = num(vals[c.key]);
     try {
       await upsert.mutateAsync({ gameId: gid, data: data as any });
-      toast({ title: `Log saved for ${player.name}` });
+      const isUpdate = !!existingByGameId[gid];
+      toast({ title: isUpdate ? `Log updated for ${player.name}` : `Log saved for ${player.name}` });
       setGameId("");
-      setVals(() => { const r: Record<string, string> = {}; for (const c of cols) r[c.key] = ""; return r; });
+      setVals(emptyVals());
       onClose();
     } catch (err: unknown) {
       toast({ title: "Error", description: err instanceof Error ? err.message : "Failed", variant: "destructive" });
     }
   };
 
+  const selectedGameHasLog = gameId ? !!existingByGameId[parseInt(gameId, 10)] : false;
+
   return (
     <div className="px-3 pb-3 space-y-2 border-t border-border bg-muted/10 pt-2">
-      <p className="text-xs font-medium text-muted-foreground">Add game log for {player.name}</p>
+      <p className="text-xs font-medium text-muted-foreground">
+        {selectedGameHasLog ? `Editing existing log for ${player.name}` : `Add game log for ${player.name}`}
+      </p>
       <div className="flex flex-wrap gap-2 items-end">
         <div className="space-y-1">
           <label className="text-xs text-muted-foreground">Game</label>
-          <Select value={gameId} onValueChange={setGameId}>
-            <SelectTrigger className="h-8 text-xs w-56">
+          <Select value={gameId} onValueChange={handleGameChange}>
+            <SelectTrigger className="h-8 text-xs w-64">
               <SelectValue placeholder="Select game…" />
             </SelectTrigger>
             <SelectContent className="max-h-60">
-              {(games as any[]).map((g: any) => (
-                <SelectItem key={g.id} value={String(g.id)}>
-                  {g.date} — {g.awayTeam} @ {g.homeTeam}
-                </SelectItem>
-              ))}
+              {(games as any[]).map((g: any) => {
+                const hasLog = !!existingByGameId[g.id];
+                return (
+                  <SelectItem key={g.id} value={String(g.id)}>
+                    <span className="flex items-center gap-1.5">
+                      {hasLog && <span className="text-green-400 font-bold">✓</span>}
+                      {g.date} — {g.awayTeam} @ {g.homeTeam}
+                    </span>
+                  </SelectItem>
+                );
+              })}
             </SelectContent>
           </Select>
         </div>
@@ -173,7 +208,7 @@ function PlayerGameLogForm({ player, onClose }: { player: { id: number; name: st
         ))}
         <Button size="sm" onClick={submit} disabled={upsert.isPending || !gameId} className="h-8 self-end">
           {upsert.isPending ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Plus className="w-3 h-3 mr-1" />}
-          Save
+          {selectedGameHasLog ? "Update" : "Save"}
         </Button>
         <Button size="sm" variant="ghost" onClick={onClose} className="h-8 self-end">Cancel</Button>
       </div>
