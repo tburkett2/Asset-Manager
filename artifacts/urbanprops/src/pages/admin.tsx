@@ -185,7 +185,7 @@ function PlayerGameLogForm({ player, onClose }: { player: { id: number; name: st
 function PlayersTab() {
   const { toast } = useToast();
   const qc = useQueryClient();
-  const { data: players = [], isLoading } = useListPlayers({});
+  const { data: players = [], isLoading } = useListPlayers({ limit: 2000 });
   const { mutateAsync: createPlayer, isPending: creating } = useAdminCreatePlayer();
   const { mutateAsync: deletePlayer } = useAdminDeletePlayer();
   const { mutateAsync: updatePlayer, isPending: saving } = useAdminUpdatePlayer();
