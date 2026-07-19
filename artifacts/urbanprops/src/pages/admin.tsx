@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   useAdminListUsers, useAdminUpdateUserTier,
   useAdminListLeagues, useAdminCreateLeague, useAdminDeleteLeague,
@@ -185,7 +185,6 @@ function PlayerGameLogForm({ player, onClose }: { player: { id: number; name: st
 function PlayersTab() {
   const { toast } = useToast();
   const qc = useQueryClient();
-  const { data: players = [], isLoading } = useListPlayers({ limit: 2000 });
   const { mutateAsync: createPlayer, isPending: creating } = useAdminCreatePlayer();
   const { mutateAsync: deletePlayer } = useAdminDeletePlayer();
   const { mutateAsync: updatePlayer, isPending: saving } = useAdminUpdatePlayer();
@@ -197,12 +196,20 @@ function PlayersTab() {
   const [logPlayerId, setLogPlayerId] = useState<number | null>(null);
   const [filterSport, setFilterSport] = useState("ALL");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
 
-  const filtered = (players as any[]).filter((p: any) => {
-    if (filterSport !== "ALL" && p.sport !== filterSport) return false;
-    if (search && !p.name.toLowerCase().includes(search.toLowerCase())) return false;
-    return true;
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const { data: players = [], isLoading } = useListPlayers({
+    search: debouncedSearch || undefined,
+    sport: filterSport !== "ALL" ? filterSport : undefined,
+    limit: 500,
   });
+
+  const filtered = players as any[];
 
   const handleCreate = async () => {
     if (!form.name || !form.team || !form.position) { toast({ title: "Fill all fields", variant: "destructive" }); return; }
