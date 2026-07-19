@@ -135,6 +135,7 @@ router.post("/admin/games", requireAdmin, async (req, res): Promise<void> => {
   const parsed = AdminCreateGameBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
   const { sport, date, homeTeam, awayTeam, homeScore, awayScore, isCompleted, status, venue, startTime } = parsed.data;
+  const bothScores = homeScore != null && awayScore != null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [created] = await db.insert(gamesTable).values({
     sport: sport.toUpperCase(),
@@ -143,8 +144,8 @@ router.post("/admin/games", requireAdmin, async (req, res): Promise<void> => {
     awayTeam,
     homeScore:   homeScore   ?? null,
     awayScore:   awayScore   ?? null,
-    isCompleted: isCompleted ?? false,
-    status:      status      ?? null,
+    isCompleted: bothScores ? true : (isCompleted ?? false),
+    status:      bothScores && !status ? "final" : (status ?? null),
     venue:       venue       ?? null,
     startTime:   startTime   ?? null,
   } as any).returning();
@@ -157,10 +158,16 @@ router.patch("/admin/games/:gameId", requireAdmin, async (req, res): Promise<voi
   if (isNaN(gameId)) { res.status(400).json({ error: "Invalid gameId" }); return; }
   const parsed = AdminUpdateGameBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+  const updateData = { ...parsed.data } as Record<string, unknown>;
+  const bothScores = updateData["homeScore"] != null && updateData["awayScore"] != null;
+  if (bothScores) {
+    updateData["isCompleted"] = true;
+    if (!updateData["status"]) updateData["status"] = "final";
+  }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [updated] = await db
     .update(gamesTable)
-    .set(parsed.data as any)
+    .set(updateData as any)
     .where(eq(gamesTable.id, gameId))
     .returning();
   if (!updated) { res.status(404).json({ error: "Game not found" }); return; }
