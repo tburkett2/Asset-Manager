@@ -3376,6 +3376,14 @@ components:
           type: ["number", "null"]
         inningsPitched:
           type: ["number", "null"]
+        offensiveRebounds:
+          type: ["number", "null"]
+        defensiveRebounds:
+          type: ["number", "null"]
+        personalFouls:
+          type: ["number", "null"]
+        plusMinus:
+          type: ["number", "null"]
 
     PlayerLogUpsertResult:
       type: object

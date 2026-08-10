@@ -366,7 +366,11 @@ export const UpsertGamePlayerLogBody = zod.object({
   "rbi": zod.number().nullish(),
   "strikeoutsAsPitcher": zod.number().nullish(),
   "atBats": zod.number().nullish(),
-  "inningsPitched": zod.number().nullish()
+  "inningsPitched": zod.number().nullish(),
+  "offensiveRebounds": zod.number().nullish(),
+  "defensiveRebounds": zod.number().nullish(),
+  "personalFouls": zod.number().nullish(),
+  "plusMinus": zod.number().nullish()
 })
 
 export const UpsertGamePlayerLogResponse = zod.object({

@@ -1125,6 +1125,14 @@ export interface PlayerLogUpsertInput {
   atBats?: number | null;
   /** @nullable */
   inningsPitched?: number | null;
+  /** @nullable */
+  offensiveRebounds?: number | null;
+  /** @nullable */
+  defensiveRebounds?: number | null;
+  /** @nullable */
+  personalFouls?: number | null;
+  /** @nullable */
+  plusMinus?: number | null;
 }
 
 export interface PlayerLogUpsertResult {
