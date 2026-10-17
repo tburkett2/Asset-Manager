@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { trackEvent } from "@/lib/analytics";
 import { usePredictTeamMatchup } from "@workspace/api-client-react";
 import { useMyRole } from "@/hooks/useMyRole";
 import { TierGate } from "@/components/tier-gate";
@@ -62,6 +63,7 @@ export default function TeamMatchup() {
     try {
       const data = await predict({ data: { sport, homeTeam: homeTeam.trim(), awayTeam: awayTeam.trim() } });
       setResult(data);
+      trackEvent("matchup_prediction_completed", { sport, matchup_type: "team" });
     } catch (e: any) {
       toast({ title: "Prediction failed", description: e?.message, variant: "destructive" });
     }

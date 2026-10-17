@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { trackEvent } from "@/lib/analytics";
 import { useListPlayers, useListPlayerTeams } from "@workspace/api-client-react";
 import { Link } from "wouter";
 import { Users, Search, ChevronUp, ChevronDown, ChevronsUpDown } from "lucide-react";
@@ -70,6 +71,7 @@ export default function Players() {
   });
 
   function handleSportChange(value: string) {
+    if (value !== sport) trackEvent("players_filter_changed", { filter: "sport", sport: value });
     setSport(value);
     setTeam("ALL");
   }
@@ -124,7 +126,10 @@ export default function Players() {
         </Select>
         <Select
           value={team}
-          onValueChange={setTeam}
+          onValueChange={(value) => {
+            if (value !== team) trackEvent("players_filter_changed", { filter: "team", sport, has_team_filter: value !== "ALL" });
+            setTeam(value);
+          }}
           disabled={teams.length === 0}
         >
           <SelectTrigger className="w-48 bg-card border-border">
@@ -196,7 +201,7 @@ export default function Players() {
                     className="border-b border-border/50 hover:bg-muted/20 transition-colors group"
                   >
                     <td className="px-4 py-3">
-                      <Link href={`/players/${player.id}`} className="font-medium text-white group-hover:text-primary transition-colors">
+                      <Link href={`/players/${player.id}`} onClick={() => trackEvent("player_profile_opened", { sport: player.sport, source: "players" })} className="font-medium text-white group-hover:text-primary transition-colors">
                         #{player.jerseyNumber && <span className="text-muted-foreground text-xs mr-1">{player.jerseyNumber}</span>}
                         {player.name}
                       </Link>

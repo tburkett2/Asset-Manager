@@ -1,3 +1,4 @@
+- [Analytics privacy](analytics-privacy.md) — measure feature usage without search text, prediction notes, account identifiers, or individual betting data.
 - [Orval codegen collision rule](orval-collision-rule.md) — endpoints with BOTH path params AND query params cause TS2308 name collisions; fix by making all params path-only.
 - [Admin route param access](admin-route-params.md) — Express 5 route params must use `req.params["id"] as string` not `req.params.id` to avoid TS2345 string|string[] errors.
 - [Orval inline request body collision](orval-inline-body.md) — inline request body schemas generate `{OperationId}Body` in BOTH api.ts and types/, causing TS2308; fix: use a named $ref schema with a non-operationId-derived name.

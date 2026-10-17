@@ -1,4 +1,5 @@
 import { useRoute } from "wouter";
+import { trackEvent } from "@/lib/analytics";
 import {
   useGetPlayer,
   useGetPlayerGameLogs,
@@ -202,12 +203,18 @@ export default function PlayerDetail() {
 
   const { mutate: savePlayer, isPending: saving } = useSavePlayer({
     mutation: {
-      onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetSavedPlayersQueryKey() }),
+      onSuccess: () => {
+        trackEvent("watchlist_changed", { action: "saved", source: "player_detail" });
+        return queryClient.invalidateQueries({ queryKey: getGetSavedPlayersQueryKey() });
+      },
     },
   });
   const { mutate: removePlayer, isPending: removing } = useRemoveSavedPlayer({
     mutation: {
-      onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetSavedPlayersQueryKey() }),
+      onSuccess: () => {
+        trackEvent("watchlist_changed", { action: "removed", source: "player_detail" });
+        return queryClient.invalidateQueries({ queryKey: getGetSavedPlayersQueryKey() });
+      },
     },
   });
 

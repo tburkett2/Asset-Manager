@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { trackEvent } from "@/lib/analytics";
 import { useBuildParlay } from "@workspace/api-client-react";
 import { useListPlayers } from "@workspace/api-client-react";
 import { useMyRole } from "@/hooks/useMyRole";
@@ -80,6 +81,7 @@ export default function ParlayBuilder() {
         },
       });
       setResult(data);
+      trackEvent("parlay_analysis_completed", { leg_count: validLegs.length });
     } catch (e: any) {
       toast({ title: "Analysis failed", description: e?.message, variant: "destructive" });
     }

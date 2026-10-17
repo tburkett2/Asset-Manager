@@ -1,5 +1,6 @@
 import { useGetSavedPlayers, useRemoveSavedPlayer } from "@workspace/api-client-react";
 import { Link } from "wouter";
+import { trackEvent } from "@/lib/analytics";
 import { Bookmark, BookmarkX, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ export default function Saved() {
   const { mutate: removeSaved, isPending: removing } = useRemoveSavedPlayer({
     mutation: {
       onSuccess: () => {
+        trackEvent("watchlist_changed", { action: "removed", source: "saved_players" });
         queryClient.invalidateQueries({ queryKey: getGetSavedPlayersQueryKey() });
       },
     },

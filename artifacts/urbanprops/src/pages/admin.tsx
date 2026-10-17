@@ -1,3 +1,4 @@
+import { trackEvent } from "@/lib/analytics";
 import React, { useState, useEffect } from "react";
 import {
   useAdminListUsers, useAdminUpdateUserTier,
@@ -155,6 +156,7 @@ function PlayerGameLogForm({ player, onClose }: { player: { id: number; name: st
     for (const c of cols) data[c.key] = num(vals[c.key]);
     try {
       await upsert.mutateAsync({ gameId: gid, data: data as any });
+      trackEvent("box_score_log_saved", { sport: player.sport, action: "upserted", source: "admin_players" });
       const isUpdate = !!existingByGameId[gid];
       toast({ title: isUpdate ? `Log updated for ${player.name}` : `Log saved for ${player.name}` });
       setGameId("");

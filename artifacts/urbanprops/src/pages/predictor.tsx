@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { trackEvent } from "@/lib/analytics";
 import { usePredictMatchup } from "@workspace/api-client-react";
 import { useListPlayers } from "@workspace/api-client-react";
 import { useMyRole } from "@/hooks/useMyRole";
@@ -40,6 +41,7 @@ export default function MatchupPredictor() {
         },
       });
       setResult(data);
+      trackEvent("matchup_prediction_completed", { sport, matchup_type: "player" });
     } catch (e: any) {
       toast({ title: "Prediction failed", description: e?.message, variant: "destructive" });
     }

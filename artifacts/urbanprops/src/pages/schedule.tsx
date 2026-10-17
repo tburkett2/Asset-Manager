@@ -1,3 +1,4 @@
+import { trackEvent } from "@/lib/analytics";
 import { useState, useEffect } from "react";
 import {
   useListGames,
@@ -380,6 +381,7 @@ function PlayerStatsModal({ game, open, onClose }: {
 
     try {
       await mutation.mutateAsync({ gameId: game.id, data: { playerId, ...statData } });
+      trackEvent("box_score_log_saved", { sport: game.sport, action: "upserted", source: "schedule" });
       await queryClient.invalidateQueries({ queryKey: getGetGameBoxScoreQueryKey(game.id) });
 
       const playerName = eligible?.find((p) => String(p.id) === selectedPlayerId)?.name ?? "Player";

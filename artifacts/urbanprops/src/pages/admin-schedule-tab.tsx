@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { trackEvent } from "@/lib/analytics";
 import {
   useAdminListGames, useAdminUpdateGame, useAdminDeleteGame,
   useAdminGetGameLogs, useAdminUpdateGameLog, useAdminDeleteGameLog,
@@ -191,6 +192,7 @@ function EditLogRow({
       const data: Record<string, number | null> = {};
       for (const c of cols) data[c.key] = num(vals[c.key]);
       await update.mutateAsync({ logId: log.id, data: data as any });
+      trackEvent("box_score_log_saved", { sport, action: "edited", source: "admin_schedule" });
       toast({ title: "Log updated" });
       await qc.invalidateQueries({ queryKey: getAdminGetGameLogsQueryKey(log.gameId) });
       onDone();
@@ -254,6 +256,7 @@ function AddPlayerLogForm({ game, onAdded }: { game: Game; onAdded: () => void }
     for (const c of cols) data[c.key] = num(vals[c.key]);
     try {
       await upsert.mutateAsync({ gameId: game.id, data: data as any });
+      trackEvent("box_score_log_saved", { sport: game.sport, action: "upserted", source: "admin_schedule" });
       toast({ title: "Player log saved" });
       await qc.invalidateQueries({ queryKey: getAdminGetGameLogsQueryKey(game.id) });
       setPlayerId("");
