@@ -3,6 +3,11 @@ import { sql, eq, and, gte, desc, asc, inArray, isNull } from "drizzle-orm";
 import { recalcPlayerProps, autoCreatePropLines } from "./recalc";
 import { resolveWnbaTeamName } from "./wnbaTeams";
 import { espnMetadata, officialBasketballMetadata, mlbMetadata, nflverseMetadata, seasonYear } from "./gameSeasonMetadata";
+import { saveImportedBoxScores } from "./boxScoreStore";
+import { importBasketballBoxScores } from "./basketballImport";
+
+export const importNbaBoxScores = (fromDate?: string, limit = 10) => importBasketballBoxScores("NBA", fromDate, limit);
+export const importWnbaBoxScores = (fromDate?: string, limit = 10) => importBasketballBoxScores("WNBA", fromDate, limit);
 
 export interface SportImportResult {
   sport: string;
@@ -872,17 +877,7 @@ export async function importAll(): Promise<{
 // ─── Boxscore helpers ─────────────────────────────────────────────────────────
 
 async function upsertGameLogs(rows: any[]): Promise<number> {
-  if (!rows.length) return 0;
-  const gameIds = [...new Set(rows.map(r => r.gameId as number))];
-  await db.delete(playerGameLogsTable).where(inArray(playerGameLogsTable.gameId, gameIds));
-  const BATCH = 100;
-  let count = 0;
-  for (let i = 0; i < rows.length; i += BATCH) {
-    const batch = rows.slice(i, i + BATCH);
-    await db.insert(playerGameLogsTable).values(batch);
-    count += batch.length;
-  }
-  return count;
+  return (await saveImportedBoxScores(rows)).synced;
 }
 
 async function recalcAfterImport(logs: any[]): Promise<void> {
@@ -930,7 +925,7 @@ export async function importMlbBoxScores(fromDate?: string, gameLimit = 10): Pro
     const games = await db.select().from(gamesTable)
       .where(and(
         eq(gamesTable.sport, "MLB"),
-        eq(gamesTable.isCompleted, true),
+        eq(gamesTable.status, "final"),
         fromDate ? gte(gamesTable.date, fromDate) : undefined,
       ))
       .orderBy(desc(gamesTable.date))
@@ -984,9 +979,9 @@ export async function importMlbBoxScores(fromDate?: string, gameLimit = 10): Pro
       } catch { errors++; }
     }
 
-    const synced = await upsertGameLogs(allLogs);
+    const result = await saveImportedBoxScores(allLogs);
     await recalcAfterImport(allLogs);
-    return { sport: "MLB", type: "boxscores", synced, errors };
+    return { sport: "MLB", type: "boxscores", synced: result.synced, errors: errors + result.rejected, message: result.message };
   } catch (e: any) {
     return { sport: "MLB", type: "boxscores", synced: 0, errors: errors + 1, message: e.message };
   }
@@ -1008,7 +1003,7 @@ const NBA_CDN_HEADERS = {
   "Accept":     "application/json, */*",
 };
 
-export async function importNbaBoxScores(fromDate?: string, gameLimit = 10): Promise<SportImportResult> {
+async function legacyNbaBoxScores(fromDate?: string, gameLimit = 10): Promise<SportImportResult> {
   let errors = 0;
   const limit = Math.min(gameLimit, 1000);
   try {
@@ -1157,7 +1152,7 @@ export async function importNbaBoxScores(fromDate?: string, gameLimit = 10): Pro
 //   wnba-{espnEventId}    — from ESPN WNBA scoreboard fallback
 // Each format is dispatched to its matching box score endpoint.
 
-export async function importWnbaBoxScores(fromDate?: string, gameLimit = 10): Promise<SportImportResult> {
+async function legacyWnbaBoxScores(fromDate?: string, gameLimit = 10): Promise<SportImportResult> {
   let errors = 0;
   const limit = Math.min(gameLimit, 1000);
   try {
@@ -1295,7 +1290,7 @@ export async function importNflBoxScores(fromDate?: string, gameLimit = 10): Pro
     const games = await db.select().from(gamesTable)
       .where(and(
         eq(gamesTable.sport, "NFL"),
-        eq(gamesTable.isCompleted, true),
+        eq(gamesTable.status, "final"),
         fromDate ? gte(gamesTable.date, fromDate) : undefined,
       ))
       .orderBy(desc(gamesTable.date))
@@ -1376,9 +1371,9 @@ export async function importNflBoxScores(fromDate?: string, gameLimit = 10): Pro
       } catch { errors++; }
     }
 
-    const synced = await upsertGameLogs(allLogs);
+    const result = await saveImportedBoxScores(allLogs);
     await recalcAfterImport(allLogs);
-    return { sport: "NFL", type: "boxscores", synced, errors };
+    return { sport: "NFL", type: "boxscores", synced: result.synced, errors: errors + result.rejected, message: result.message };
   } catch (e: any) {
     return { sport: "NFL", type: "boxscores", synced: 0, errors: errors + 1, message: e.message };
   }

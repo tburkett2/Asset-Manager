@@ -550,7 +550,7 @@ type Sport = typeof SPORTS[number];
 
 function ResultBadge({ result }: { result: LiveImportResult }) {
   return (
-    <div className="flex items-center justify-between py-2 px-3 bg-background/50 rounded-lg border border-border/50">
+    <div className="flex flex-wrap items-center justify-between gap-2 py-2 px-3 bg-background/50 rounded-lg border border-border/50">
       <div className="flex items-center gap-2">
         <span className="text-xs font-semibold text-foreground w-12">{result.sport}</span>
         <Badge variant="outline" className="text-xs capitalize">{result.type}</Badge>
@@ -559,7 +559,10 @@ function ResultBadge({ result }: { result: LiveImportResult }) {
         <span className="text-emerald-400">{result.synced} synced</span>
         {result.errors > 0 && <span className="text-red-400">{result.errors} errors</span>}
         {result.message && (
-          <span className="text-muted-foreground truncate max-w-48" title={result.message}>⚠ {result.message}</span>
+          <details className="text-muted-foreground max-w-lg">
+            <summary className="cursor-pointer">Import details</summary>
+            <p className="whitespace-pre-wrap break-words mt-2">{result.message}</p>
+          </details>
         )}
       </div>
     </div>
@@ -783,6 +786,11 @@ function LiveImportTab() {
       </div>
 
       {/* Results */}
+      <p className="text-xs text-muted-foreground">
+        Basketball imports include shooting attempts, offensive/defensive rebounds, fouls, and +/−.
+        Incomplete games are rejected without replacing saved records. Existing values and manual corrections are protected.
+        Recent NBA/WNBA finals are rechecked every two hours while the server is running.
+      </p>
       {results.length > 0 && (
         <div className="bg-card border border-border rounded-xl p-4 space-y-2">
           <h4 className="text-sm font-semibold text-foreground">Last Run Results</h4>

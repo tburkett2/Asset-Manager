@@ -2,6 +2,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { startCronJobs } from "./lib/cron";
 import { normalizePlayerTeams } from "./lib/migrations";
+import { ensureBoxScoreImportSchema } from "./lib/boxScoreStore";
 
 const rawPort = process.env["PORT"];
 
@@ -17,7 +18,7 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-app.listen(port, (err) => {
+ensureBoxScoreImportSchema().then(() => app.listen(port, (err) => {
   if (err) {
     logger.error({ err }, "Error listening on port");
     process.exit(1);
@@ -26,4 +27,7 @@ app.listen(port, (err) => {
   logger.info({ port }, "Server listening");
   normalizePlayerTeams().catch(() => {});
   startCronJobs();
+})).catch(err => {
+  logger.error({ err }, "Box score schema setup failed");
+  process.exit(1);
 });
