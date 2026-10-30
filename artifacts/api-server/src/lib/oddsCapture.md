@@ -1,0 +1,50 @@
+# Pre-game capture operations
+
+The five-minute cron and startup/admin refreshes share the same scheduler.
+The scheduler discovers all four sports through the provider's quota-free
+`/events` endpoint at most once per five minutes (four requests per discovery).
+It does not assume season dates or truncate a sport's slate.
+
+## Capture policy
+
+- Rolling 24-hour lookahead, independent of UTC midnight.
+- Attempt every six hours initially, hourly within six hours of start, and
+  every 15 minutes in the final hour. Empty/error responses remain retryable.
+- Due events across all sports are ordered by fewest previous attempts, then
+  earliest start. Budget-deferred events retain their place.
+- Limits in `oddsCapturePolicy.ts`: 48 credits per invocation, 200 per rolling
+  24 hours, 5,000 per rolling 30 days, and a 25-credit provider reserve.
+- Early attempts may use at most 100 credits per rolling 24 hours; the rest is
+  available for final-hour requests. This does not guarantee coverage when
+  provider quota is exhausted or the slate exceeds the available budget.
+- US-region requests reserve one credit per requested market before dispatch.
+  Empty responses, failures and timeouts conservatively retain that charge.
+- Provider remaining-quota headers are honored; HTTP 429/401/403 suspend
+  requests for at least 15 minutes, or longer when Retry-After requires it.
+  Free discovery can refresh remaining-quota information after backoff.
+
+## Persistence and safety
+
+`odds_capture_state` is a Drizzle-managed singleton checkpoint with attempts,
+discovered events, credit reservations and provider backoff. Run the normal
+database schema push before starting the updated server; the post-merge setup
+already includes it. A PostgreSQL session advisory lock serializes cron,
+startup, manual requests and other instances sharing this database. Do not
+delete the checkpoint to retry a refresh: that would discard quota accounting.
+
+HTTP calls time out after 15 seconds. Started events are rejected both before
+dispatch and after receipt. The archive additionally validates the provider's
+event identity and start time, using the actual receipt timestamp. Neither
+missing quotes nor capture timestamps are invented.
+
+## Observability
+
+Structured server logs include `triggeredBy`, `sport`, `eventId`, and `reason`
+for per-event skips, plus a completion summary with reason counts, reserved
+credits and reported remaining quota. Reasons distinguish not-due, invalid or
+started events, horizon exclusions, early-budget reservation, tick/day/month
+budgets, provider reserve/backoff, discovery failures, HTTP/request failures,
+processing failures and no eligible quotes. Credentials and provider URLs are
+never logged.
+
+Tests: `pnpm --filter @workspace/api-server test:odds`.

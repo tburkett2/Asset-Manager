@@ -3,19 +3,19 @@ import { refreshAllOdds } from "./oddsService";
 import { logger } from "./logger";
 
 export function startCronJobs() {
-  // Refresh odds every 12 hours
-  cron.schedule("0 */12 * * *", async () => {
-    logger.info("Cron: starting odds refresh");
-    const total = await refreshAllOdds("cron");
-    logger.info({ total }, "Cron: odds refresh complete");
-  });
+  const refresh = async (triggeredBy: string) => {
+    try {
+      const total = await refreshAllOdds(triggeredBy);
+      logger.info({ total, triggeredBy }, "Scheduled odds refresh complete");
+    } catch {
+      logger.error({ triggeredBy, reason: "scheduler_failed" }, "Odds refresh failed; will retry next tick");
+    }
+  };
+  // Discovery is cheap; the shared scheduler chooses due events within budget.
+  cron.schedule("*/5 * * * *", () => refresh("cron"));
 
   // Run once shortly after startup to populate fresh data
-  setTimeout(async () => {
-    logger.info("Startup: starting initial odds refresh");
-    const total = await refreshAllOdds("startup");
-    logger.info({ total }, "Startup: initial odds refresh complete");
-  }, 10000);
+  setTimeout(() => void refresh("startup"), 10000);
 
-  logger.info("Cron jobs started (odds refresh every 12h)");
+  logger.info("Cron jobs started (quota-aware odds capture every 5 minutes)");
 }

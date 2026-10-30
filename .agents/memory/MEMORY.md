@@ -11,3 +11,4 @@
 - [Vite HMR after Orval codegen](vite-hmr-codegen.md) — Orval's clean-and-replace of generated files breaks Vite HMR mid-session. Restart the urbanprops workflow after any codegen run.
 - [upsertGames dual unique constraint](upsert-games-constraints.md) — games table has TWO unique indexes: external_id AND (sport, date, home_team, away_team). ON CONFLICT on just one will error if the other fires; use batch→per-row→UPDATE fallback pattern.
 - [TheSportsDB free tier 5-event limit](sportsdb-free-tier.md) — TheSportsDB API key "3" hard-limits to 5 events per season query. Only usable for token schedule data; prefer MLB statsapi or ESPN WNBA scoreboard for full schedules.
+- [Odds capture quota policy](odds-capture-budget.md) — reserve budget for late props; shared persistent reservations protect quota through retries and restarts.
