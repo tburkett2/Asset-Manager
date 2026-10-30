@@ -2,7 +2,8 @@ import { Router, type IRouter } from "express";
 import { eq, and, desc, ilike, sql } from "drizzle-orm";
 import { db, oddsCacheTable, propLinesTable, playersTable } from "@workspace/db";
 import { requireAdmin, requirePremium } from "../lib/roleAuth";
-import { ListOddsQueryParams } from "@workspace/api-zod";
+import { ListOddsQueryParams, GetOddsCaptureHealthResponse } from "@workspace/api-zod";
+import { getCaptureHealth } from "../lib/oddsCaptureHealth";
 import { refreshAllOdds } from "../lib/oddsService";
 
 const router: IRouter = Router();
@@ -102,6 +103,11 @@ router.get("/odds", requirePremium, async (req, res): Promise<void> => {
   );
 
   res.json(enriched);
+});
+
+router.get("/odds/capture-health", requireAdmin, async (_req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json(GetOddsCaptureHealthResponse.parse(await getCaptureHealth()));
 });
 
 router.post("/odds/refresh", requireAdmin, async (_req, res): Promise<void> => {

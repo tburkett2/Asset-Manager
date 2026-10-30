@@ -758,6 +758,45 @@ export const ListOddsResponse = zod.array(ListOddsResponseItem)
 
 
 /**
+ * @summary Recent capture runs and current quota (admin only)
+ */
+export const GetOddsCaptureHealthResponse = zod.object({
+  "checkedAt": zod.string(),
+  "runs": zod.array(zod.object({
+  "startedAt": zod.string(),
+  "finishedAt": zod.string(),
+  "triggeredBy": zod.string(),
+  "sport": zod.string().nullable(),
+  "recordsFetched": zod.number(),
+  "tickCredits": zod.number(),
+  "omittedEvents": zod.number(),
+  "reasons": zod.record(zod.string(), zod.number()),
+  "skippedEvents": zod.array(zod.object({
+  "sport": zod.string(),
+  "eventId": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "commenceTime": zod.string(),
+  "reason": zod.string()
+}))
+})),
+  "budget": zod.object({
+  "available": zod.boolean(),
+  "dailyCredits": zod.number(),
+  "monthlyCredits": zod.number(),
+  "earlyCredits": zod.number(),
+  "providerRemaining": zod.number().nullable(),
+  "blockedUntil": zod.string().nullable(),
+  "dailyLimit": zod.number(),
+  "monthlyLimit": zod.number(),
+  "earlyLimit": zod.number(),
+  "tickLimit": zod.number(),
+  "providerReserve": zod.number()
+})
+})
+
+
+/**
  * @summary Manually trigger odds refresh (admin)
  */
 export const RefreshOddsResponse = zod.object({

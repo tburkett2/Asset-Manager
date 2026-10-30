@@ -506,6 +506,22 @@ paths:
                 items:
                   $ref: "#/components/schemas/OddsEntry"
 
+  /odds/capture-health:
+    get:
+      operationId: getOddsCaptureHealth
+      tags: [odds]
+      summary: Recent capture runs and current quota (admin only)
+      responses:
+        "200":
+          description: Bounded capture history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaptureHealth"
+        "401":
+          description: Authentication required
+        "403":
+          description: Admin required
   /odds/refresh:
     post:
       operationId: refreshOdds
@@ -1680,6 +1696,60 @@ paths:
 
 components:
   schemas:
+    CaptureHealth:
+      type: object
+      required: [runs, budget, checkedAt]
+      properties:
+        checkedAt: { type: string }
+        runs:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaptureRun"
+        budget:
+          $ref: "#/components/schemas/CaptureBudget"
+    CaptureBudget:
+      type: object
+      required: [available, dailyCredits, monthlyCredits, earlyCredits, providerRemaining, blockedUntil, dailyLimit, monthlyLimit, earlyLimit, tickLimit, providerReserve]
+      properties:
+        available: { type: boolean }
+        dailyCredits: { type: number }
+        monthlyCredits: { type: number }
+        earlyCredits: { type: number }
+        providerRemaining: { type: number, nullable: true }
+        blockedUntil: { type: string, nullable: true }
+        dailyLimit: { type: number }
+        monthlyLimit: { type: number }
+        earlyLimit: { type: number }
+        tickLimit: { type: number }
+        providerReserve: { type: number }
+    CaptureRun:
+      type: object
+      required: [startedAt, finishedAt, triggeredBy, sport, recordsFetched, tickCredits, reasons, skippedEvents, omittedEvents]
+      properties:
+        startedAt: { type: string }
+        finishedAt: { type: string }
+        triggeredBy: { type: string }
+        sport: { type: string, nullable: true }
+        recordsFetched: { type: number }
+        tickCredits: { type: number }
+        omittedEvents: { type: number }
+        reasons:
+          type: object
+          additionalProperties: { type: number }
+        skippedEvents:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaptureSkippedEvent"
+    CaptureSkippedEvent:
+      type: object
+      required: [sport, eventId, homeTeam, awayTeam, commenceTime, reason]
+      properties:
+        sport: { type: string }
+        eventId: { type: string }
+        homeTeam: { type: string }
+        awayTeam: { type: string }
+        commenceTime: { type: string }
+        reason: { type: string }
     HealthStatus:
       type: object
       properties:

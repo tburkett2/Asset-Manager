@@ -5,6 +5,49 @@
  * UrbanProps sports analytics and player props API
  * OpenAPI spec version: 0.2.0
  */
+export interface CaptureSkippedEvent {
+  sport: string;
+  eventId: string;
+  homeTeam: string;
+  awayTeam: string;
+  commenceTime: string;
+  reason: string;
+}
+
+export type CaptureRunReasons = {[key: string]: number};
+
+export interface CaptureRun {
+  startedAt: string;
+  finishedAt: string;
+  triggeredBy: string;
+  sport: string | null;
+  recordsFetched: number;
+  tickCredits: number;
+  omittedEvents: number;
+  reasons: CaptureRunReasons;
+  skippedEvents: CaptureSkippedEvent[];
+}
+
+export interface CaptureBudget {
+  available: boolean;
+  dailyCredits: number;
+  monthlyCredits: number;
+  earlyCredits: number;
+  providerRemaining: number | null;
+  blockedUntil: string | null;
+  dailyLimit: number;
+  monthlyLimit: number;
+  earlyLimit: number;
+  tickLimit: number;
+  providerReserve: number;
+}
+
+export interface CaptureHealth {
+  checkedAt: string;
+  runs: CaptureRun[];
+  budget: CaptureBudget;
+}
+
 export interface HealthStatus {
   status: string;
 }

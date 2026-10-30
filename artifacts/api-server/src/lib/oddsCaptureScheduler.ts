@@ -1,5 +1,6 @@
 import { pool } from "@workspace/db";
 import { logger } from "./logger";
+import { DETAIL_LIMIT, persistCaptureRun, type CaptureRun } from "./oddsCaptureHealth";
 import { budgetReason, DAY, dueReason, emptyCaptureState, eventKey, fairEvents, MINUTE, type CaptureEvent, type CaptureState } from "./oddsCapturePolicy";
 
 const BASE_URL = "https://api.the-odds-api.com/v4";
@@ -15,19 +16,27 @@ export async function runOddsCapture(
   consume: (event: CaptureEvent, odds: any, capturedAt: Date) => Promise<number>,
   onlySport?: string,
 ): Promise<number> {
-  if (!process.env.ODDS_API_KEY) {
-    logger.warn({ reason: "missing_api_key", triggeredBy }, "Odds capture skipped");
-    return 0;
-  }
+  const startedAt = new Date().toISOString();
   const client = await pool.connect();
   let locked = false;
   let total = 0;
   const reasons: Record<string, number> = {};
+  let tickCredits = 0;
+  const skippedEvents: CaptureRun["skippedEvents"] = [];
+  let omittedEvents = 0;
   const skip = (reason: string, event?: CaptureEvent) => {
     reasons[reason] = (reasons[reason] ?? 0) + 1;
+    if (event) {
+      if (skippedEvents.length < DETAIL_LIMIT) skippedEvents.push({
+        sport: event.sport, eventId: event.id, homeTeam: event.home_team ?? "",
+        awayTeam: event.away_team ?? "", commenceTime: event.commence_time, reason,
+      });
+      else omittedEvents++;
+    }
     logger.info({ reason, sport: event?.sport, eventId: event?.id, triggeredBy }, "Odds capture skipped");
   };
   try {
+    if (!process.env.ODDS_API_KEY) { skip("missing_api_key"); return 0; }
     // Session lock covers reservation, HTTP and checkpoint; another instance or
     // manual refresh cannot spend the same budget. Released on connection loss.
     locked = (await client.query("SELECT pg_try_advisory_lock(73429001) AS locked")).rows[0].locked;
@@ -43,9 +52,15 @@ export async function runOddsCapture(
     for (const [key, attempt] of Object.entries(state.attempts)) {
       if (attempt.start < now - DAY) delete state.attempts[key];
     }
-    if ((state.blockedUntil ?? 0) > now) { skip("provider_backoff"); return 0; }
+    if ((state.blockedUntil ?? 0) > now) {
+      skip("provider_backoff");
+      for (const event of state.events) {
+        if (!onlySport || event.sport === onlySport) skip(dueReason(event, state, now) ?? "provider_backoff", event);
+      }
+      return 0;
+    }
 
-    const request = async (path: string): Promise<any | null> => {
+    const request = async (path: string, event?: CaptureEvent): Promise<any | null> => {
       try {
         const response = await fetch(`${BASE_URL}${path}${path.includes("?") ? "&" : "?"}apiKey=${process.env.ODDS_API_KEY}`, {
           signal: AbortSignal.timeout(15_000),
@@ -62,12 +77,12 @@ export async function runOddsCapture(
         await save();
         if (!response.ok) {
           // Never log the URL (it contains a credential).
-          skip(`provider_http_${response.status}`);
+          skip(`provider_http_${response.status}`, event);
           return null;
         }
         return await response.json();
       } catch {
-        skip("provider_request_failed");
+        skip("provider_request_failed", event);
         return null;
       }
     };
@@ -94,7 +109,6 @@ export async function runOddsCapture(
       await save();
     }
 
-    let tickCredits = 0;
     const seen = new Set<string>();
     for (const event of fairEvents(state.events, state)) {
       if (onlySport && event.sport !== onlySport) continue;
@@ -120,7 +134,7 @@ export async function runOddsCapture(
       await save();
       // Check again after DB work, before dispatch, to avoid intentionally live requests.
       if (Date.parse(event.commence_time) <= Date.now()) { skip("started_before_dispatch", event); continue; }
-      const odds = await request(`/sports/${config.key}/events/${encodeURIComponent(event.id)}/odds?regions=us&markets=${config.markets.join(",")}&oddsFormat=american`);
+      const odds = await request(`/sports/${config.key}/events/${encodeURIComponent(event.id)}/odds?regions=us&markets=${config.markets.join(",")}&oddsFormat=american`, event);
       const capturedAt = new Date(); // receipt time, never provider update time
       if (!odds) { skip("event_fetch_failed", event); continue; }
       if (Date.parse(event.commence_time) <= capturedAt.getTime()) { skip("started_before_receipt", event); continue; }
@@ -134,7 +148,18 @@ export async function runOddsCapture(
     }
     logger.info({ triggeredBy, total, tickCredits, remaining: state.remaining, reasons }, "Odds capture complete");
     return total;
+  } catch (error) {
+    skip("capture_run_failed");
+    throw error;
   } finally {
+    try {
+      await persistCaptureRun(client, {
+        startedAt, finishedAt: new Date().toISOString(), triggeredBy, sport: onlySport ?? null,
+        recordsFetched: total, tickCredits, reasons, skippedEvents, omittedEvents,
+      });
+    } catch {
+      logger.warn({ reason: "capture_health_persistence_failed" }, "Could not save capture health");
+    }
     let destroy = false;
     if (locked) {
       try { await client.query("SELECT pg_advisory_unlock(73429001)"); }

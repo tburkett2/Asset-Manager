@@ -48,3 +48,21 @@ processing failures and no eligible quotes. Credentials and provider URLs are
 never logged.
 
 Tests: `pnpm --filter @workspace/api-server test:odds`.
+
+Admins can view Quote Capture Health under Admin → Tools. The admin-only
+`GET /api/odds/capture-health` returns current rolling budget usage, last-known
+provider quota/backoff and the latest 30 completed invocation summaries.
+Each summary retains at most 200 event-reason entries, with an explicit omitted
+count; aggregate counts include all reasons and are not unique-event counts.
+Normal cadence/window exclusions are distinct from capture failures.
+Manual refresh invalidates the health query, and it polls every 30 seconds.
+
+History uses a separate `health` row in `odds_capture_state`, atomically bounded
+without touching quota state. No additional migration is needed. It stores
+only selected event identifiers, timings and reason codes, never request URLs,
+credentials, raw responses or exception text. Missing-key and concurrent-run
+skips are recorded. A database outage or process termination can prevent a
+summary from being recorded; the timestamps indicate the last recorded run,
+not a guarantee that the scheduler is currently healthy. Health persistence
+failures emit a credential-free warning and do not undo capture reservations.
+This view does not reconcile historical player/game identities.

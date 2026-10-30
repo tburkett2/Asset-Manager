@@ -1,4 +1,5 @@
 import { trackEvent } from "@/lib/analytics";
+import { CaptureHealth } from "@/components/capture-health";
 import React, { useState, useEffect } from "react";
 import {
   useAdminListUsers, useAdminUpdateUserTier,
@@ -1911,6 +1912,7 @@ function DedupTab() {
 // ─── Tools Tab ────────────────────────────────────────────────────────────────
 function ToolsTab() {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const { mutateAsync: recalcProps, isPending: recalcPending } = useAdminRecalcProps();
   const { mutateAsync: refreshOdds, isPending: oddsPending } = useRefreshOdds();
 
@@ -1932,6 +1934,7 @@ function ToolsTab() {
   const handleRefreshOdds = async () => {
     try {
       const result = await refreshOdds() as any;
+      await queryClient.invalidateQueries({ queryKey: ["/api/odds/capture-health"] });
       toast({ title: `Odds refresh: ${result.recordsFetched} records fetched` });
     } catch (e: any) { toast({ title: "Failed", description: e?.message, variant: "destructive" }); }
   };
@@ -1952,13 +1955,15 @@ function ToolsTab() {
 
         <div className="bg-card border border-border rounded-xl p-4 space-y-2">
           <h4 className="text-sm font-semibold text-foreground flex items-center gap-2"><Activity className="w-4 h-4 text-emerald-400" />Refresh Live Odds</h4>
-          <p className="text-xs text-muted-foreground">Manually triggers an odds refresh from The Odds API across all sports (NBA, WNBA, NFL, MLB). Auto-runs every 2 hours.</p>
+          <p className="text-xs text-muted-foreground">Runs the pre-game capture scheduler across NBA, WNBA, NFL, and MLB. Manual runs respect the same cadence, budgets, and provider backoff as scheduled runs. See capture health below for skipped games.</p>
           <Button onClick={handleRefreshOdds} disabled={oddsPending} size="sm" variant="outline" className="gap-2 mt-2">
             <RefreshCw className={`w-4 h-4 ${oddsPending ? "animate-spin" : ""}`} />
             {oddsPending ? "Refreshing..." : "Refresh Now"}
           </Button>
         </div>
       </div>
+
+      <CaptureHealth />
 
       {/* WNBA Team Diff */}
       <div className="bg-card border border-border rounded-xl p-4 space-y-3">

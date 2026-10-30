@@ -18,9 +18,13 @@ async function harness() {
         build.onLoad({ filter: /.*/, namespace: "test" }, args => ({
           contents: args.path === "./logger"
             ? `export const logger = {info(){}, warn(){}};`
-            : `export const harness = {state:null, locked:false, releases:0};
+            : `export const harness = {state:null, runs:[], locked:false, releases:0};
                export const pool = {async connect() { return {
                  async query(sql, params) {
+                   if(sql.includes("VALUES ('health'")) {
+                     harness.runs = [...JSON.parse(params[0]), ...harness.runs].slice(0,30);
+                     return {rows:[]};
+                   }
                    if(sql.includes("pg_try_advisory_lock")) {
                      if(harness.locked) return {rows:[{locked:false}]};
                      harness.locked = true; return {rows:[{locked:true}]};
@@ -68,6 +72,10 @@ test("orchestration reserves before HTTP, rotates full slates, survives restart,
   try {
     await runOddsCapture("cron", async () => 0);
     assert.equal(calls, 12, "48-credit tick cap");
+    assert.equal(db.runs[0].tickCredits, 48);
+    assert.equal(db.runs[0].reasons.tick_budget, 8);
+    assert.equal(db.runs[0].skippedEvents.length, 20);
+    assert.ok(!JSON.stringify(db.runs).includes("test-only"));
     assert.equal(discoveries, 4);
     // Equivalent to another process reading the durable checkpoint.
     db.state = JSON.parse(JSON.stringify(db.state));
@@ -82,6 +90,7 @@ test("orchestration reserves before HTTP, rotates full slates, survives restart,
     db.locked = true;
     await runOddsCapture("admin", async () => 0);
     assert.equal(calls, 32, "concurrent caller is skipped");
+    assert.equal(db.runs[0].reasons.refresh_in_progress, 1);
   } finally {
     globalThis.fetch = originalFetch;
     Date.now = originalNow;
@@ -105,12 +114,50 @@ test("429 stops the batch and persisted backoff stops subsequent invocations", a
     await runOddsCapture("cron", async () => { throw new Error("must not consume"); });
     assert.equal(calls, 1);
     assert.equal(db.state.charges.length, 1);
+    assert.equal(db.runs[0].reasons.provider_http_429, 1);
+    assert.equal(db.runs[0].skippedEvents[0].eventId, "one");
     await runOddsCapture("admin", async () => 0);
     assert.equal(calls, 1);
     assert.equal(db.locked, false);
     assert.equal(db.releases, 2);
+    assert.ok(db.runs[0].reasons.provider_backoff);
   } finally {
     globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.ODDS_API_KEY;
+    else process.env.ODDS_API_KEY = originalKey;
+  }
+});
+
+test("missing credentials are recorded and history is bounded without HTTP", async () => {
+  const { runOddsCapture, harness: db } = await harness();
+  const originalKey = process.env.ODDS_API_KEY;
+  delete process.env.ODDS_API_KEY;
+  try {
+    for (let i = 0; i < 35; i++) await runOddsCapture("admin", async () => { throw new Error("unexpected"); });
+    assert.equal(db.runs.length, 30);
+    assert.equal(db.runs[0].reasons.missing_api_key, 1);
+    assert.equal(db.state, null);
+  } finally {
+    if (originalKey !== undefined) process.env.ODDS_API_KEY = originalKey;
+  }
+});
+
+test("event details are bounded while reason counts remain complete", async () => {
+  const { runOddsCapture, harness: db } = await harness();
+  const originalKey = process.env.ODDS_API_KEY;
+  process.env.ODDS_API_KEY = "test-only";
+  db.state = {
+    discoveryAt: Date.now(), attempts: {}, charges: [],
+    events: Array.from({length: 250}, (_, i) => ({
+      id: String(i), sport: "NBA", commence_time: new Date(Date.now() - 60000).toISOString(),
+    })),
+  };
+  try {
+    await runOddsCapture("cron", async () => 0);
+    assert.equal(db.runs[0].skippedEvents.length, 200);
+    assert.equal(db.runs[0].omittedEvents, 50);
+    assert.equal(db.runs[0].reasons.already_started, 250);
+  } finally {
     if (originalKey === undefined) delete process.env.ODDS_API_KEY;
     else process.env.ODDS_API_KEY = originalKey;
   }

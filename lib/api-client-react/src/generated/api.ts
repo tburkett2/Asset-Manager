@@ -36,6 +36,7 @@ import type {
   BoxscoreImportResult,
   BrandDealInput,
   BrandDealRow,
+  CaptureHealth,
   CapturePaypalOrder200,
   CreateBetInput,
   CreateBrandDeal201,
@@ -1933,6 +1934,83 @@ export function useListOdds<TData = Awaited<ReturnType<typeof listOdds>>, TError
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListOddsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetOddsCaptureHealthUrl = () => {
+
+
+
+
+  return `/api/odds/capture-health`
+}
+
+/**
+ * @summary Recent capture runs and current quota (admin only)
+ */
+export const getOddsCaptureHealth = async ( options?: RequestInit): Promise<CaptureHealth> => {
+
+  return customFetch<CaptureHealth>(getGetOddsCaptureHealthUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOddsCaptureHealthQueryKey = () => {
+    return [
+    `/api/odds/capture-health`
+    ] as const;
+    }
+
+
+export const getGetOddsCaptureHealthQueryOptions = <TData = Awaited<ReturnType<typeof getOddsCaptureHealth>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOddsCaptureHealth>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOddsCaptureHealthQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOddsCaptureHealth>>> = ({ signal }) => getOddsCaptureHealth({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOddsCaptureHealth>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetOddsCaptureHealthQueryResult = NonNullable<Awaited<ReturnType<typeof getOddsCaptureHealth>>>
+export type GetOddsCaptureHealthQueryError = ErrorType<void>
+
+
+/**
+ * @summary Recent capture runs and current quota (admin only)
+ */
+
+export function useGetOddsCaptureHealth<TData = Awaited<ReturnType<typeof getOddsCaptureHealth>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOddsCaptureHealth>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetOddsCaptureHealthQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
