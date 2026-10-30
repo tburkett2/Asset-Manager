@@ -13,3 +13,9 @@ Do not substitute generated reference lines or today's odds for historical sport
 **Why:** The initial available WNBA evaluation did not outperform the simple baseline and lacked historical sportsbook quotes. Sophistication alone is not evidence of improvement.
 
 **How to apply:** Preserve walk-forward date cutoffs, report baseline errors and sample sizes, show N/A when betting outcomes cannot be evaluated, and validate tuning on a separate holdout period.
+
+Prefer missing historical-line coverage to guessed player or event matches. Provider event IDs from different feeds are not interchangeable, and a quote's provider update time is not proof that this app observed it before tipoff.
+
+**Why:** False identity matches or backdated observation times can make historical win rates look valid while introducing hindsight.
+
+**How to apply:** Keep observed receipt times separate from provider times, preserve unmatched raw identities, and only expand matching with verified mappings rather than surname or date-only guesses.

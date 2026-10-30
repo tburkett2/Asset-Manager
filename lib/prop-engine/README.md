@@ -27,6 +27,7 @@ Missing observations return `insufficient_data`; legacy stored fields retain neu
 ```
 node scripts/backtestProps.js --sport WNBA --days 30
 node scripts/backtestProps.js --sport WNBA --days 30 --end 2026-06-14
+node scripts/backtestProps.js --sport NBA --days 30 --bookmaker draftkings
 node scripts/backtestProps.js --sport NBA --stats points,rebounds --lines /path/to/historical-lines.json
 pnpm --filter @workspace/prop-engine test
 ```
@@ -36,13 +37,34 @@ Each target is held out, including all observations on the same date; minimum fi
 The report compares model MAE to an unweighted last-20-game baseline.
 Historical team membership comes from game/log data; position uses the current roster since
 historical position snapshots do not exist. Logs are not ingestion-time versioned.
-Historical win rate uses the latest available pre-tipoff sportsbook line per player/game/stat.
-Without a known tipoff time, only lines captured before the game date are eligible.
-Pushes are excluded from the win/loss denominator. Missing lines yield N/A, not invented lines.
-The existing odds cache is purged periodically, so historical odds coverage can be zero.
-Optional JSON line rows: `{ "playerId": 1, "gameId": 2, "statType": "points",
-"line": 22.5, "capturedAt": "2026-06-01T12:00:00Z" }`.
-Only supply authentic sportsbook history with verified timestamps.
+Historical win rate reads permanent `odds_archive`, not the expiring cache or current props.
+Odds refresh appends real pre-game observations with provider event/player/market/bookmaker
+identity, both available American prices, response receipt time, event start, and provider update time.
+Repeated refreshes retain distinct observations; replaying the same observation is idempotent.
+No old cache data or past quotes are fabricated/backfilled. Coverage starts with new refreshes.
+Run `pnpm --filter @workspace/db push` to add the archive table before restarting the API.
+
+The report uses one latest eligible quote per player/game/stat, not one result per refresh.
+Use `--bookmaker` to evaluate one book; otherwise ties use bookmaker name then event ID then line.
+Matching requires an unambiguous exact player name/sport and exact event teams/UTC date;
+when a local start time exists it must agree within a minute. Provider IDs from different
+feeds are not assumed interchangeable. Name/team aliases and ambiguous doubleheaders are
+left unmatched and reported rather than guessed. Capture must precede both the archived
+event start and the local start (if known). Provider update time cannot replace capture time.
+Pushes are excluded from the win/loss denominator. The selected side must have a quoted price.
+Coverage is matched lines / evaluable projections, including pushes and unavailable-side quotes;
+`graded` is wins + losses + pushes. Invalid, unmatched, missing, and unavailable-side counts
+are reported separately. Zero graded outcomes yield N/A, not invented win rates.
+
+Optional `--lines` JSON rows require the same provenance:
+`{ "source": "the-odds-api", "sport": "NBA", "eventId": "provider-event-id",
+"playerName": "Verified Player Name", "playerId": 1, "gameId": 2,
+"market": "player_points", "statType": "points", "bookmaker": "draftkings",
+"line": 22.5, "overPrice": -110, "underPrice": -110,
+"capturedAt": "2026-06-01T12:00:00Z", "commenceTime": "2026-06-01T23:00:00Z" }`.
+Only supply authentic sportsbook history with verified timestamps and local IDs; the script
+checks format and eligibility but cannot independently authenticate external files.
+Run `pnpm --filter @workspace/scripts test:odds` for quote eligibility/selection/settlement tests.
 
 Existing stored props update through normal odds refresh or the admin Recalculate Props action.
-No schema migration or external provider is needed. Context loading is bounded to 180 days.
+The existing odds provider is used; no additional provider is needed. Context loading is bounded to 180 days.

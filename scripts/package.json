@@ -6,6 +6,8 @@
   "scripts": {
     "hello": "tsx ./src/hello.ts",
     "backtest:props": "node ./backtestProps.js",
+    "test:odds": "node --test ./historicalLines.test.js",
+    "test:odds-storage": "node --test ./archiveStorage.test.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {

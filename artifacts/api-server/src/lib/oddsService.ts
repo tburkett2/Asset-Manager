@@ -1,8 +1,9 @@
-import { db, oddsCacheTable, oddsRefreshLogTable, propLinesTable, playersTable, playerGameLogsTable } from "@workspace/db";
+import { db, oddsArchiveTable, oddsCacheTable, oddsRefreshLogTable, propLinesTable, playersTable, playerGameLogsTable } from "@workspace/db";
 import { eq, and, ilike, sql } from "drizzle-orm";
 import { logger } from "./logger";
 import { calculateHitRate, statKeyForType } from "./probEngine";
 import { preparePrediction } from "./predictionService.js";
+import { archiveQuotes } from "./archiveQuotes";
 
 const ODDS_API_KEY = process.env.ODDS_API_KEY!;
 const BASE_URL = "https://api.the-odds-api.com/v4";
@@ -53,7 +54,7 @@ const MARKET_TO_STAT: Record<string, string> = {
 async function fetchJson<T>(url: string): Promise<T | null> {
   const resp = await fetch(url);
   if (!resp.ok) {
-    logger.debug({ status: resp.status, url }, "Odds API non-OK response");
+    logger.debug({ status: resp.status }, "Odds API non-OK response");
     return null;
   }
   return resp.json() as Promise<T>;
@@ -116,6 +117,11 @@ export async function refreshOddsForSport(sport: string, triggeredBy = "cron"): 
       const url = `${BASE_URL}/sports/${sportKey}/events/${event.id}/odds?apiKey=${ODDS_API_KEY}&regions=us&markets=${marketsParam}&oddsFormat=american`;
       const eventOdds = await fetchJson<any>(url);
       if (!eventOdds) continue;
+      // Receipt time, never the provider's older update time, determines pre-game eligibility.
+      const capturedAt = new Date();
+      // Archive the entire response before updating disposable cache/model data.
+      const archiveRows = archiveQuotes(sport, event.id, eventOdds, capturedAt, MARKET_TO_STAT);
+      if (archiveRows.length) await db.insert(oddsArchiveTable).values(archiveRows).onConflictDoNothing();
 
       for (const bookmaker of (eventOdds.bookmakers ?? [])) {
         for (const mkt of (bookmaker.markets ?? [])) {

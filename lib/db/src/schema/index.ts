@@ -6,6 +6,7 @@ export * from "./savedPlayers";
 export * from "./userRoles";
 export * from "./leagues";
 export * from "./oddsCache";
+export * from "./oddsArchive";
 export * from "./payments";
 export * from "./bets";
 export * from "./brandDeals";
