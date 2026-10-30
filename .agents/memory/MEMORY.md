@@ -1,3 +1,4 @@
+- [Team and season rules](team-season-rules.md) — full team names with sport-scoped aliases; non-destructive standings resets and honest season-window limitations.
 - [Schedule date default](schedule-date-default.md) — hide future games by default on Schedule; explicit date filters override the cutoff.
 - [Prediction validation](prediction-validation.md) — JavaScript-only math; honest walk-forward comparisons, real historical lines, and no unproven accuracy claims.
 - [Analytics privacy](analytics-privacy.md) — measure feature usage without search text, prediction notes, account identifiers, or individual betting data.

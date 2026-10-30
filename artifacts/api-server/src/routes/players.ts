@@ -10,6 +10,7 @@ import {
   GetPlayerTrendParams,
 } from "@workspace/api-zod";
 import { getStatValue, calculateHitRate, calculateOverProb, calcConfidence, statKeyForType } from "../lib/probEngine";
+import { fullTeamName, teamFilter } from "../lib/teamNames";
 
 const router: IRouter = Router();
 
@@ -23,13 +24,13 @@ router.get("/players", async (req, res): Promise<void> => {
 
   const conditions = [];
   if (sport) conditions.push(eq(playersTable.sport, sport));
-  if (team) conditions.push(ilike(playersTable.team, `%${team}%`));
+  if (team) conditions.push(teamFilter(playersTable.team, playersTable.sport, team));
   if (position) conditions.push(ilike(playersTable.position, `%${position}%`));
   if (search) {
     conditions.push(
       or(
         ilike(playersTable.name, `%${search}%`),
-        ilike(playersTable.team, `%${search}%`),
+        teamFilter(playersTable.team, playersTable.sport, search),
       )
     );
   }
@@ -54,12 +55,12 @@ router.get("/players/teams", async (req, res): Promise<void> => {
   const { sport } = parsed.data;
 
   const rows = await db
-    .selectDistinct({ team: playersTable.team })
+    .selectDistinct({ team: playersTable.team, sport: playersTable.sport })
     .from(playersTable)
     .where(sport ? eq(playersTable.sport, sport) : undefined)
     .orderBy(asc(playersTable.team));
 
-  res.json(rows.map((r) => r.team));
+  res.json([...new Set(rows.map((r) => fullTeamName(r.sport, r.team)))].sort());
 });
 
 router.get("/players/:id", async (req, res): Promise<void> => {
@@ -89,6 +90,8 @@ router.get("/players/:id/game-logs", async (req, res): Promise<void> => {
     return;
   }
 
+  const [player] = await db.select({ sport: playersTable.sport }).from(playersTable).where(eq(playersTable.id, params.data.id));
+  res.locals.teamSport = player?.sport;
   const logs = await db
     .select()
     .from(playerGameLogsTable)

@@ -1,5 +1,7 @@
 import { Router, type IRouter } from "express";
-import { eq, and, isNotNull } from "drizzle-orm";
+import { eq, and, isNotNull, gte, lt, lte } from "drizzle-orm";
+import { fullTeamName, leagueTeams } from "../lib/teamNames";
+import { currentSeason } from "../lib/seasons";
 import { db, gamesTable } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -128,17 +130,20 @@ const TEAM_ALIASES: Record<string, Record<string, string>> = {
 };
 
 function normalizeTeam(sport: string, name: string): string {
-  const map = TEAM_ALIASES[sport.toUpperCase()];
-  return map?.[name] ?? name;
+  return fullTeamName(sport, name);
 }
 
 router.get("/standings/:sport", async (req, res): Promise<void> => {
-  const sport = req.params["sport"] as string;
+  const sport = (req.params["sport"] as string).toUpperCase();
+  if (!leagueTeams(sport).length) { res.status(400).json({ error: "Unsupported sport" }); return; }
+  const season = currentSeason(sport);
 
   const games = await db
     .select()
     .from(gamesTable)
-    .where(and(eq(gamesTable.sport, sport.toUpperCase()), isNotNull(gamesTable.homeScore), isNotNull(gamesTable.awayScore)))
+    .where(and(eq(gamesTable.sport, sport), gte(gamesTable.date, season.start),
+      lt(gamesTable.date, season.end), lte(gamesTable.date, season.today),
+      isNotNull(gamesTable.homeScore), isNotNull(gamesTable.awayScore)))
     .orderBy(gamesTable.date);
 
   type TeamStats = {
@@ -149,7 +154,7 @@ router.get("/standings/:sport", async (req, res): Promise<void> => {
     gamesPlayed: number;
     pointsFor: number;
     pointsAgainst: number;
-    results: ("W" | "L")[];
+    results: ("W" | "L" | "T")[];
   };
 
   const map = new Map<string, TeamStats>();
@@ -163,11 +168,15 @@ router.get("/standings/:sport", async (req, res): Promise<void> => {
   };
 
   // Conference/All-Star placeholder entries — skip them
+  const actualTeams = new Set(leagueTeams(sport));
+  for (const team of actualTeams) ensure(team);
   const SKIP_TEAMS = new Set(["AFC", "NFC", "AL", "NL", "American League", "National League", "TBD", "tbd", "TBA", "tba"]);
 
   for (const g of games) {
+    if (!actualTeams.has(normalizeTeam(sport, g.homeTeam)) || !actualTeams.has(normalizeTeam(sport, g.awayTeam))) continue;
     if (SKIP_TEAMS.has(g.homeTeam) || SKIP_TEAMS.has(g.awayTeam)) continue;
     if (g.homeScore === null || g.homeScore === undefined || g.awayScore === null || g.awayScore === undefined) continue;
+    if (g.homeScore === g.awayScore && sport !== "NFL") continue;
     const home = ensure(g.homeTeam);
     const away = ensure(g.awayTeam);
     home.gamesPlayed++;
@@ -181,11 +190,14 @@ router.get("/standings/:sport", async (req, res): Promise<void> => {
       home.results.push("W");
       away.losses++;
       away.results.push("L");
-    } else {
+    } else if (g.homeScore < g.awayScore) {
       home.losses++;
       home.results.push("L");
       away.wins++;
       away.results.push("W");
+    } else {
+      home.results.push("T");
+      away.results.push("T");
     }
   }
 
@@ -204,10 +216,10 @@ router.get("/standings/:sport", async (req, res): Promise<void> => {
         wins: s.wins,
         losses: s.losses,
         gamesPlayed: s.gamesPlayed,
-        winPct: s.gamesPlayed > 0 ? parseFloat((s.wins / s.gamesPlayed).toFixed(3)) : 0,
+        winPct: s.gamesPlayed > 0 ? parseFloat(((s.wins + (s.gamesPlayed - s.wins - s.losses) * 0.5) / s.gamesPlayed).toFixed(3)) : 0,
         pointsFor: s.gamesPlayed > 0 ? parseFloat((s.pointsFor / s.gamesPlayed).toFixed(1)) : 0,
         pointsAgainst: s.gamesPlayed > 0 ? parseFloat((s.pointsAgainst / s.gamesPlayed).toFixed(1)) : 0,
-        streak: `${streakChar}${count}`,
+        streak: count ? `${streakChar}${count}` : "—",
       };
     })
     .sort((a, b) => b.winPct - a.winPct || b.wins - a.wins);

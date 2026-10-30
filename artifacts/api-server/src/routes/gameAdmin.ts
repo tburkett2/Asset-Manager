@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq, and, gte, lte, desc, sql, ilike, like, or, type SQL } from "drizzle-orm";
 import { db, gamesTable, playerGameLogsTable, playersTable } from "@workspace/db";
 import { requireAdmin } from "../lib/roleAuth";
+import { teamFilter, fullTeamName } from "../lib/teamNames";
 import {
   AdminUpdateGameBody, AdminUpdateGameLogBody,
   AdminCreateGameBody, AdminImportGameBoxscoreBody,
@@ -64,9 +65,7 @@ const TEAM_ALIASES: Record<string, Record<string, string>> = {
 
 /** Resolve a raw team string (abbrev or full name) to the canonical full name. */
 function resolveTeam(raw: string, sport: string): string {
-  const t = raw.trim();
-  const map = TEAM_ALIASES[sport] ?? {};
-  return map[t.toUpperCase()] ?? t;   // return full name if found, else original
+  return fullTeamName(sport, raw);
 }
 
 const LOG_SELECT = {
@@ -116,8 +115,8 @@ router.get("/admin/games", requireAdmin, async (req, res): Promise<void> => {
   const conditions = [];
   if (sport) conditions.push(eq(gamesTable.sport, sport.toUpperCase()));
   if (team) {
-    const t = `%${team}%`;
-    conditions.push(or(like(gamesTable.homeTeam, t), like(gamesTable.awayTeam, t)));
+    conditions.push(or(teamFilter(gamesTable.homeTeam, gamesTable.sport, team),
+      teamFilter(gamesTable.awayTeam, gamesTable.sport, team)));
   }
   if (dateFrom) conditions.push(gte(gamesTable.date, dateFrom));
   if (dateTo) conditions.push(lte(gamesTable.date, dateTo));
@@ -379,6 +378,8 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
 router.get("/admin/games/:gameId/logs", requireAdmin, async (req, res): Promise<void> => {
   const gameId = parseInt(req.params["gameId"] as string, 10);
   if (isNaN(gameId)) { res.status(400).json({ error: "Invalid gameId" }); return; }
+  const [game] = await db.select({ sport: gamesTable.sport }).from(gamesTable).where(eq(gamesTable.id, gameId));
+  res.locals.teamSport = game?.sport;
   const logs = await db
     .select(LOG_SELECT)
     .from(playerGameLogsTable)

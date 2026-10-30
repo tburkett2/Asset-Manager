@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useGetStandings } from "@workspace/api-client-react";
+import { useGetStandings, getGetStandingsQueryKey } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "wouter";
 import { Trophy, TrendingUp, TrendingDown, Minus } from "lucide-react";
@@ -136,7 +136,7 @@ function TableShell({ children }: { children: React.ReactNode }) {
 }
 
 function NFLStandings() {
-  const { data, isLoading } = useGetStandings("NFL");
+  const { data, isLoading } = useGetStandings("NFL", { query: { queryKey: getGetStandingsQueryKey("NFL"), staleTime: 60000, refetchInterval: 60000 } });
 
   if (isLoading) return (
     <div className="space-y-2 p-1">
@@ -175,7 +175,7 @@ function NFLStandings() {
 }
 
 function StandingsTable({ sport }: { sport: Exclude<Sport, "NFL"> }) {
-  const { data, isLoading } = useGetStandings(sport);
+  const { data, isLoading } = useGetStandings(sport, { query: { queryKey: getGetStandingsQueryKey(sport), staleTime: 60000, refetchInterval: 60000 } });
 
   if (isLoading) return (
     <div className="space-y-2 p-1">
@@ -232,7 +232,7 @@ export default function Standings() {
       )}
 
       <p className="text-xs text-muted-foreground">
-        * Standings are computed from completed games with recorded scores. Click a team name to view their roster, schedule, and top performers.
+        * Current-season standings reset automatically without deleting past results. Season windows begin in October (NBA), September (NFL), March (MLB), and May (WNBA). Only games with recorded scores through today count.
       </p>
     </div>
   );

@@ -1,12 +1,15 @@
 import { Router, type IRouter } from "express";
 import { eq, and, or, ilike, desc, asc, sql } from "drizzle-orm";
 import { db, gamesTable, playersTable, playerGameLogsTable } from "@workspace/db";
+import { fullTeamName, teamFilter } from "../lib/teamNames";
+import { currentSeason } from "../lib/seasons";
 
 const router: IRouter = Router();
 
 router.get("/teams/:sport/:abbr", async (req, res): Promise<void> => {
   const sport = (req.params["sport"] as string).toUpperCase();
-  const abbr = (req.params["abbr"] as string).toUpperCase();
+  const abbr = fullTeamName(sport, req.params["abbr"] as string);
+  const season = currentSeason(sport);
 
   const teamGames = await db
     .select()
@@ -14,29 +17,31 @@ router.get("/teams/:sport/:abbr", async (req, res): Promise<void> => {
     .where(
       and(
         eq(gamesTable.sport, sport),
-        or(ilike(gamesTable.homeTeam, abbr), ilike(gamesTable.awayTeam, abbr)),
+        or(teamFilter(gamesTable.homeTeam, gamesTable.sport, abbr), teamFilter(gamesTable.awayTeam, gamesTable.sport, abbr)),
       )
     )
     .orderBy(asc(gamesTable.date));
 
-  const completedGames = teamGames.filter((g) => g.isCompleted);
+  const completedGames = teamGames.filter((g) => g.date >= season.start && g.date < season.end &&
+    g.date <= season.today && g.homeScore !== null && g.awayScore !== null &&
+    (sport === "NFL" || g.homeScore !== g.awayScore));
   const upcomingGames = teamGames.filter((g) => !g.isCompleted).slice(0, 10);
   const recentGames = [...completedGames].reverse().slice(0, 10);
 
   let wins = 0, losses = 0;
   for (const g of completedGames) {
     if (g.homeScore === null || g.awayScore === null) continue;
-    const isHome = g.homeTeam.toUpperCase() === abbr;
+    const isHome = fullTeamName(sport, g.homeTeam) === abbr;
     const teamScore = isHome ? g.homeScore : g.awayScore;
     const oppScore = isHome ? g.awayScore : g.homeScore;
     if (teamScore > oppScore) wins++;
-    else losses++;
+    else if (teamScore < oppScore) losses++;
   }
 
   const roster = await db
     .select()
     .from(playersTable)
-    .where(and(eq(playersTable.sport, sport), ilike(playersTable.team, abbr)))
+    .where(and(eq(playersTable.sport, sport), teamFilter(playersTable.team, playersTable.sport, abbr)))
     .orderBy(playersTable.name);
 
   const playerIds = roster.map((p) => p.id);

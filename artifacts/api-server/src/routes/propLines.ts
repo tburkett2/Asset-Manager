@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq, and, gte, ilike, sql } from "drizzle-orm";
 import { db, propLinesTable, playersTable } from "@workspace/db";
 import { ListPropLinesQueryParams } from "@workspace/api-zod";
+import { teamFilter } from "../lib/teamNames";
 
 const router: IRouter = Router();
 
@@ -20,7 +21,7 @@ router.get("/prop-lines", async (req, res): Promise<void> => {
   // Player-level filters — need a join
   const playerConditions = [];
   if (sport) playerConditions.push(eq(playersTable.sport, sport));
-  if (team) playerConditions.push(ilike(playersTable.team, `%${team}%`));
+  if (team) playerConditions.push(teamFilter(playersTable.team, playersTable.sport, team));
 
   const rows = await db
     .select({

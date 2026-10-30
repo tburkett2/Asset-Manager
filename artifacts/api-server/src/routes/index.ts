@@ -23,8 +23,16 @@ import teamDetailRouter from "./teamDetail";
 import gameAdminRouter from "./gameAdmin";
 import wnbaTeamDiffRouter from "./wnbaTeamDiff";
 import businessRouter from "./business";
+import { fullTeamNamesInResponse } from "../lib/teamNames";
 
 const router: IRouter = Router();
+router.use((req, res, next) => {
+  const json = res.json.bind(res);
+  res.json = ((body: unknown) => json(fullTeamNamesInResponse(body,
+    res.locals.teamSport ?? (typeof req.params["sport"] === "string" ? req.params["sport"]
+      : typeof req.query.sport === "string" ? req.query.sport : "")))) as typeof res.json;
+  next();
+});
 
 router.use(healthRouter);
 router.use(playersRouter);

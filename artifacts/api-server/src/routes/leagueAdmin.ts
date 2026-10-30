@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { db, leaguesTable, teamsTable } from "@workspace/db";
 import { requireAdmin } from "../lib/roleAuth";
+import { fullTeamName } from "../lib/teamNames";
 import {
   AdminCreateLeagueBody,
   AdminUpdateLeagueBody,
@@ -47,7 +48,9 @@ router.get("/admin/teams", requireAdmin, async (req, res): Promise<void> => {
   const teams = await db.select().from(teamsTable)
     .where(leagueId ? eq(teamsTable.leagueId, leagueId) : undefined)
     .orderBy(teamsTable.name);
-  res.json(teams);
+  const leagues = await db.select().from(leaguesTable);
+  const sportByLeague = new Map(leagues.map((l) => [l.id, l.sport]));
+  res.json(teams.map((t) => ({ ...t, name: fullTeamName(sportByLeague.get(t.leagueId) ?? "", t.name) })));
 });
 
 router.post("/admin/teams", requireAdmin, async (req, res): Promise<void> => {

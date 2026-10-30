@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq, and, or, ilike, gte, lte, sql } from "drizzle-orm";
 import { db, gamesTable, playerGameLogsTable, playersTable } from "@workspace/db";
 import { ListGamesQueryParams } from "@workspace/api-zod";
+import { teamFilter, fullTeamName } from "../lib/teamNames";
 import { recalcPlayerProps, autoCreatePropLines } from "./playerAdmin";
 
 const router: IRouter = Router();
@@ -19,8 +20,8 @@ router.get("/games", async (req, res): Promise<void> => {
   if (team) {
     conditions.push(
       or(
-        ilike(gamesTable.homeTeam, `%${team}%`),
-        ilike(gamesTable.awayTeam, `%${team}%`),
+        teamFilter(gamesTable.homeTeam, gamesTable.sport, team),
+        teamFilter(gamesTable.awayTeam, gamesTable.sport, team),
       )
     );
   }
@@ -92,7 +93,7 @@ router.get("/games/:id/box-score", async (req, res): Promise<void> => {
   const toPlayer = (row: typeof logs[0]) => ({
     playerId: row.playerId,
     playerName: row.playerName,
-    team: row.team,
+    team: fullTeamName(game.sport, row.team),
     position: row.position,
     minutesPlayed: row.minutesPlayed,
     points: row.points,
@@ -151,10 +152,12 @@ router.get("/games/:gameId/eligible-players", async (req, res): Promise<void> =>
       position: playersTable.position,
     })
     .from(playersTable)
-    .where(or(eq(playersTable.team, game.homeTeam), eq(playersTable.team, game.awayTeam)))
+    .where(and(eq(playersTable.sport, game.sport),
+      or(teamFilter(playersTable.team, playersTable.sport, game.homeTeam),
+        teamFilter(playersTable.team, playersTable.sport, game.awayTeam))))
     .orderBy(playersTable.team, playersTable.name);
 
-  res.json(players);
+  res.json(players.map((p) => ({ ...p, team: fullTeamName(game.sport, p.team) })));
 });
 
 // ─── Upsert a player's stats for a specific game ────────────────────────────
@@ -185,12 +188,15 @@ router.post("/games/:gameId/player-logs", async (req, res): Promise<void> => {
   if (!game) { res.status(404).json({ error: "Game not found" }); return; }
   if (!player) { res.status(404).json({ error: "Player not found" }); return; }
 
-  if (player.team !== game.homeTeam && player.team !== game.awayTeam) {
+  const playerTeam = fullTeamName(game.sport, player.team);
+  const homeTeam = fullTeamName(game.sport, game.homeTeam);
+  const awayTeam = fullTeamName(game.sport, game.awayTeam);
+  if (player.sport !== game.sport || (playerTeam !== homeTeam && playerTeam !== awayTeam)) {
     res.status(400).json({ error: "Player is not on either team in this game" });
     return;
   }
 
-  const homeAway = player.team === game.homeTeam ? "home" : "away";
+  const homeAway = playerTeam === homeTeam ? "home" : "away";
   const opponent = homeAway === "home" ? game.awayTeam : game.homeTeam;
 
   const statValues = {
