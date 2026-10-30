@@ -1,8 +1,9 @@
 import pg from "pg";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { buildContext, predictProp, statKeyForType, MODEL_VERSION } from "@workspace/prop-engine";
 import { loadHistory } from "@workspace/prop-engine/repository";
 import { loadArchivedLines, validQuote, selectHistoricalLine, settleLine } from "./historicalLines.js";
+import { summarizeReconciliation } from "./quoteMappings.js";
 
 const option = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -14,6 +15,8 @@ const end = option("end", new Date().toISOString().slice(0, 10));
 const stats = option("stats", ["NBA", "WNBA"].includes(sport) ? "points,rebounds,assists" : sport === "MLB" ? "hits,strikeouts" : "passing_yards,rushing_yards,receiving_yards").split(",");
 const linesFile = option("lines");
 const bookmaker = option("bookmaker");
+const mappingsFile = option("mappings");
+const reconciliationFile = option("reconciliation-report");
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 
 async function main() {
@@ -21,8 +24,10 @@ async function main() {
   if (!Number.isInteger(days) || days < 1 || days > 365 || !/^\d{4}-\d{2}-\d{2}$/.test(end) || !Number.isFinite(Date.parse(end))) throw new Error("Use valid --end YYYY-MM-DD and --days 1..365");
   const start = new Date(Date.parse(end) - (days - 1) * 86400000).toISOString().slice(0, 10);
   const logs = await loadHistory(pool, sport, end, days + 180);
+  if (linesFile && (mappingsFile || reconciliationFile)) throw new Error("--mappings and --reconciliation-report apply only to the permanent archive, not --lines");
+  const mappings = mappingsFile ? JSON.parse(await readFile(mappingsFile, "utf8")) : undefined;
   const lines = linesFile ? JSON.parse(await readFile(linesFile, "utf8")) :
-    await loadArchivedLines(pool, sport, start, end);
+    await loadArchivedLines(pool, sport, start, end, mappings);
   if (!Array.isArray(lines)) throw new Error("Historical lines file must be a JSON array");
   if (linesFile && lines.some((l) => !l || !validQuote(l) || !Number.isInteger(l.playerId) || !Number.isInteger(l.gameId))) {
     throw new Error("Historical lines require authentic source/event/player/market/bookmaker identity, prices, local playerId/gameId, and pre-game capturedAt/commenceTime timestamps. See prop-engine README.");
@@ -30,6 +35,14 @@ async function main() {
   const inScope = lines.filter((l) => l.sport === sport && (!bookmaker || l.bookmaker === bookmaker));
   console.log(`Quote source: ${linesFile ?? "permanent odds_archive"}; bookmaker: ${bookmaker ?? "all (latest quote; bookmaker name breaks ties)"}`);
   console.log(`Quotes: ${inScope.length}; invalid/non-pregame: ${inScope.filter((l) => !validQuote(l)).length}; unmatched/ambiguous: ${inScope.filter((l) => !l.playerId || !l.gameId).length}`);
+  if (!linesFile) {
+    const coverage = summarizeReconciliation(inScope);
+    console.log(`Quote identity coverage (snapshots, not graded outcomes): before ${coverage.before}/${coverage.total}; after ${coverage.after}/${coverage.total}; gained ${coverage.gained}; lost ${coverage.lost}`);
+    console.table(coverage.reasons);
+    if (reconciliationFile) await writeFile(reconciliationFile, JSON.stringify({
+      coverage, mappings: mappings ?? { version: 1, players: [], events: [] }, quotes: inScope,
+    }, null, 2));
+  }
   const summaries = [];
   for (const stat of stats) {
     const key = statKeyForType(stat);

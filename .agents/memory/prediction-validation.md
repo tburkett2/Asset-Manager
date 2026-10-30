@@ -19,3 +19,9 @@ Prefer missing historical-line coverage to guessed player or event matches. Prov
 **Why:** False identity matches or backdated observation times can make historical win rates look valid while introducing hindsight.
 
 **How to apply:** Keep observed receipt times separate from provider times, preserve unmatched raw identities, and only expand matching with verified mappings rather than surname or date-only guesses.
+
+Player-name reconciliation must be scoped to a provider event, not a global spelling alias, when the archive lacks a provider player ID.
+
+**Why:** The same name can identify different athletes; a spelling verification for one event does not establish identity across seasons or other games.
+
+**How to apply:** Require event-specific review evidence when extending reconciliation; keep provider identity and local identity separate and surface conflicts rather than selecting a fallback.

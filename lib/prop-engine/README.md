@@ -48,8 +48,8 @@ The report uses one latest eligible quote per player/game/stat, not one result p
 Use `--bookmaker` to evaluate one book; otherwise ties use bookmaker name then event ID then line.
 Matching requires an unambiguous exact player name/sport and exact event teams/UTC date;
 when a local start time exists it must agree within a minute. Provider IDs from different
-feeds are not assumed interchangeable. Name/team aliases and ambiguous doubleheaders are
-left unmatched and reported rather than guessed. Capture must precede both the archived
+feeds are not assumed interchangeable. Name/team differences and ambiguous doubleheaders are
+left unmatched unless resolved by a reviewed mapping (below). Capture must precede both the archived
 event start and the local start (if known). Provider update time cannot replace capture time.
 Pushes are excluded from the win/loss denominator. The selected side must have a quoted price.
 Coverage is matched lines / evaluable projections, including pushes and unavailable-side quotes;
@@ -65,6 +65,69 @@ Optional `--lines` JSON rows require the same provenance:
 Only supply authentic sportsbook history with verified timestamps and local IDs; the script
 checks format and eligibility but cannot independently authenticate external files.
 Run `pnpm --filter @workspace/scripts test:odds` for quote eligibility/selection/settlement tests.
+
+### Verified archive identity mappings
+
+Use `--mappings /path/to/reviewed-mappings.json` with the permanent archive.
+Start with `scripts/quote-mappings.example.json` (intentionally empty: no real mappings
+are asserted without evidence). This is a read-only reconciliation layer, not a roster
+rename or archive update. Never put fabricated fixture mappings into a real evaluation.
+
+The version-1 JSON manifest has `players` and `events` arrays. Every entry requires
+`id` (unique mapping label), `source` (exact archive provider namespace), `sport`,
+`eventId` (that provider's event ID), positive integer `localId` (internal database
+primary key, **not** external_id), `evidence` (reference plus explanation),
+`verifiedBy` (reviewer label), and ISO timestamp `verifiedAt`.
+
+Player entries also require `playerName` (exact archived spelling) and `localName`
+(expected local spelling). They apply only to that event, not every occurrence of a
+name. The archive has no provider player ID; a global name alias would be unsafe for
+duplicate names. Verify the player against the event's box score/roster, including
+enough information to distinguish namesakes, before recording a mapping.
+
+Event entries also require `homeTeam`, `awayTeam`, `commenceTime` (archived values),
+`localHomeTeam`, `localAwayTeam`, `localDate` (YYYY-MM-DD), and `localStartTime`
+(ISO timestamp or explicit null when unknown). Verify both event identities against
+authoritative schedules/box scores, including doubleheader game number/start and the
+schedule timezone. Different team labels or UTC/local calendar dates may then be
+mapped explicitly without globally aliasing teams or guessing by date.
+These expected values guard against stale mappings; changed schedules require review.
+Verification metadata is a human attestation, not automatic authentication of evidence.
+
+For example, the **shape** of a player entry is:
+```json
+{
+  "id": "reviewed-player-example",
+  "source": "provider-namespace",
+  "sport": "MLB",
+  "eventId": "provider-event-id",
+  "playerName": "Archived spelling",
+  "localId": 123,
+  "localName": "Verified local spelling",
+  "evidence": "Reference to provider payload and authoritative event box score; namesake distinction",
+  "verifiedBy": "reviewer-label",
+  "verifiedAt": "2026-10-30T12:00:00Z"
+}
+```
+
+Multiple entries for the same identity are ambiguous even if their targets agree.
+Missing/wrong-sport targets, changed expected identities, and targets contradicting
+exact candidates fail closed, without falling back to an exact match. A duplicate-name
+or doubleheader mapping may choose one existing exact candidate, not a different one.
+No surname guesses, fuzzy spelling matches, or cross-provider ID comparisons occur.
+
+The CLI always reports before/after fully resolved **quote snapshot** counts, gains,
+losses and player/event reason totals separately from evaluation line coverage.
+The archive fetch includes one UTC day on either side of the requested local-date
+window. Resolved mapped games are then scoped by their local schedule date, so a
+late local game starting the next UTC day remains eligible at the end of a backtest.
+Unresolved rows use their UTC date, plus in-window reviewed event candidates to keep
+boundary mapping failures visible. Before/after counts use this same quote cohort.
+Add `--reconciliation-report /path/to/report.json` to export the summary, supplied
+mapping evidence, and every quote with original identity, local IDs, exact candidates,
+mapping IDs and reasons. Repeated snapshots count separately in this report; they
+are still collapsed by latest eligible quote during evaluation. These options cannot
+be combined with `--lines`, whose externally verified IDs remain the caller's responsibility.
 
 Existing stored props update through normal odds refresh or the admin Recalculate Props action.
 The existing odds provider is used; no additional provider is needed. Context loading is bounded to 180 days.
