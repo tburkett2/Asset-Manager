@@ -1,4 +1,5 @@
 import { trackEvent } from "@/lib/analytics";
+import { scheduleDateRange } from "@/lib/schedule-dates";
 import { useState, useEffect } from "react";
 import {
   useListGames,
@@ -612,8 +613,7 @@ export default function Schedule() {
   const { data: games, isLoading } = useListGames({
     sport: sport !== "All" ? sport : undefined,
     team: teamQuery || undefined,
-    dateFrom: dateFrom || undefined,
-    dateTo: dateTo || undefined,
+    ...scheduleDateRange(dateFrom, dateTo),
     limit: hasDateFilter || teamQuery ? 500 : 300,
   });
 
@@ -724,6 +724,11 @@ export default function Schedule() {
           >
             Clear
           </button>
+        )}
+        {!hasDateFilter && (
+          <span className="text-xs text-muted-foreground">
+            Showing games through today. Choose dates to view future games.
+          </span>
         )}
       </div>
 
