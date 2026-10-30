@@ -13,3 +13,9 @@ Unclassified legacy games must remain saved but must not be assumed regular-seas
 **Why:** Providers mix preseason, postseason, and exhibition games into schedules. Counting unknown games would give falsely confident standings; verified provider metadata or explicit admin classification is safer than guessing.
 
 **How to apply:** Keep future opening dates authoritative rather than extrapolating months. Refresh the documented calendar when league schedules are released; do not hide a missing calendar with an estimated rollover.
+
+Historical standings should not imply that current rosters, injuries, or performer rankings are historical snapshots.
+
+**Why:** Season selection is for team records and schedules; the app does not preserve season-specific roster or injury snapshots.
+
+**How to apply:** Carry the selected starting year into team detail records and navigation, and label the remaining current-data sections explicitly. Offer older seasons only when their boundaries are verified.

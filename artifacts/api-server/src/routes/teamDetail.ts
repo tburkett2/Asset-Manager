@@ -2,17 +2,20 @@ import { Router, type IRouter } from "express";
 import { eq, and, or, ilike, desc, asc, sql } from "drizzle-orm";
 import { db, gamesTable, playersTable, playerGameLogsTable } from "@workspace/db";
 import { fullTeamName, teamFilter, leagueTeams } from "../lib/teamNames";
-import { currentSeason, countsInStandings } from "../lib/seasons";
+import { resolveSeason, countsInStandings } from "../lib/seasons";
+import { GetSeasonTeamDetailParams } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
-router.get("/teams/:sport/:abbr", async (req, res): Promise<void> => {
+router.get(["/teams/:sport/:abbr", "/teams/:sport/:abbr/seasons/:season"], async (req, res): Promise<void> => {
+  const parsed = GetSeasonTeamDetailParams.safeParse({ ...req.params, season: req.params["season"] ?? "current" });
+  if (!parsed.success) { res.status(400).json({ error: "Invalid team or season" }); return; }
   const sport = (req.params["sport"] as string).toUpperCase();
   if (!leagueTeams(sport).length) { res.status(400).json({ error: "Unsupported sport" }); return; }
   const abbr = fullTeamName(sport, req.params["abbr"] as string);
   let season;
-  try { season = currentSeason(sport); }
-  catch (error) { res.status(503).json({ error: (error as Error).message }); return; }
+  try { season = resolveSeason(sport, req.params["season"] as string | undefined); }
+  catch (error) { res.status(error instanceof RangeError ? 400 : 503).json({ error: (error as Error).message }); return; }
 
   const teamGames = await db
     .select()
@@ -28,7 +31,9 @@ router.get("/teams/:sport/:abbr", async (req, res): Promise<void> => {
   const actualTeams = new Set(leagueTeams(sport));
   const completedGames = teamGames.filter((g) => countsInStandings(g, season, sport) &&
     actualTeams.has(fullTeamName(sport, g.homeTeam)) && actualTeams.has(fullTeamName(sport, g.awayTeam)));
-  const upcomingGames = teamGames.filter((g) => !g.isCompleted).slice(0, 10);
+  const upcomingGames = teamGames.filter((g) => g.status === "scheduled" &&
+    g.season === season.year && g.phase === "regular" &&
+    g.date >= season.today && g.date >= season.start && g.date < season.end).slice(0, 10);
   const recentGames = [...completedGames].reverse().slice(0, 10);
 
   let wins = 0, losses = 0;

@@ -295,6 +295,81 @@ paths:
                 items:
                   $ref: "#/components/schemas/StandingsEntry"
 
+  /standings/{sport}/seasons:
+    get:
+      operationId: getStandingSeasons
+      tags: [games]
+      summary: List started seasons with verified league calendars
+      parameters:
+        - name: sport
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Supported seasons, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StandingSeason"
+  /standings/{sport}/seasons/{season}:
+    get:
+      operationId: getSeasonStandings
+      tags: [games]
+      summary: Get regular-season standings for a starting year or current
+      parameters:
+        - name: sport
+          in: path
+          required: true
+          schema: { type: string }
+        - name: season
+          in: path
+          required: true
+          schema: { type: string, pattern: '^(current|[0-9]{4})$' }
+      responses:
+        "200":
+          description: Standings from recorded, classified regular-season results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StandingsEntry"
+        "400":
+          description: Unsupported sport or season
+        "503":
+          description: Current season calendar needs updating
+  /teams/{sport}/{abbr}/seasons/{season}:
+    get:
+      operationId: getSeasonTeamDetail
+      tags: [games]
+      summary: Team record and schedule for a season; roster and performers remain current
+      parameters:
+        - name: sport
+          in: path
+          required: true
+          schema: { type: string }
+        - name: abbr
+          in: path
+          required: true
+          schema: { type: string }
+        - name: season
+          in: path
+          required: true
+          schema: { type: string, pattern: '^(current|[0-9]{4})$' }
+      responses:
+        "200":
+          description: Season team detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamDetailResult"
+        "400":
+          description: Unsupported sport or season
+        "503":
+          description: Current season calendar needs updating
   /teams/{sport}/{abbr}:
     get:
       operationId: getTeamDetail
@@ -3084,6 +3159,15 @@ components:
         gamesPlayed:
           type: integer
 
+    StandingSeason:
+      type: object
+      required: [year, label, start, end, current]
+      properties:
+        year: { type: integer }
+        label: { type: string }
+        start: { type: string }
+        end: { type: string }
+        current: { type: boolean }
     TeamDetailResult:
       type: object
       required: [team, sport, record, upcomingGames, recentGames, roster, topPerformers, leagueTopPerformers]

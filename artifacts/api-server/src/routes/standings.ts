@@ -1,8 +1,9 @@
 import { Router, type IRouter } from "express";
 import { eq, and, isNotNull, gte, lt, lte } from "drizzle-orm";
 import { fullTeamName, leagueTeams } from "../lib/teamNames";
-import { currentSeason, countsInStandings } from "../lib/seasons";
+import { resolveSeason, availableSeasons, countsInStandings } from "../lib/seasons";
 import { db, gamesTable } from "@workspace/db";
+import { GetSeasonStandingsParams, GetSeasonStandingsResponse, GetStandingSeasonsResponse } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
@@ -133,12 +134,20 @@ function normalizeTeam(sport: string, name: string): string {
   return fullTeamName(sport, name);
 }
 
-router.get("/standings/:sport", async (req, res): Promise<void> => {
+router.get("/standings/:sport/seasons", (req, res): void => {
+  const sport = (req.params["sport"] as string).toUpperCase();
+  if (!leagueTeams(sport).length) { res.status(400).json({ error: "Unsupported sport" }); return; }
+  res.json(GetStandingSeasonsResponse.parse(availableSeasons(sport)));
+});
+
+router.get(["/standings/:sport", "/standings/:sport/seasons/:season"], async (req, res): Promise<void> => {
+  const parsed = GetSeasonStandingsParams.safeParse({ ...req.params, season: req.params["season"] ?? "current" });
+  if (!parsed.success) { res.status(400).json({ error: "Invalid sport or season" }); return; }
   const sport = (req.params["sport"] as string).toUpperCase();
   if (!leagueTeams(sport).length) { res.status(400).json({ error: "Unsupported sport" }); return; }
   let season;
-  try { season = currentSeason(sport); }
-  catch (error) { res.status(503).json({ error: (error as Error).message }); return; }
+  try { season = resolveSeason(sport, req.params["season"] as string | undefined); }
+  catch (error) { res.status(error instanceof RangeError ? 400 : 503).json({ error: (error as Error).message }); return; }
 
   const games = await db
     .select()
@@ -171,7 +180,8 @@ router.get("/standings/:sport", async (req, res): Promise<void> => {
 
   // Conference/All-Star placeholder entries — skip them
   const actualTeams = new Set(leagueTeams(sport));
-  for (const team of actualTeams) ensure(team);
+  // Keep the current-season zero-record view; historical tables show participants only.
+  if (season.today < season.end) for (const team of actualTeams) ensure(team);
   const SKIP_TEAMS = new Set(["AFC", "NFC", "AL", "NL", "American League", "National League", "TBD", "tbd", "TBA", "tba"]);
 
   for (const g of games) {
@@ -227,7 +237,7 @@ router.get("/standings/:sport", async (req, res): Promise<void> => {
     })
     .sort((a, b) => b.winPct - a.winPct || b.wins - a.wins);
 
-  res.json(standings);
+  res.json(GetSeasonStandingsResponse.parse(standings));
 });
 
 export default router;

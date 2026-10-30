@@ -101,6 +101,7 @@ import type {
   SharedBetStats,
   ShoeSaleInput,
   ShoeSaleRow,
+  StandingSeason,
   StandingsEntry,
   Team,
   TeamDetailResult,
@@ -1139,6 +1140,252 @@ export function useGetStandings<TData = Awaited<ReturnType<typeof getStandings>>
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetStandingsQueryOptions(sport,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetStandingSeasonsUrl = (sport: string,) => {
+
+
+
+
+  return `/api/standings/${sport}/seasons`
+}
+
+/**
+ * @summary List started seasons with verified league calendars
+ */
+export const getStandingSeasons = async (sport: string, options?: RequestInit): Promise<StandingSeason[]> => {
+
+  return customFetch<StandingSeason[]>(getGetStandingSeasonsUrl(sport),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStandingSeasonsQueryKey = (sport: string,) => {
+    return [
+    `/api/standings/${sport}/seasons`
+    ] as const;
+    }
+
+
+export const getGetStandingSeasonsQueryOptions = <TData = Awaited<ReturnType<typeof getStandingSeasons>>, TError = ErrorType<unknown>>(sport: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStandingSeasons>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStandingSeasonsQueryKey(sport);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStandingSeasons>>> = ({ signal }) => getStandingSeasons(sport, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(sport), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStandingSeasons>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetStandingSeasonsQueryResult = NonNullable<Awaited<ReturnType<typeof getStandingSeasons>>>
+export type GetStandingSeasonsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List started seasons with verified league calendars
+ */
+
+export function useGetStandingSeasons<TData = Awaited<ReturnType<typeof getStandingSeasons>>, TError = ErrorType<unknown>>(
+ sport: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStandingSeasons>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetStandingSeasonsQueryOptions(sport,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetSeasonStandingsUrl = (sport: string,
+    season: string,) => {
+
+
+
+
+  return `/api/standings/${sport}/seasons/${season}`
+}
+
+/**
+ * @summary Get regular-season standings for a starting year or current
+ */
+export const getSeasonStandings = async (sport: string,
+    season: string, options?: RequestInit): Promise<StandingsEntry[]> => {
+
+  return customFetch<StandingsEntry[]>(getGetSeasonStandingsUrl(sport,season),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSeasonStandingsQueryKey = (sport: string,
+    season: string,) => {
+    return [
+    `/api/standings/${sport}/seasons/${season}`
+    ] as const;
+    }
+
+
+export const getGetSeasonStandingsQueryOptions = <TData = Awaited<ReturnType<typeof getSeasonStandings>>, TError = ErrorType<void>>(sport: string,
+    season: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSeasonStandings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSeasonStandingsQueryKey(sport,season);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSeasonStandings>>> = ({ signal }) => getSeasonStandings(sport,season, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(sport && season), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSeasonStandings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSeasonStandingsQueryResult = NonNullable<Awaited<ReturnType<typeof getSeasonStandings>>>
+export type GetSeasonStandingsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get regular-season standings for a starting year or current
+ */
+
+export function useGetSeasonStandings<TData = Awaited<ReturnType<typeof getSeasonStandings>>, TError = ErrorType<void>>(
+ sport: string,
+    season: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSeasonStandings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSeasonStandingsQueryOptions(sport,season,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetSeasonTeamDetailUrl = (sport: string,
+    abbr: string,
+    season: string,) => {
+
+
+
+
+  return `/api/teams/${sport}/${abbr}/seasons/${season}`
+}
+
+/**
+ * @summary Team record and schedule for a season; roster and performers remain current
+ */
+export const getSeasonTeamDetail = async (sport: string,
+    abbr: string,
+    season: string, options?: RequestInit): Promise<TeamDetailResult> => {
+
+  return customFetch<TeamDetailResult>(getGetSeasonTeamDetailUrl(sport,abbr,season),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSeasonTeamDetailQueryKey = (sport: string,
+    abbr: string,
+    season: string,) => {
+    return [
+    `/api/teams/${sport}/${abbr}/seasons/${season}`
+    ] as const;
+    }
+
+
+export const getGetSeasonTeamDetailQueryOptions = <TData = Awaited<ReturnType<typeof getSeasonTeamDetail>>, TError = ErrorType<void>>(sport: string,
+    abbr: string,
+    season: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSeasonTeamDetail>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSeasonTeamDetailQueryKey(sport,abbr,season);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSeasonTeamDetail>>> = ({ signal }) => getSeasonTeamDetail(sport,abbr,season, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(sport && abbr && season), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSeasonTeamDetail>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSeasonTeamDetailQueryResult = NonNullable<Awaited<ReturnType<typeof getSeasonTeamDetail>>>
+export type GetSeasonTeamDetailQueryError = ErrorType<void>
+
+
+/**
+ * @summary Team record and schedule for a season; roster and performers remain current
+ */
+
+export function useGetSeasonTeamDetail<TData = Awaited<ReturnType<typeof getSeasonTeamDetail>>, TError = ErrorType<void>>(
+ sport: string,
+    abbr: string,
+    season: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSeasonTeamDetail>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSeasonTeamDetailQueryOptions(sport,abbr,season,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

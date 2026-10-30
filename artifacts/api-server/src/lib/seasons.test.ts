@@ -1,10 +1,40 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 // @ts-ignore Node native TS tests require explicit extensions.
-import { currentSeason, countsInStandings, OPENING_DAYS } from "./seasons.ts";
+import { currentSeason, countsInStandings, OPENING_DAYS, resolveSeason, availableSeasons } from "./seasons.ts";
 // @ts-ignore Node native TS tests require explicit extensions.
 import { espnMetadata, officialBasketballMetadata, mlbMetadata, nflverseMetadata, seasonYear } from "./gameSeasonMetadata.ts";
 import { AdminCreateGameBody, AdminUpdateGameBody } from "@workspace/api-zod";
+
+test("historical seasons use verified sport boundaries and reject unavailable years", () => {
+  const now = new Date("2026-11-01T12:00:00Z");
+  for (const sport of Object.keys(OPENING_DAYS)) {
+    const historical = resolveSeason(sport, "2024", now);
+    assert.equal(historical.start, OPENING_DAYS[sport][2024]);
+    assert.equal(historical.end, OPENING_DAYS[sport][2025]);
+    assert.deepEqual(resolveSeason(sport, undefined, now), currentSeason(sport, now));
+    assert.deepEqual(availableSeasons(sport, now).map(s => s.year), [2026, 2025, 2024]);
+    assert.equal(availableSeasons(sport, now).filter(s => s.current).length, 1);
+    const game = { season: 2024, phase: "regular", status: "final",
+      date: historical.start, homeScore: 10, awayScore: 7 };
+    assert.equal(countsInStandings(game, historical, sport), true);
+    assert.equal(countsInStandings(game, currentSeason(sport, now), sport), false);
+    assert.equal(countsInStandings({ ...game, date: historical.end }, historical, sport), false);
+    for (const invalid of ["2023", "2027", "2024junk", "2024.5", ""])
+      assert.throws(() => resolveSeason(sport, invalid, now), RangeError);
+  }
+});
+
+test("completed historical seasons remain accessible after calendar expiry", () => {
+  assert.equal(resolveSeason("NBA", "2024", new Date("2028-11-01")).year, 2024);
+  assert.throws(() => resolveSeason("NBA", "2026", new Date("2028-11-01")));
+  assert.deepEqual(availableSeasons("NBA", new Date("2026-10-19")).map(s => s.year), [2025, 2024]);
+  for (const sport of ["NBA", "NFL"]) {
+    const season = resolveSeason(sport, "2024", new Date("2026-11-01"));
+    assert.equal(countsInStandings({ season: 2024, phase: "regular", status: "final",
+      date: "2025-01-05", homeScore: 10, awayScore: 7 }, season, sport), true);
+  }
+});
 
 test("official opening days reset all leagues at Eastern midnight, not the first of the month", () => {
   for (const [sport, dates] of Object.entries(OPENING_DAYS)) {

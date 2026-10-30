@@ -114,6 +114,7 @@ export * from './sharedBetStatsBySportItem';
 export * from './shoeSaleInput';
 export * from './shoeSaleRow';
 export * from './sportBreakdown';
+export * from './standingSeason';
 export * from './standingsEntry';
 export * from './team';
 export * from './teamDetailResult';

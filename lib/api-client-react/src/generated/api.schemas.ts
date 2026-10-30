@@ -904,6 +904,14 @@ export interface TopPerformerEntry {
   gamesPlayed: number;
 }
 
+export interface StandingSeason {
+  year: number;
+  label: string;
+  start: string;
+  end: string;
+  current: boolean;
+}
+
 export interface TeamDetailResult {
   team: string;
   sport: string;

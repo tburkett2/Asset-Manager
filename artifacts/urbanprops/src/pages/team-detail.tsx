@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useParams, Link } from "wouter";
-import { useGetTeamDetail } from "@workspace/api-client-react";
+import { useParams, Link, useSearch } from "wouter";
+import { useGetSeasonTeamDetail, getGetSeasonTeamDetailQueryKey } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -39,7 +39,11 @@ export default function TeamDetail() {
   const [tab, setTab] = useState<TabId>("schedule");
   const [performerScope, setPerformerScope] = useState<"team" | "league">("team");
 
-  const { data, isLoading, error } = useGetTeamDetail(sport, abbr);
+  const season = new URLSearchParams(useSearch()).get("season") ?? "current";
+  const standingsHref = `/standings?sport=${sport}&season=${encodeURIComponent(season)}`;
+  const { data, isLoading, error } = useGetSeasonTeamDetail(sport, abbr, season, {
+    query: { queryKey: getGetSeasonTeamDetailQueryKey(sport, abbr, season), staleTime: 0, placeholderData: undefined },
+  });
 
   if (isLoading) return (
     <div className="space-y-6">
@@ -55,7 +59,7 @@ export default function TeamDetail() {
     <div className="text-center py-20">
       <AlertTriangle className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
       <p className="text-muted-foreground text-sm">Team not found or no data available.</p>
-      <Link href="/standings" className="text-primary text-sm mt-2 inline-block hover:underline">← Back to Standings</Link>
+      <Link href={standingsHref} className="text-primary text-sm mt-2 inline-block hover:underline">← Back to Standings</Link>
     </div>
   );
 
@@ -67,7 +71,7 @@ export default function TeamDetail() {
   return (
     <div className="space-y-6">
       {/* Back */}
-      <Link href="/standings" className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground text-sm transition-colors w-fit">
+      <Link href={standingsHref} className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground text-sm transition-colors w-fit">
         <ChevronLeft className="w-4 h-4" />Back to Standings
       </Link>
 
@@ -80,7 +84,7 @@ export default function TeamDetail() {
             </div>
             <div>
               <h1 className="text-2xl font-bold text-foreground">{abbr}</h1>
-              <p className="text-muted-foreground text-sm">{sport}</p>
+              <p className="text-muted-foreground text-sm">{sport} · {season === "current" ? "Current season" : `${season} season (starting year)`}</p>
             </div>
           </div>
           <div className="flex gap-6 text-center">
@@ -97,7 +101,7 @@ export default function TeamDetail() {
             <div>
               <p className="text-3xl font-bold text-foreground">
                 {record.gamesPlayed > 0
-                  ? (record.wins / record.gamesPlayed).toFixed(3).replace(/^0/, "")
+                  ? ((record.wins + (record.gamesPlayed - record.wins - record.losses) * 0.5) / record.gamesPlayed).toFixed(3).replace(/^0/, "")
                   : ".000"}
               </p>
               <p className="text-xs text-muted-foreground uppercase tracking-wider mt-0.5">Win %</p>
@@ -106,6 +110,7 @@ export default function TeamDetail() {
         </div>
       </div>
 
+      <p className="text-xs text-muted-foreground">Record and schedule reflect the selected regular season. Roster, injuries and top performers show current data, not historical snapshots.</p>
       {/* Tabs */}
       <div className="flex gap-1 overflow-x-auto border-b border-border">
         {TABS.map(({ id, label, icon: Icon }) => {
@@ -150,7 +155,7 @@ export default function TeamDetail() {
                         <div>
                           <p className="text-sm font-medium text-foreground">
                             {isHome ? "vs " : "@ "}
-                            <Link href={`/teams/${sport}/${opponent}`} className="hover:text-primary transition-colors">{opponent}</Link>
+                            <Link href={`/teams/${sport}/${encodeURIComponent(opponent)}?season=${encodeURIComponent(season)}`} className="hover:text-primary transition-colors">{opponent}</Link>
                           </p>
                           <p className="text-xs text-muted-foreground">{g.date}{g.venue ? ` · ${g.venue}` : ""}</p>
                         </div>
@@ -181,7 +186,7 @@ export default function TeamDetail() {
                         <div>
                           <p className="text-sm font-medium text-foreground">
                             {isHome ? "vs " : "@ "}
-                            <Link href={`/teams/${sport}/${opponent}`} className="hover:text-primary transition-colors">{opponent}</Link>
+                            <Link href={`/teams/${sport}/${encodeURIComponent(opponent)}?season=${encodeURIComponent(season)}`} className="hover:text-primary transition-colors">{opponent}</Link>
                           </p>
                           <p className="text-xs text-muted-foreground">{g.date}</p>
                         </div>

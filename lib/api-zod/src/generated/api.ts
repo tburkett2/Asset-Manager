@@ -417,6 +417,171 @@ export const GetStandingsResponse = zod.array(GetStandingsResponseItem)
 
 
 /**
+ * @summary List started seasons with verified league calendars
+ */
+export const GetStandingSeasonsParams = zod.object({
+  "sport": zod.coerce.string()
+})
+
+export const GetStandingSeasonsResponseItem = zod.object({
+  "year": zod.number(),
+  "label": zod.string(),
+  "start": zod.string(),
+  "end": zod.string(),
+  "current": zod.boolean()
+})
+export const GetStandingSeasonsResponse = zod.array(GetStandingSeasonsResponseItem)
+
+
+/**
+ * @summary Get regular-season standings for a starting year or current
+ */
+export const getSeasonStandingsPathSeasonRegExp = new RegExp('^(current|[0-9]{4})$');
+
+
+export const GetSeasonStandingsParams = zod.object({
+  "sport": zod.coerce.string(),
+  "season": zod.coerce.string().regex(getSeasonStandingsPathSeasonRegExp)
+})
+
+export const GetSeasonStandingsResponseItem = zod.object({
+  "team": zod.string(),
+  "sport": zod.string(),
+  "wins": zod.number(),
+  "losses": zod.number(),
+  "gamesPlayed": zod.number(),
+  "winPct": zod.number(),
+  "pointsFor": zod.number().optional(),
+  "pointsAgainst": zod.number().optional(),
+  "streak": zod.string().optional()
+})
+export const GetSeasonStandingsResponse = zod.array(GetSeasonStandingsResponseItem)
+
+
+/**
+ * @summary Team record and schedule for a season; roster and performers remain current
+ */
+export const getSeasonTeamDetailPathSeasonRegExp = new RegExp('^(current|[0-9]{4})$');
+
+
+export const GetSeasonTeamDetailParams = zod.object({
+  "sport": zod.coerce.string(),
+  "abbr": zod.coerce.string(),
+  "season": zod.coerce.string().regex(getSeasonTeamDetailPathSeasonRegExp)
+})
+
+export const getSeasonTeamDetailResponseUpcomingGamesItemSeasonMin = 1900;
+export const getSeasonTeamDetailResponseUpcomingGamesItemSeasonMax = 2200;
+export const getSeasonTeamDetailResponseUpcomingGamesItemSeasonMultipleOf = 1;
+
+export const getSeasonTeamDetailResponseRecentGamesItemSeasonMin = 1900;
+export const getSeasonTeamDetailResponseRecentGamesItemSeasonMax = 2200;
+export const getSeasonTeamDetailResponseRecentGamesItemSeasonMultipleOf = 1;
+
+
+
+export const GetSeasonTeamDetailResponse = zod.object({
+  "team": zod.string(),
+  "sport": zod.string(),
+  "record": zod.object({
+  "wins": zod.number(),
+  "losses": zod.number(),
+  "gamesPlayed": zod.number()
+}),
+  "upcomingGames": zod.array(zod.object({
+  "season": zod.number().min(getSeasonTeamDetailResponseUpcomingGamesItemSeasonMin).max(getSeasonTeamDetailResponseUpcomingGamesItemSeasonMax).multipleOf(getSeasonTeamDetailResponseUpcomingGamesItemSeasonMultipleOf).nullish().describe('Starting year of the league season; null if unverified.'),
+  "phase": zod.enum(['preseason', 'regular', 'postseason', 'exhibition', 'unknown']).optional(),
+  "id": zod.number(),
+  "sport": zod.string(),
+  "date": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "homeScore": zod.number().nullish(),
+  "awayScore": zod.number().nullish(),
+  "isCompleted": zod.boolean().optional(),
+  "status": zod.string().nullish(),
+  "venue": zod.string().nullish(),
+  "startTime": zod.string().nullish()
+})),
+  "recentGames": zod.array(zod.object({
+  "season": zod.number().min(getSeasonTeamDetailResponseRecentGamesItemSeasonMin).max(getSeasonTeamDetailResponseRecentGamesItemSeasonMax).multipleOf(getSeasonTeamDetailResponseRecentGamesItemSeasonMultipleOf).nullish().describe('Starting year of the league season; null if unverified.'),
+  "phase": zod.enum(['preseason', 'regular', 'postseason', 'exhibition', 'unknown']).optional(),
+  "id": zod.number(),
+  "sport": zod.string(),
+  "date": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "homeScore": zod.number().nullish(),
+  "awayScore": zod.number().nullish(),
+  "isCompleted": zod.boolean().optional(),
+  "status": zod.string().nullish(),
+  "venue": zod.string().nullish(),
+  "startTime": zod.string().nullish()
+})),
+  "roster": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "team": zod.string(),
+  "sport": zod.string(),
+  "position": zod.string(),
+  "activeStatus": zod.boolean(),
+  "jerseyNumber": zod.string().nullish(),
+  "imageUrl": zod.string().nullish(),
+  "avgPoints": zod.number().nullish(),
+  "avgRebounds": zod.number().nullish(),
+  "avgAssists": zod.number().nullish(),
+  "avgPassingYards": zod.number().nullish(),
+  "avgRushingYards": zod.number().nullish(),
+  "avgReceivingYards": zod.number().nullish(),
+  "avgStrikeouts": zod.number().nullish(),
+  "avgHits": zod.number().nullish(),
+  "gamesPlayed": zod.number().nullish(),
+  "injuryStatus": zod.string().nullish(),
+  "injuryNote": zod.string().nullish()
+})),
+  "topPerformers": zod.array(zod.object({
+  "playerId": zod.number(),
+  "playerName": zod.string(),
+  "team": zod.string(),
+  "imageUrl": zod.string().nullish(),
+  "statType": zod.string(),
+  "value": zod.number(),
+  "gamesPlayed": zod.number()
+})),
+  "leagueTopPerformers": zod.array(zod.object({
+  "playerId": zod.number(),
+  "playerName": zod.string(),
+  "team": zod.string(),
+  "imageUrl": zod.string().nullish(),
+  "statType": zod.string(),
+  "value": zod.number(),
+  "gamesPlayed": zod.number()
+})),
+  "injuredPlayers": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "team": zod.string(),
+  "sport": zod.string(),
+  "position": zod.string(),
+  "activeStatus": zod.boolean(),
+  "jerseyNumber": zod.string().nullish(),
+  "imageUrl": zod.string().nullish(),
+  "avgPoints": zod.number().nullish(),
+  "avgRebounds": zod.number().nullish(),
+  "avgAssists": zod.number().nullish(),
+  "avgPassingYards": zod.number().nullish(),
+  "avgRushingYards": zod.number().nullish(),
+  "avgReceivingYards": zod.number().nullish(),
+  "avgStrikeouts": zod.number().nullish(),
+  "avgHits": zod.number().nullish(),
+  "gamesPlayed": zod.number().nullish(),
+  "injuryStatus": zod.string().nullish(),
+  "injuryNote": zod.string().nullish()
+})).optional()
+})
+
+
+/**
  * @summary Get team detail — roster, schedule, stats, top performers, injury report
  */
 export const GetTeamDetailParams = zod.object({
