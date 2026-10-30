@@ -181,6 +181,9 @@ importers:
       '@workspace/db':
         specifier: workspace:*
         version: link:../../lib/db
+      '@workspace/prop-engine':
+        specifier: workspace:*
+        version: link:../../lib/prop-engine
       cookie-parser:
         specifier: ^1.4.7
         version: 1.4.7
@@ -662,11 +665,19 @@ importers:
         specifier: ^0.31.10
         version: 0.31.10
 
+  lib/prop-engine: {}
+
   scripts:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
         version: 25.6.2
+      '@workspace/prop-engine':
+        specifier: workspace:*
+        version: link:../lib/prop-engine
+      pg:
+        specifier: ^8.20.0
+        version: 8.20.0
       tsx:
         specifier: 'catalog:'
         version: 4.21.0

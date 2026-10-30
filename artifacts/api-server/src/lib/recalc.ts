@@ -1,6 +1,7 @@
 import { eq, inArray, notInArray, sql } from "drizzle-orm";
 import { db, playersTable, playerGameLogsTable, propLinesTable } from "@workspace/db";
-import { calculateHitRate, calculateOverProb, calcConfidence, statKeyForType } from "./probEngine";
+import { calculateHitRate, statKeyForType } from "./probEngine";
+import { preparePrediction } from "./predictionService.js";
 
 export async function recalcPlayerProps(playerId: number): Promise<number> {
   const logs = await db.select().from(playerGameLogsTable)
@@ -10,27 +11,23 @@ export async function recalcPlayerProps(playerId: number): Promise<number> {
 
   const props = await db.select().from(propLinesTable).where(eq(propLinesTable.playerId, playerId));
   let count = 0;
+  const predict = props.length ? await preparePrediction(playerId) : null;
 
   for (const prop of props) {
     const statKey = statKeyForType(prop.statType);
     const hr5  = calculateHitRate(logs.slice(0, 5),  statKey, prop.lineNumber);
     const hr10 = calculateHitRate(logs.slice(0, 10), statKey, prop.lineNumber);
     const hr20 = calculateHitRate(logs,              statKey, prop.lineNumber);
-    const overProb = calculateOverProb(logs, statKey, prop.lineNumber);
-    const confidence = calcConfidence(hr10, logs.length);
-    const vals = logs.map((l) => {
-      const v = (l as any)[statKey];
-      return typeof v === "number" ? v : null;
-    }).filter((v): v is number => v !== null);
-    const avg = vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-
+    const prediction = predict!(statKey, prop.lineNumber);
+    const overProb = prediction.simulation?.conditionalOverProbability ?? 50;
+    const confidence = prediction.confidence;
     await db.update(propLinesTable).set({
       calculatedOverProb:    overProb,
       calculatedUnderProb:   100 - overProb,
       hitRateLast5:          hr5,
       hitRateLast10:         hr10,
       hitRateLast20:         hr20,
-      avgStatValue:          avg !== null ? Math.round(avg * 10) / 10 : null,
+      avgStatValue:          prediction.mean !== null ? Math.round(prediction.mean * 10) / 10 : null,
       confidence,
     }).where(eq(propLinesTable.id, prop.id));
     count++;
@@ -134,14 +131,17 @@ export async function autoCreatePropLines(playerIds: number[]): Promise<number> 
     const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
     if (avg < 0.5) continue;
 
-    // Line = rolling average rounded to nearest 0.5
-    const lineNumber = Math.round(avg * 2) / 2;
-
-    const overProb   = calculateOverProb(logs, statKey, lineNumber);
+    const predict = await preparePrediction(player.id);
+    const baselinePrediction = predict(statKey, 0);
+    if (baselinePrediction.mean === null || baselinePrediction.mean < 0.5) continue;
+    // App-generated reference line, not a historical sportsbook quote.
+    const lineNumber = Math.round(baselinePrediction.mean * 2) / 2;
+    const prediction = predict(statKey, lineNumber);
+    const overProb = prediction.simulation?.conditionalOverProbability ?? 50;
     const hr5        = calculateHitRate(logs.slice(0, 5),  statKey, lineNumber);
     const hr10       = calculateHitRate(logs.slice(0, 10), statKey, lineNumber);
     const hr20       = calculateHitRate(logs,              statKey, lineNumber);
-    const confidence = calcConfidence(hr10, logs.length);
+    const confidence = prediction.confidence;
 
     await db.insert(propLinesTable).values({
       playerId:            player.id,
@@ -152,7 +152,7 @@ export async function autoCreatePropLines(playerIds: number[]): Promise<number> 
       hitRateLast5:        hr5,
       hitRateLast10:       hr10,
       hitRateLast20:       hr20,
-      avgStatValue:        Math.round(avg * 10) / 10,
+      avgStatValue:        prediction.mean !== null ? Math.round(prediction.mean * 10) / 10 : null,
       confidence,
     });
 

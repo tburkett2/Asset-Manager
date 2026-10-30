@@ -1,7 +1,8 @@
 import { db, oddsCacheTable, oddsRefreshLogTable, propLinesTable, playersTable, playerGameLogsTable } from "@workspace/db";
 import { eq, and, ilike, sql } from "drizzle-orm";
 import { logger } from "./logger";
-import { calculateHitRate, calculateOverProb, calcConfidence, statKeyForType } from "./probEngine";
+import { calculateHitRate, statKeyForType } from "./probEngine";
+import { preparePrediction } from "./predictionService.js";
 
 const ODDS_API_KEY = process.env.ODDS_API_KEY!;
 const BASE_URL = "https://api.the-odds-api.com/v4";
@@ -187,17 +188,13 @@ async function syncPropLineFromOdds(sport: string, playerName: string, statType:
     .limit(20);
 
   const statKey = statKeyForType(statType);
-  const hr5 = calculateHitRate(logs, statKey, lineNumber);
+  const hr5 = calculateHitRate(logs.slice(0, 5), statKey, lineNumber);
   const hr10 = calculateHitRate(logs.slice(0, 10), statKey, lineNumber);
   const hr20 = calculateHitRate(logs, statKey, lineNumber);
-  const overProb = calculateOverProb(logs, statKey, lineNumber);
-  const confidence = calcConfidence(hr10, logs.length);
-
-  const vals = logs.map((l: any) => {
-    const v = l[statKey as keyof typeof l];
-    return typeof v === "number" ? v : null;
-  }).filter((v: any) => v !== null) as number[];
-  const avg = vals.length > 0 ? vals.reduce((a: number, b: number) => a + b, 0) / vals.length : null;
+  const predict = await preparePrediction(player.id);
+  const prediction = predict(statKey, lineNumber);
+  const overProb = prediction.simulation?.conditionalOverProbability ?? 50;
+  const confidence = prediction.confidence;
 
   const [existing] = await db
     .select()
@@ -208,14 +205,14 @@ async function syncPropLineFromOdds(sport: string, playerName: string, statType:
     await db.update(propLinesTable).set({
       lineNumber, calculatedOverProb: overProb, calculatedUnderProb: 100 - overProb,
       hitRateLast5: hr5, hitRateLast10: hr10, hitRateLast20: hr20,
-      avgStatValue: avg ? Math.round(avg * 10) / 10 : null, confidence,
+      avgStatValue: prediction.mean !== null ? Math.round(prediction.mean * 10) / 10 : null, confidence,
     }).where(eq(propLinesTable.id, existing.id));
   } else {
     await db.insert(propLinesTable).values({
       playerId: player.id, statType, lineNumber,
       calculatedOverProb: overProb, calculatedUnderProb: 100 - overProb,
       hitRateLast5: hr5, hitRateLast10: hr10, hitRateLast20: hr20,
-      avgStatValue: avg ? Math.round(avg * 10) / 10 : null, confidence,
+      avgStatValue: prediction.mean !== null ? Math.round(prediction.mean * 10) / 10 : null, confidence,
     });
   }
 }

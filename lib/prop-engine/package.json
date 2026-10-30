@@ -1,0 +1,8 @@
+{
+  "name": "@workspace/prop-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" }, "./repository": "./repository.js" },
+  "scripts": { "test": "node --test engine.test.js" }
+}

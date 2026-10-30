@@ -5,9 +5,12 @@
   "type": "module",
   "scripts": {
     "hello": "tsx ./src/hello.ts",
+    "backtest:props": "node ./backtestProps.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
+    "@workspace/prop-engine": "workspace:*",
+    "pg": "^8.20.0",
     "@types/node": "catalog:",
     "tsx": "catalog:"
   }
