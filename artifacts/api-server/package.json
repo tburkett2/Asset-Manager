@@ -8,7 +8,8 @@
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test:odds": "node --test src/lib/archiveQuotes.test.ts src/lib/oddsCapture*.test.ts"
+    "test:odds": "node --test src/lib/archiveQuotes.test.ts src/lib/oddsCapture*.test.ts",
+    "test:odds:pg": "ODDS_CAPTURE_PG_TEST=1 node --test src/lib/oddsCaptureScheduler.pg.test.ts"
   },
   "dependencies": {
     "@clerk/express": "^2.1.26",

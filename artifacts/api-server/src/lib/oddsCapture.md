@@ -49,6 +49,22 @@ never logged.
 
 Tests: `pnpm --filter @workspace/api-server test:odds`.
 
+Real PostgreSQL failure tests: `pnpm --filter @workspace/api-server test:odds:pg`.
+This opt-in suite requires `DATABASE_URL` and permission to create a schema and
+terminate its own database sessions. It creates a randomly named schema using
+the actual Drizzle checkpoint definition, restricts search_path to that schema
+and pg_catalog, and drops only that schema in cleanup. A separate two-integer
+advisory-lock namespace avoids the live scheduler lock. Every provider HTTP
+request is mocked and the API key is replaced with a dummy for the test.
+Connection-string `options` are removed before applying test options, and each
+checked-out session verifies its effective schema before scheduler queries.
+No application tables or scheduler checkpoints are read or changed.
+The suite checks real session exclusion and connection-drop lock release,
+failed pre-dispatch writes, and restart recovery from a committed reservation
+before dispatch. Ordinary `test:odds` skips these database tests explicitly.
+If a test process is forcibly killed, its `capture_test_*` schema may remain;
+remove only the specific abandoned test schema, never the application checkpoint.
+
 Admins can view Quote Capture Health under Admin → Tools. The admin-only
 `GET /api/odds/capture-health` returns current rolling budget usage, last-known
 provider quota/backoff and the latest 30 completed invocation summaries.
