@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, and, isNotNull, gte, lt, lte } from "drizzle-orm";
 import { fullTeamName, leagueTeams } from "../lib/teamNames";
-import { currentSeason } from "../lib/seasons";
+import { currentSeason, countsInStandings } from "../lib/seasons";
 import { db, gamesTable } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -136,7 +136,9 @@ function normalizeTeam(sport: string, name: string): string {
 router.get("/standings/:sport", async (req, res): Promise<void> => {
   const sport = (req.params["sport"] as string).toUpperCase();
   if (!leagueTeams(sport).length) { res.status(400).json({ error: "Unsupported sport" }); return; }
-  const season = currentSeason(sport);
+  let season;
+  try { season = currentSeason(sport); }
+  catch (error) { res.status(503).json({ error: (error as Error).message }); return; }
 
   const games = await db
     .select()
@@ -173,6 +175,7 @@ router.get("/standings/:sport", async (req, res): Promise<void> => {
   const SKIP_TEAMS = new Set(["AFC", "NFC", "AL", "NL", "American League", "National League", "TBD", "tbd", "TBA", "tba"]);
 
   for (const g of games) {
+    if (!countsInStandings(g, season, sport)) continue;
     if (!actualTeams.has(normalizeTeam(sport, g.homeTeam)) || !actualTeams.has(normalizeTeam(sport, g.awayTeam))) continue;
     if (SKIP_TEAMS.has(g.homeTeam) || SKIP_TEAMS.has(g.awayTeam)) continue;
     if (g.homeScore === null || g.homeScore === undefined || g.awayScore === null || g.awayScore === undefined) continue;

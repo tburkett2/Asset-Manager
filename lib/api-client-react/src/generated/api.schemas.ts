@@ -165,7 +165,26 @@ export interface UpsertPlayerInput {
   gamesPlayed?: number;
 }
 
+export type GamePhase = typeof GamePhase[keyof typeof GamePhase];
+
+
+export const GamePhase = {
+  preseason: 'preseason',
+  regular: 'regular',
+  postseason: 'postseason',
+  exhibition: 'exhibition',
+  unknown: 'unknown',
+} as const;
+
 export interface Game {
+  /**
+     * Starting year of the league season; null if unverified.
+     * @minimum 1900
+     * @maximum 2200
+     * @nullable
+     */
+  season?: number | null;
+  phase?: GamePhase;
   id: number;
   sport: string;
   date: string;
@@ -898,6 +917,13 @@ export interface TeamDetailResult {
 }
 
 export interface GameCreateInput {
+  /**
+     * @minimum 1900
+     * @maximum 2200
+     * @nullable
+     */
+  season?: number | null;
+  phase?: GamePhase;
   sport: string;
   date: string;
   homeTeam: string;
@@ -933,6 +959,13 @@ export interface BoxscoreImportResult {
 }
 
 export interface GameEditInput {
+  /**
+     * @minimum 1900
+     * @maximum 2200
+     * @nullable
+     */
+  season?: number | null;
+  phase?: GamePhase;
   homeTeam?: string;
   awayTeam?: string;
   /** @nullable */

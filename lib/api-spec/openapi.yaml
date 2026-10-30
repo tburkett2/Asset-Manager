@@ -1938,6 +1938,14 @@ components:
       type: object
       required: [id, sport, date, homeTeam, awayTeam]
       properties:
+        season:
+          type: ["integer", "null"]
+          minimum: 1900
+          maximum: 2200
+          multipleOf: 1
+          description: Starting year of the league season; null if unverified.
+        phase:
+          $ref: "#/components/schemas/GamePhase"
         id:
           type: integer
         sport:
@@ -3115,6 +3123,13 @@ components:
       type: object
       required: [sport, date, homeTeam, awayTeam]
       properties:
+        season:
+          type: ["integer", "null"]
+          minimum: 1900
+          maximum: 2200
+          multipleOf: 1
+        phase:
+          $ref: "#/components/schemas/GamePhase"
         sport:
           type: string
         date:
@@ -3166,9 +3181,20 @@ components:
               row:
                 type: integer
 
+    GamePhase:
+      type: string
+      enum: [preseason, regular, postseason, exhibition, unknown]
+
     GameEditInput:
       type: object
       properties:
+        season:
+          type: ["integer", "null"]
+          minimum: 1900
+          maximum: 2200
+          multipleOf: 1
+        phase:
+          $ref: "#/components/schemas/GamePhase"
         homeTeam:
           type: string
         awayTeam:

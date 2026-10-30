@@ -326,6 +326,18 @@ router.post("/admin/import/schedule-csv", requireAdmin, async (req, res): Promis
       // Only include a field in the update set if the CSV column was present —
       // this prevents re-importing a schedule from wiping venue, status, scores, etc.
       const updateSet: Record<string, unknown> = {};
+      const metadata: { season?: number | null; phase?: "preseason" | "regular" | "postseason" | "exhibition" | "unknown" } = {};
+      if (row["season"] !== undefined && row["season"].trim() !== "") {
+        const year = Number(row["season"]);
+        if (!Number.isInteger(year) || year < 1900 || year > 2200) throw new Error("season must be a starting year from 1900 to 2200");
+        metadata.season = year;
+      }
+      if (row["phase"] !== undefined && row["phase"].trim() !== "") {
+        const phase = row["phase"].trim().toLowerCase();
+        if (!["preseason", "regular", "postseason", "exhibition", "unknown"].includes(phase)) throw new Error("Invalid game phase");
+        metadata.phase = phase as typeof metadata.phase;
+      }
+      Object.assign(updateSet, metadata);
       if (csvHasVenue)     updateSet["venue"]       = venue ?? null;
       if (csvHasStatus)    updateSet["status"]      = status;
       if (csvHasCompleted) updateSet["isCompleted"] = isCompleted;
@@ -336,6 +348,7 @@ router.post("/admin/import/schedule-csv", requireAdmin, async (req, res): Promis
 
       await db.insert(gamesTable).values({
         sport, date, homeTeam, awayTeam, status, isCompleted,
+        ...metadata,
         ...(venue      !== undefined ? { venue }      : {}),
         ...(homeScore  !== null      ? { homeScore }  : {}),
         ...(awayScore  !== null      ? { awayScore }  : {}),

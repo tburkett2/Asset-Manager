@@ -5,8 +5,17 @@
  * UrbanProps sports analytics and player props API
  * OpenAPI spec version: 0.2.0
  */
+import type { GamePhase } from './gamePhase';
 
 export interface Game {
+  /**
+     * Starting year of the league season; null if unverified.
+     * @minimum 1900
+     * @maximum 2200
+     * @nullable
+     */
+  season?: number | null;
+  phase?: GamePhase;
   id: number;
   sport: string;
   date: string;

@@ -2,6 +2,7 @@ import { db, playersTable, gamesTable, playerGameLogsTable } from "@workspace/db
 import { sql, eq, and, gte, desc, asc, inArray, isNull } from "drizzle-orm";
 import { recalcPlayerProps, autoCreatePropLines } from "./recalc";
 import { resolveWnbaTeamName } from "./wnbaTeams";
+import { espnMetadata, officialBasketballMetadata, mlbMetadata, nflverseMetadata, seasonYear } from "./gameSeasonMetadata";
 
 export interface SportImportResult {
   sport: string;
@@ -76,6 +77,8 @@ async function upsertPlayers(rows: any[]): Promise<number> {
 }
 
 const GAMES_CONFLICT_SET = {
+  season:      sql`coalesce(excluded.season, games.season)`,
+  phase:       sql`case when excluded.phase = 'unknown' then games.phase else excluded.phase end`,
   status:      sql`excluded.status`,
   homeScore:   sql`excluded.home_score`,
   awayScore:   sql`excluded.away_score`,
@@ -116,6 +119,8 @@ async function upsertGames(rows: any[]): Promise<number> {
             await db.update(gamesTable)
               .set({
                 externalId:  row.externalId,
+                season: row.season ?? undefined,
+                phase: row.phase === "unknown" ? undefined : row.phase,
                 status:      row.status,
                 homeScore:   row.homeScore ?? null,
                 awayScore:   row.awayScore ?? null,
@@ -208,6 +213,7 @@ export async function importMlbSchedule(fromDate?: string): Promise<SportImportR
         const statusStr = g.status?.detailedState ?? "Scheduled";
         rows.push({
           externalId:  `mlb-${g.gamePk}`,
+          ...mlbMetadata(g.season, g.gameType),
           sport:       "MLB",
           date:        g.officialDate,
           homeTeam,
@@ -303,6 +309,7 @@ async function importNflScheduleEspn(fromDate?: string): Promise<SportImportResu
           rows.push({
             externalId,
             sport:       "NFL",
+            ...espnMetadata("NFL", event.season ?? { year, type: seasontype }),
             date:        dateStr || formatDate(new Date()),
             homeTeam:    home?.team?.abbreviation ?? "?",
             awayTeam:    away?.team?.abbreviation ?? "?",
@@ -390,6 +397,7 @@ async function importNflScheduleNflverse(fromDate?: string): Promise<SportImport
 
       rows.push({
         externalId:  `nfl-nflverse-${c[col("game_id")] ?? dateStr}`,
+        ...nflverseMetadata(season, c[col("game_type")]),
         sport:       "NFL",
         date:        dateStr,
         homeTeam:    c[col("home_team")] || "?",
@@ -549,6 +557,7 @@ async function importNbaScheduleEspn(fromDate?: string): Promise<SportImportResu
           rows.push({
             externalId,
             sport:       "NBA",
+            ...espnMetadata("NBA", event.season),
             date:        event.date?.slice(0, 10) ?? formatDate(new Date()),
             homeTeam:    home?.team?.abbreviation ?? "?",
             awayTeam:    away?.team?.abbreviation ?? "?",
@@ -603,6 +612,7 @@ export async function importNbaSchedule(fromDate?: string): Promise<SportImportR
 
         rows.push({
           externalId:  `nba-${g.gameId}`,
+          ...officialBasketballMetadata(g.gameId, data.leagueSchedule?.seasonYear),
           sport:       "NBA",
           date:        dateStr,
           homeTeam:    g.homeTeam?.teamTricode ?? g.homeTeam?.teamName ?? "?",
@@ -655,6 +665,8 @@ async function importTheSportsDbSchedule(
 
       rows.push({
         externalId:  `${dbSport.toLowerCase()}-tsdb-${event.idEvent}`,
+        season: seasonYear(String(event.strSeason ?? season).slice(0, 4)),
+        phase: "unknown",
         sport:       dbSport,
         date:        dateStr,
         homeTeam:    event.strHomeTeam ?? "?",
@@ -717,6 +729,7 @@ export async function importWnbaSchedule(fromDate?: string): Promise<SportImport
       const isFinal = statusCode === "3";
       rows.push({
         externalId:  `wnba-stats-${r[idx("GAME_ID")]}`,
+        ...officialBasketballMetadata(r[idx("GAME_ID")], season),
         sport:       "WNBA",
         date:        dateStr,
         homeTeam:    r[idx("HOME_TEAM_ABBREVIATION")] ?? "?",
@@ -780,6 +793,7 @@ async function importWnbaScheduleEspn(fromDate?: string): Promise<SportImportRes
           rows.push({
             externalId,
             sport:       "WNBA",
+            ...espnMetadata("WNBA", event.season),
             date:        event.date?.slice(0, 10) ?? formatDate(new Date()),
             homeTeam:    home?.team?.abbreviation ?? "?",
             awayTeam:    away?.team?.abbreviation ?? "?",

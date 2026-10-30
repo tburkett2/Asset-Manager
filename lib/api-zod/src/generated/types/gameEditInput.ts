@@ -5,8 +5,16 @@
  * UrbanProps sports analytics and player props API
  * OpenAPI spec version: 0.2.0
  */
+import type { GamePhase } from './gamePhase';
 
 export interface GameEditInput {
+  /**
+     * @minimum 1900
+     * @maximum 2200
+     * @nullable
+     */
+  season?: number | null;
+  phase?: GamePhase;
   homeTeam?: string;
   awayTeam?: string;
   /** @nullable */

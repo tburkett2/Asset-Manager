@@ -1,15 +1,18 @@
 import { Router, type IRouter } from "express";
 import { eq, and, or, ilike, desc, asc, sql } from "drizzle-orm";
 import { db, gamesTable, playersTable, playerGameLogsTable } from "@workspace/db";
-import { fullTeamName, teamFilter } from "../lib/teamNames";
-import { currentSeason } from "../lib/seasons";
+import { fullTeamName, teamFilter, leagueTeams } from "../lib/teamNames";
+import { currentSeason, countsInStandings } from "../lib/seasons";
 
 const router: IRouter = Router();
 
 router.get("/teams/:sport/:abbr", async (req, res): Promise<void> => {
   const sport = (req.params["sport"] as string).toUpperCase();
+  if (!leagueTeams(sport).length) { res.status(400).json({ error: "Unsupported sport" }); return; }
   const abbr = fullTeamName(sport, req.params["abbr"] as string);
-  const season = currentSeason(sport);
+  let season;
+  try { season = currentSeason(sport); }
+  catch (error) { res.status(503).json({ error: (error as Error).message }); return; }
 
   const teamGames = await db
     .select()
@@ -22,9 +25,9 @@ router.get("/teams/:sport/:abbr", async (req, res): Promise<void> => {
     )
     .orderBy(asc(gamesTable.date));
 
-  const completedGames = teamGames.filter((g) => g.date >= season.start && g.date < season.end &&
-    g.date <= season.today && g.homeScore !== null && g.awayScore !== null &&
-    (sport === "NFL" || g.homeScore !== g.awayScore));
+  const actualTeams = new Set(leagueTeams(sport));
+  const completedGames = teamGames.filter((g) => countsInStandings(g, season, sport) &&
+    actualTeams.has(fullTeamName(sport, g.homeTeam)) && actualTeams.has(fullTeamName(sport, g.awayTeam)));
   const upcomingGames = teamGames.filter((g) => !g.isCompleted).slice(0, 10);
   const recentGames = [...completedGames].reverse().slice(0, 10);
 

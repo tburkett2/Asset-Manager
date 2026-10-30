@@ -136,6 +136,8 @@ router.post("/admin/games", requireAdmin, async (req, res): Promise<void> => {
   const { sport, date, homeTeam, awayTeam, homeScore, awayScore, isCompleted, status, venue, startTime } = parsed.data;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [created] = await db.insert(gamesTable).values({
+    season: parsed.data.season ?? null,
+    phase: parsed.data.phase ?? "unknown",
     sport: sport.toUpperCase(),
     date,
     homeTeam,
@@ -143,7 +145,7 @@ router.post("/admin/games", requireAdmin, async (req, res): Promise<void> => {
     homeScore:   homeScore   ?? null,
     awayScore:   awayScore   ?? null,
     isCompleted: isCompleted ?? false,
-    status:      status      ?? null,
+    status:      status      ?? "scheduled",
     venue:       venue       ?? null,
     startTime:   startTime   ?? null,
   } as any).returning();

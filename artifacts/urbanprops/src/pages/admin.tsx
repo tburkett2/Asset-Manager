@@ -1091,7 +1091,8 @@ function ImportTab() {
       <div className="bg-card border border-border rounded-xl p-4 space-y-3">
         <h4 className="text-sm font-semibold text-foreground">Import Schedule (CSV)</h4>
         <p className="text-xs text-muted-foreground">
-          Required: <span className="font-mono text-foreground">sport, date, homeTeam, awayTeam</span> · Optional: <span className="font-mono text-foreground">time, location, status, homeScore, awayScore, isCompleted</span><br />
+          Required: <span className="font-mono text-foreground">sport, date, homeTeam, awayTeam</span> · Optional: <span className="font-mono text-foreground">time, location, status, homeScore, awayScore, isCompleted, season, phase</span><br />
+          Season is the starting year (NBA 2025–26 = 2025). Phase: preseason, regular, postseason, exhibition, or unknown. Only final games with a verified season and regular phase count in standings.<br />
           Date accepts <span className="font-mono text-foreground">YYYY-MM-DD</span>, <span className="font-mono text-foreground">MM/DD/YYYY</span>, or verbose formats. Same game auto-merges.
         </p>
         <div className="flex items-center gap-3">

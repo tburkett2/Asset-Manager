@@ -212,7 +212,15 @@ export const ListGamesQueryParams = zod.object({
   "limit": zod.coerce.number().default(listGamesQueryLimitDefault)
 })
 
+export const listGamesResponseSeasonMin = 1900;
+export const listGamesResponseSeasonMax = 2200;
+export const listGamesResponseSeasonMultipleOf = 1;
+
+
+
 export const ListGamesResponseItem = zod.object({
+  "season": zod.number().min(listGamesResponseSeasonMin).max(listGamesResponseSeasonMax).multipleOf(listGamesResponseSeasonMultipleOf).nullish().describe('Starting year of the league season; null if unverified.'),
+  "phase": zod.enum(['preseason', 'regular', 'postseason', 'exhibition', 'unknown']).optional(),
   "id": zod.number(),
   "sport": zod.string(),
   "date": zod.string(),
@@ -235,8 +243,16 @@ export const GetGameBoxScoreParams = zod.object({
   "id": zod.coerce.number()
 })
 
+export const getGameBoxScoreResponseGameSeasonMin = 1900;
+export const getGameBoxScoreResponseGameSeasonMax = 2200;
+export const getGameBoxScoreResponseGameSeasonMultipleOf = 1;
+
+
+
 export const GetGameBoxScoreResponse = zod.object({
   "game": zod.object({
+  "season": zod.number().min(getGameBoxScoreResponseGameSeasonMin).max(getGameBoxScoreResponseGameSeasonMax).multipleOf(getGameBoxScoreResponseGameSeasonMultipleOf).nullish().describe('Starting year of the league season; null if unverified.'),
+  "phase": zod.enum(['preseason', 'regular', 'postseason', 'exhibition', 'unknown']).optional(),
   "id": zod.number(),
   "sport": zod.string(),
   "date": zod.string(),
@@ -408,6 +424,16 @@ export const GetTeamDetailParams = zod.object({
   "abbr": zod.coerce.string()
 })
 
+export const getTeamDetailResponseUpcomingGamesItemSeasonMin = 1900;
+export const getTeamDetailResponseUpcomingGamesItemSeasonMax = 2200;
+export const getTeamDetailResponseUpcomingGamesItemSeasonMultipleOf = 1;
+
+export const getTeamDetailResponseRecentGamesItemSeasonMin = 1900;
+export const getTeamDetailResponseRecentGamesItemSeasonMax = 2200;
+export const getTeamDetailResponseRecentGamesItemSeasonMultipleOf = 1;
+
+
+
 export const GetTeamDetailResponse = zod.object({
   "team": zod.string(),
   "sport": zod.string(),
@@ -417,6 +443,8 @@ export const GetTeamDetailResponse = zod.object({
   "gamesPlayed": zod.number()
 }),
   "upcomingGames": zod.array(zod.object({
+  "season": zod.number().min(getTeamDetailResponseUpcomingGamesItemSeasonMin).max(getTeamDetailResponseUpcomingGamesItemSeasonMax).multipleOf(getTeamDetailResponseUpcomingGamesItemSeasonMultipleOf).nullish().describe('Starting year of the league season; null if unverified.'),
+  "phase": zod.enum(['preseason', 'regular', 'postseason', 'exhibition', 'unknown']).optional(),
   "id": zod.number(),
   "sport": zod.string(),
   "date": zod.string(),
@@ -430,6 +458,8 @@ export const GetTeamDetailResponse = zod.object({
   "startTime": zod.string().nullish()
 })),
   "recentGames": zod.array(zod.object({
+  "season": zod.number().min(getTeamDetailResponseRecentGamesItemSeasonMin).max(getTeamDetailResponseRecentGamesItemSeasonMax).multipleOf(getTeamDetailResponseRecentGamesItemSeasonMultipleOf).nullish().describe('Starting year of the league season; null if unverified.'),
+  "phase": zod.enum(['preseason', 'regular', 'postseason', 'exhibition', 'unknown']).optional(),
   "id": zod.number(),
   "sport": zod.string(),
   "date": zod.string(),
@@ -1549,7 +1579,15 @@ export const AdminListGamesQueryParams = zod.object({
   "limit": zod.coerce.number().optional()
 })
 
+export const adminListGamesResponseSeasonMin = 1900;
+export const adminListGamesResponseSeasonMax = 2200;
+export const adminListGamesResponseSeasonMultipleOf = 1;
+
+
+
 export const AdminListGamesResponseItem = zod.object({
+  "season": zod.number().min(adminListGamesResponseSeasonMin).max(adminListGamesResponseSeasonMax).multipleOf(adminListGamesResponseSeasonMultipleOf).nullish().describe('Starting year of the league season; null if unverified.'),
+  "phase": zod.enum(['preseason', 'regular', 'postseason', 'exhibition', 'unknown']).optional(),
   "id": zod.number(),
   "sport": zod.string(),
   "date": zod.string(),
@@ -1568,7 +1606,15 @@ export const AdminListGamesResponse = zod.array(AdminListGamesResponseItem)
 /**
  * @summary Create a new game (admin)
  */
+export const adminCreateGameBodySeasonMin = 1900;
+export const adminCreateGameBodySeasonMax = 2200;
+export const adminCreateGameBodySeasonMultipleOf = 1;
+
+
+
 export const AdminCreateGameBody = zod.object({
+  "season": zod.number().min(adminCreateGameBodySeasonMin).max(adminCreateGameBodySeasonMax).multipleOf(adminCreateGameBodySeasonMultipleOf).nullish(),
+  "phase": zod.enum(['preseason', 'regular', 'postseason', 'exhibition', 'unknown']).optional(),
   "sport": zod.string(),
   "date": zod.string(),
   "homeTeam": zod.string(),
@@ -1589,7 +1635,15 @@ export const AdminUpdateGameParams = zod.object({
   "gameId": zod.coerce.number()
 })
 
+export const adminUpdateGameBodySeasonMin = 1900;
+export const adminUpdateGameBodySeasonMax = 2200;
+export const adminUpdateGameBodySeasonMultipleOf = 1;
+
+
+
 export const AdminUpdateGameBody = zod.object({
+  "season": zod.number().min(adminUpdateGameBodySeasonMin).max(adminUpdateGameBodySeasonMax).multipleOf(adminUpdateGameBodySeasonMultipleOf).nullish(),
+  "phase": zod.enum(['preseason', 'regular', 'postseason', 'exhibition', 'unknown']).optional(),
   "homeTeam": zod.string().optional(),
   "awayTeam": zod.string().optional(),
   "homeScore": zod.number().nullish(),
@@ -1600,7 +1654,15 @@ export const AdminUpdateGameBody = zod.object({
   "venue": zod.string().nullish()
 })
 
+export const adminUpdateGameResponseSeasonMin = 1900;
+export const adminUpdateGameResponseSeasonMax = 2200;
+export const adminUpdateGameResponseSeasonMultipleOf = 1;
+
+
+
 export const AdminUpdateGameResponse = zod.object({
+  "season": zod.number().min(adminUpdateGameResponseSeasonMin).max(adminUpdateGameResponseSeasonMax).multipleOf(adminUpdateGameResponseSeasonMultipleOf).nullish().describe('Starting year of the league season; null if unverified.'),
+  "phase": zod.enum(['preseason', 'regular', 'postseason', 'exhibition', 'unknown']).optional(),
   "id": zod.number(),
   "sport": zod.string(),
   "date": zod.string(),

@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { GameSeasonFields } from "@/components/game-season-fields";
+import type { GamePhase } from "@workspace/api-client-react";
 import { trackEvent } from "@/lib/analytics";
 import {
   useAdminListGames, useAdminUpdateGame, useAdminDeleteGame,
@@ -96,6 +98,8 @@ function EditGameModal({ game, onClose }: { game: Game; onClose: () => void }) {
   const [date,       setDate]       = useState(game.date);
   const [status,     setStatus]     = useState(game.status ?? "");
   const [completed,  setCompleted]  = useState(game.isCompleted);
+  const [season, setSeason] = useState(game.season?.toString() ?? "");
+  const [phase, setPhase] = useState<GamePhase>(game.phase ?? "unknown");
 
   const save = async () => {
     try {
@@ -109,10 +113,12 @@ function EditGameModal({ game, onClose }: { game: Game; onClose: () => void }) {
           date,
           status: status || null,
           isCompleted: completed,
+          season: season === "" ? null : Number(season),
+          phase,
         },
       });
       toast({ title: "Game updated" });
-      await qc.invalidateQueries({ queryKey: getAdminListGamesQueryKey() });
+      await qc.invalidateQueries();
       onClose();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to update game";
@@ -127,6 +133,7 @@ function EditGameModal({ game, onClose }: { game: Game; onClose: () => void }) {
           <h2 className="text-lg font-bold text-foreground">Edit Game</h2>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="w-5 h-5" /></button>
         </div>
+        <GameSeasonFields season={season} setSeason={setSeason} phase={phase} setPhase={setPhase} />
         <div className="grid grid-cols-2 gap-3">
           <TeamSelect sport={game.sport} value={homeTeam} onChange={setHomeTeam} label="Home Team" />
           <TeamSelect sport={game.sport} value={awayTeam} onChange={setAwayTeam} label="Away Team" />
@@ -155,7 +162,7 @@ function EditGameModal({ game, onClose }: { game: Game; onClose: () => void }) {
         </div>
         <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
           <input type="checkbox" checked={completed} onChange={e => setCompleted(e.target.checked)} className="w-4 h-4 accent-primary" />
-          <span className="text-foreground">Completed</span>
+          <span className="text-foreground">Box score complete</span>
         </label>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
@@ -512,6 +519,8 @@ function AddGameModal({ onClose }: { onClose: () => void }) {
   const [status,     setStatus]     = useState("");
   const [completed,  setCompleted]  = useState(false);
   const [venue,      setVenue]      = useState("");
+  const [season, setSeason] = useState("");
+  const [phase, setPhase] = useState<GamePhase>("unknown");
 
   const save = async () => {
     if (!date || !homeTeam || !awayTeam) {
@@ -530,10 +539,12 @@ function AddGameModal({ onClose }: { onClose: () => void }) {
           status:    status || null,
           isCompleted: completed,
           venue:     venue || null,
+          season: season === "" ? null : Number(season),
+          phase,
         },
       });
       toast({ title: "Game created" });
-      await qc.invalidateQueries({ queryKey: getAdminListGamesQueryKey() });
+      await qc.invalidateQueries();
       onClose();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to create game";
@@ -548,6 +559,7 @@ function AddGameModal({ onClose }: { onClose: () => void }) {
           <h2 className="text-lg font-bold text-foreground">New Game</h2>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="w-5 h-5" /></button>
         </div>
+        <GameSeasonFields season={season} setSeason={setSeason} phase={phase} setPhase={setPhase} />
         <div className="space-y-1">
           <label className="text-xs text-muted-foreground">Sport</label>
           <Select value={sport} onValueChange={setSport}>

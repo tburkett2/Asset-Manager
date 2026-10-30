@@ -65,6 +65,7 @@ export * from './game';
 export * from './gameCreateInput';
 export * from './gameEditInput';
 export * from './gameLogEditInput';
+export * from './gamePhase';
 export * from './getHotPlayersParams';
 export * from './getPaymentStatus200';
 export * from './getPaymentStatus200PaymentsItem';

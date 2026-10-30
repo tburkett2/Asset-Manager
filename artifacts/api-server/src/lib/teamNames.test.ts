@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fullTeamName, fullTeamNamesInResponse, leagueTeams } from "./teamNames";
-import { currentSeason } from "./seasons";
+import { currentSeason, OPENING_DAYS } from "./seasons";
 
 test("aliases are sport-scoped, trimmed and case insensitive", () => {
   assert.equal(fullTeamName("NBA", " atl "), "Atlanta Hawks");
@@ -36,15 +36,15 @@ test("response normalization preserves IDs, dates, player names and raw provider
   assert.equal(response.rawData.homeTeam, "LAC");
 });
 test("each league resets at its season window boundary, not New Year", () => {
-  for (const [sport, month] of [["NBA", "10"], ["NFL", "09"], ["MLB", "03"], ["WNBA", "05"]]) {
-    const date = new Date(`2026-${month}-01T12:00:00Z`);
-    assert.equal(currentSeason(sport, date).start, `2026-${month}-01`);
-    assert.equal(currentSeason(sport, new Date(date.getTime() - 86400000)).start, `2025-${month}-01`);
+  for (const [sport, dates] of Object.entries(OPENING_DAYS)) {
+    const date = new Date(`${dates[2026]}T12:00:00Z`);
+    assert.equal(currentSeason(sport, date).start, dates[2026]);
+    assert.equal(currentSeason(sport, new Date(date.getTime() - 86400000)).start, dates[2025]);
   }
-  assert.equal(currentSeason("NBA", new Date("2027-01-01T12:00:00Z")).start, "2026-10-01");
-  assert.equal(currentSeason("NFL", new Date("2027-02-01T12:00:00Z")).start, "2026-09-01");
+  assert.equal(currentSeason("NBA", new Date("2027-01-01T12:00:00Z")).start, "2026-10-20");
+  assert.equal(currentSeason("NFL", new Date("2027-02-01T12:00:00Z")).start, "2026-09-09");
 });
 test("rollover uses the league timezone and rejects unsupported sports", () => {
-  assert.equal(currentSeason("NBA", new Date("2026-10-01T01:00:00Z")).start, "2025-10-01");
+  assert.equal(currentSeason("NBA", new Date("2026-10-20T01:00:00Z")).start, "2025-10-21");
   assert.throws(() => currentSeason("UNKNOWN"));
 });
