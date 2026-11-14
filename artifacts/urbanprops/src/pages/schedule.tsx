@@ -42,6 +42,7 @@ import {
   Search, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { WeekCalendar } from "@/components/schedule/week-calendar";
 
 const SPORTS = ["All", "NBA", "NFL", "MLB", "WNBA"] as const;
 type Sport = typeof SPORTS[number];
@@ -644,7 +645,7 @@ export default function Schedule() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0">
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-foreground">Schedule</h1>
@@ -652,6 +653,13 @@ export default function Schedule() {
           Game schedule, results, and box scores across all leagues
         </p>
       </div>
+
+      <WeekCalendar
+        sport={sport !== "All" ? sport : undefined}
+        team={teamQuery || undefined}
+        selectedDate={dateFrom && dateFrom === dateTo ? dateFrom : null}
+        onSelectDate={(iso) => { setDateFrom(iso); setDateTo(iso); }}
+      />
 
       {/* Sport tabs */}
       <div className="flex gap-1.5 flex-wrap">
