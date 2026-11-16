@@ -32,8 +32,10 @@ import type {
   AutoSelectParlayResult,
   BetRecord,
   BetSummary,
+  BoxScoreFormatBackfillJob,
+  BoxScoreFormatBackfillLatestJob,
   BoxScoreFormatBackfillPreview,
-  BoxScoreFormatBackfillResult,
+  BoxScoreFormatBackfillStartResult,
   BoxScoreImportOptions,
   BoxScoreInput,
   BoxScoreResult,
@@ -4605,11 +4607,11 @@ export const getAdminApplyBoxScoreFormatBackfillUrl = () => {
 }
 
 /**
- * @summary Normalize historical points and fill missing basketball stats (admin)
+ * @summary Start a background historical box score update (admin)
  */
-export const adminApplyBoxScoreFormatBackfill = async ( options?: RequestInit): Promise<BoxScoreFormatBackfillResult> => {
+export const adminApplyBoxScoreFormatBackfill = async ( options?: RequestInit): Promise<BoxScoreFormatBackfillStartResult> => {
 
-  return customFetch<BoxScoreFormatBackfillResult>(getAdminApplyBoxScoreFormatBackfillUrl(),
+  return customFetch<BoxScoreFormatBackfillStartResult>(getAdminApplyBoxScoreFormatBackfillUrl(),
   {
     ...options,
     method: 'POST'
@@ -4653,7 +4655,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AdminApplyBoxScoreFormatBackfillMutationError = ErrorType<unknown>
 
     /**
- * @summary Normalize historical points and fill missing basketball stats (admin)
+ * @summary Start a background historical box score update (admin)
  */
 export const useAdminApplyBoxScoreFormatBackfill = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminApplyBoxScoreFormatBackfill>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -4664,6 +4666,153 @@ export const useAdminApplyBoxScoreFormatBackfill = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAdminApplyBoxScoreFormatBackfillMutationOptions(options));
+    }
+
+export const getAdminGetLatestBoxScoreFormatBackfillJobUrl = () => {
+
+
+
+
+  return `/api/admin/box-scores/format-backfill/jobs/latest`
+}
+
+/**
+ * @summary Get the latest historical box score update job (admin)
+ */
+export const adminGetLatestBoxScoreFormatBackfillJob = async ( options?: RequestInit): Promise<BoxScoreFormatBackfillLatestJob> => {
+
+  return customFetch<BoxScoreFormatBackfillLatestJob>(getAdminGetLatestBoxScoreFormatBackfillJobUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminGetLatestBoxScoreFormatBackfillJobQueryKey = () => {
+    return [
+    `/api/admin/box-scores/format-backfill/jobs/latest`
+    ] as const;
+    }
+
+
+export const getAdminGetLatestBoxScoreFormatBackfillJobQueryOptions = <TData = Awaited<ReturnType<typeof adminGetLatestBoxScoreFormatBackfillJob>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminGetLatestBoxScoreFormatBackfillJob>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminGetLatestBoxScoreFormatBackfillJobQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetLatestBoxScoreFormatBackfillJob>>> = ({ signal }) => adminGetLatestBoxScoreFormatBackfillJob({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminGetLatestBoxScoreFormatBackfillJob>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type AdminGetLatestBoxScoreFormatBackfillJobQueryResult = NonNullable<Awaited<ReturnType<typeof adminGetLatestBoxScoreFormatBackfillJob>>>
+export type AdminGetLatestBoxScoreFormatBackfillJobQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the latest historical box score update job (admin)
+ */
+
+export function useAdminGetLatestBoxScoreFormatBackfillJob<TData = Awaited<ReturnType<typeof adminGetLatestBoxScoreFormatBackfillJob>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminGetLatestBoxScoreFormatBackfillJob>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getAdminGetLatestBoxScoreFormatBackfillJobQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getAdminRetryBoxScoreFormatBackfillJobUrl = (jobId: number,) => {
+
+
+
+
+  return `/api/admin/box-scores/format-backfill/jobs/${jobId}/retry`
+}
+
+/**
+ * @summary Retry unfinished work in a failed box score update job (admin)
+ */
+export const adminRetryBoxScoreFormatBackfillJob = async (jobId: number, options?: RequestInit): Promise<BoxScoreFormatBackfillJob> => {
+
+  return customFetch<BoxScoreFormatBackfillJob>(getAdminRetryBoxScoreFormatBackfillJobUrl(jobId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getAdminRetryBoxScoreFormatBackfillJobMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminRetryBoxScoreFormatBackfillJob>>, TError,{jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminRetryBoxScoreFormatBackfillJob>>, TError,{jobId: number}, TContext> => {
+
+const mutationKey = ['adminRetryBoxScoreFormatBackfillJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminRetryBoxScoreFormatBackfillJob>>, {jobId: number}> = (props) => {
+          const {jobId} = props ?? {};
+
+          return  adminRetryBoxScoreFormatBackfillJob(jobId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminRetryBoxScoreFormatBackfillJobMutationResult = NonNullable<Awaited<ReturnType<typeof adminRetryBoxScoreFormatBackfillJob>>>
+
+    export type AdminRetryBoxScoreFormatBackfillJobMutationError = ErrorType<void>
+
+    /**
+ * @summary Retry unfinished work in a failed box score update job (admin)
+ */
+export const useAdminRetryBoxScoreFormatBackfillJob = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminRetryBoxScoreFormatBackfillJob>>, TError,{jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminRetryBoxScoreFormatBackfillJob>>,
+        TError,
+        {jobId: number},
+        TContext
+      > => {
+      return useMutation(getAdminRetryBoxScoreFormatBackfillJobMutationOptions(options));
     }
 
 export const getAdminImportAllUrl = () => {

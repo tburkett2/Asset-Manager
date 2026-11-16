@@ -1200,14 +1200,50 @@ paths:
     post:
       operationId: adminApplyBoxScoreFormatBackfill
       tags: [admin]
-      summary: Normalize historical points and fill missing basketball stats (admin)
+      summary: Start a background historical box score update (admin)
       responses:
-        "200":
-          description: Backfill summary and remaining work
+        "202":
+          description: Background update job
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BoxScoreFormatBackfillResult"
+                $ref: "#/components/schemas/BoxScoreFormatBackfillStartResult"
+
+  /admin/box-scores/format-backfill/jobs/latest:
+    get:
+      operationId: adminGetLatestBoxScoreFormatBackfillJob
+      tags: [admin]
+      summary: Get the latest historical box score update job (admin)
+      responses:
+        "200":
+          description: Latest job, or null when no job has run
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoxScoreFormatBackfillLatestJob"
+
+  /admin/box-scores/format-backfill/jobs/{jobId}/retry:
+    post:
+      operationId: adminRetryBoxScoreFormatBackfillJob
+      tags: [admin]
+      summary: Retry unfinished work in a failed box score update job (admin)
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "202":
+          description: Requeued job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoxScoreFormatBackfillJob"
+        "404":
+          description: Job not found
+        "409":
+          description: Job is not eligible for retry
 
   /admin/import/all:
     post:
@@ -3290,6 +3326,137 @@ components:
           type: integer
         message:
           type: string
+
+    BoxScoreFormatBackfillError:
+      type: object
+      required: [sport, gameIds, message]
+      properties:
+        sport:
+          type: string
+        gameIds:
+          type: array
+          items:
+            type: integer
+        message:
+          type: string
+
+    BoxScoreFormatBackfillSportProgress:
+      type: object
+      required: [sport, games, processedGames]
+      properties:
+        sport:
+          type: string
+        games:
+          type: integer
+        processedGames:
+          type: integer
+
+    BoxScoreFormatBackfillJob:
+      type: object
+      required:
+        - id
+        - status
+        - totalGames
+        - processedGames
+        - progressPercent
+        - currentSport
+        - initialFractionalPointRows
+        - initialLogsWithMissingStats
+        - initialMissingValues
+        - initialBySport
+        - fractionalPointsNormalized
+        - providerResults
+        - errors
+        - remainingFractionalPointRows
+        - remainingLogsWithMissingStats
+        - remainingBySport
+        - message
+        - failureMessage
+        - createdAt
+        - updatedAt
+        - startedAt
+        - completedAt
+        - sportProgress
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+          enum: [queued, running, completed, failed]
+        totalGames:
+          type: integer
+        processedGames:
+          type: integer
+        progressPercent:
+          type: integer
+        currentSport:
+          type: [string, "null"]
+        initialFractionalPointRows:
+          type: integer
+        initialLogsWithMissingStats:
+          type: integer
+        initialMissingValues:
+          type: integer
+        initialBySport:
+          type: array
+          items:
+            $ref: "#/components/schemas/BoxScoreFormatBackfillSport"
+        fractionalPointsNormalized:
+          type: integer
+        providerResults:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveImportResult"
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/BoxScoreFormatBackfillError"
+        remainingFractionalPointRows:
+          type: ["integer", "null"]
+        remainingLogsWithMissingStats:
+          type: ["integer", "null"]
+        remainingBySport:
+          type: array
+          items:
+            $ref: "#/components/schemas/BoxScoreFormatBackfillSport"
+        message:
+          type: ["string", "null"]
+        failureMessage:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: ["string", "null"]
+          format: date-time
+        completedAt:
+          type: ["string", "null"]
+          format: date-time
+        sportProgress:
+          type: array
+          items:
+            $ref: "#/components/schemas/BoxScoreFormatBackfillSportProgress"
+
+    BoxScoreFormatBackfillStartResult:
+      type: object
+      required: [job, alreadyRunning]
+      properties:
+        job:
+          $ref: "#/components/schemas/BoxScoreFormatBackfillJob"
+        alreadyRunning:
+          type: boolean
+
+    BoxScoreFormatBackfillLatestJob:
+      type: object
+      required: [job]
+      properties:
+        job:
+          oneOf:
+            - $ref: "#/components/schemas/BoxScoreFormatBackfillJob"
+            - type: "null"
 
     LiveImportAllResult:
       type: object

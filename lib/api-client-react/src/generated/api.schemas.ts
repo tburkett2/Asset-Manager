@@ -919,6 +919,70 @@ export interface BoxScoreFormatBackfillResult {
   message: string;
 }
 
+export interface BoxScoreFormatBackfillError {
+  sport: string;
+  gameIds: number[];
+  message: string;
+}
+
+export interface BoxScoreFormatBackfillSportProgress {
+  sport: string;
+  games: number;
+  processedGames: number;
+}
+
+export type BoxScoreFormatBackfillJobStatus = typeof BoxScoreFormatBackfillJobStatus[keyof typeof BoxScoreFormatBackfillJobStatus];
+
+
+export const BoxScoreFormatBackfillJobStatus = {
+  queued: 'queued',
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+} as const;
+
+export interface BoxScoreFormatBackfillJob {
+  id: number;
+  status: BoxScoreFormatBackfillJobStatus;
+  totalGames: number;
+  processedGames: number;
+  progressPercent: number;
+  /** @nullable */
+  currentSport: string | null;
+  initialFractionalPointRows: number;
+  initialLogsWithMissingStats: number;
+  initialMissingValues: number;
+  initialBySport: BoxScoreFormatBackfillSport[];
+  fractionalPointsNormalized: number;
+  providerResults: LiveImportResult[];
+  errors: BoxScoreFormatBackfillError[];
+  /** @nullable */
+  remainingFractionalPointRows: number | null;
+  /** @nullable */
+  remainingLogsWithMissingStats: number | null;
+  remainingBySport: BoxScoreFormatBackfillSport[];
+  /** @nullable */
+  message: string | null;
+  /** @nullable */
+  failureMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** @nullable */
+  startedAt: string | null;
+  /** @nullable */
+  completedAt: string | null;
+  sportProgress: BoxScoreFormatBackfillSportProgress[];
+}
+
+export interface BoxScoreFormatBackfillStartResult {
+  job: BoxScoreFormatBackfillJob;
+  alreadyRunning: boolean;
+}
+
+export interface BoxScoreFormatBackfillLatestJob {
+  job: BoxScoreFormatBackfillJob | null;
+}
+
 export interface LiveImportAllResult {
   results: LiveImportResult[];
   totalSynced: number;

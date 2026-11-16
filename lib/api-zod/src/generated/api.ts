@@ -1802,9 +1802,25 @@ export const AdminPreviewBoxScoreFormatBackfillResponse = zod.object({
 
 
 /**
- * @summary Normalize historical points and fill missing basketball stats (admin)
+ * @summary Get the latest historical box score update job (admin)
  */
-export const AdminApplyBoxScoreFormatBackfillResponse = zod.object({
+export const AdminGetLatestBoxScoreFormatBackfillJobResponse = zod.object({
+  "job": zod.union([zod.object({
+  "id": zod.number(),
+  "status": zod.enum(['queued', 'running', 'completed', 'failed']),
+  "totalGames": zod.number(),
+  "processedGames": zod.number(),
+  "progressPercent": zod.number(),
+  "currentSport": zod.string().nullable(),
+  "initialFractionalPointRows": zod.number(),
+  "initialLogsWithMissingStats": zod.number(),
+  "initialMissingValues": zod.number(),
+  "initialBySport": zod.array(zod.object({
+  "sport": zod.string(),
+  "games": zod.number(),
+  "logRows": zod.number(),
+  "missingValues": zod.number()
+})),
   "fractionalPointsNormalized": zod.number(),
   "providerResults": zod.array(zod.object({
   "sport": zod.string(),
@@ -1813,9 +1829,39 @@ export const AdminApplyBoxScoreFormatBackfillResponse = zod.object({
   "errors": zod.number(),
   "message": zod.string().nullish()
 })),
-  "remainingFractionalPointRows": zod.number(),
-  "remainingLogsWithMissingStats": zod.number(),
+  "errors": zod.array(zod.object({
+  "sport": zod.string(),
+  "gameIds": zod.array(zod.number()),
   "message": zod.string()
+})),
+  "remainingFractionalPointRows": zod.number().nullable(),
+  "remainingLogsWithMissingStats": zod.number().nullable(),
+  "remainingBySport": zod.array(zod.object({
+  "sport": zod.string(),
+  "games": zod.number(),
+  "logRows": zod.number(),
+  "missingValues": zod.number()
+})),
+  "message": zod.string().nullable(),
+  "failureMessage": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "startedAt": zod.coerce.date().nullable(),
+  "completedAt": zod.coerce.date().nullable(),
+  "sportProgress": zod.array(zod.object({
+  "sport": zod.string(),
+  "games": zod.number(),
+  "processedGames": zod.number()
+}))
+}),zod.null()])
+})
+
+
+/**
+ * @summary Retry unfinished work in a failed box score update job (admin)
+ */
+export const AdminRetryBoxScoreFormatBackfillJobParams = zod.object({
+  "jobId": zod.coerce.number()
 })
 
 

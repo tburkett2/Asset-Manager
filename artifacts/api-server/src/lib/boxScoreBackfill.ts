@@ -1,13 +1,5 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db, gamesTable, playerGameLogsTable } from "@workspace/db";
-import { recalcPlayerProps } from "./recalc";
-import {
-  importMlbBoxScores,
-  importNflBoxScores,
-  importNbaBoxScores,
-  importWnbaBoxScores,
-  type SportImportResult,
-} from "./dataImport";
 
 const FORMAT_FIELDS_BY_SPORT = {
   NBA: [
@@ -32,15 +24,15 @@ const FORMAT_FIELDS_BY_SPORT = {
   ],
 } as const;
 
-type BackfillSport = keyof typeof FORMAT_FIELDS_BY_SPORT;
+export type BackfillSport = keyof typeof FORMAT_FIELDS_BY_SPORT;
 
-type MissingSportData = {
+export type MissingSportData = {
   gameIds: Set<number>;
   logRows: number;
   missingValues: number;
 };
 
-async function getBackfillSnapshot() {
+export async function getBackfillSnapshot() {
   const rows = await db.select({
     gameId: playerGameLogsTable.gameId,
     playerId: playerGameLogsTable.playerId,
@@ -103,7 +95,7 @@ async function getBackfillSnapshot() {
     bySport.set(sport, data);
   }
 
-  const basketballBySport = [...bySport.entries()]
+  const bySportEntries = [...bySport.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([sport, data]) => ({
       sport,
@@ -114,9 +106,9 @@ async function getBackfillSnapshot() {
 
   return {
     fractionalPointRows,
-    logsWithMissingStats: basketballBySport.reduce((sum, item) => sum + item.logRows, 0),
-    gamesNeedingRefresh: basketballBySport.reduce((sum, item) => sum + item.games, 0),
-    bySport: basketballBySport,
+    logsWithMissingStats: bySportEntries.reduce((sum, item) => sum + item.logRows, 0),
+    gamesNeedingRefresh: bySportEntries.reduce((sum, item) => sum + item.games, 0),
+    bySport: bySportEntries,
     targets: bySport,
   };
 }
@@ -124,65 +116,4 @@ async function getBackfillSnapshot() {
 export async function previewBoxScoreFormatBackfill() {
   const { targets: _targets, ...preview } = await getBackfillSnapshot();
   return preview;
-}
-
-export async function applyBoxScoreFormatBackfill() {
-  const initial = await getBackfillSnapshot();
-  const normalizedRows = await db.update(playerGameLogsTable)
-    .set({ points: sql`trunc(${playerGameLogsTable.points})` })
-    .where(and(
-      isNotNull(playerGameLogsTable.points),
-      sql`${playerGameLogsTable.points} <> trunc(${playerGameLogsTable.points})`,
-    ))
-    .returning({ playerId: playerGameLogsTable.playerId });
-
-  const affectedPlayerIds = [...new Set(normalizedRows.map(row => row.playerId))];
-  for (const playerId of affectedPlayerIds) await recalcPlayerProps(playerId);
-
-  const providerResults: SportImportResult[] = [];
-  for (const sport of ["NBA", "WNBA", "NFL", "MLB"] as const) {
-    const target = initial.targets.get(sport);
-    if (!target?.gameIds.size) continue;
-    const gameIds = [...target.gameIds];
-    const chunks: number[][] = [];
-    for (let index = 0; index < gameIds.length; index += 1000) {
-      chunks.push(gameIds.slice(index, index + 1000));
-    }
-    const importSport = {
-      NBA: importNbaBoxScores,
-      WNBA: importWnbaBoxScores,
-      NFL: importNflBoxScores,
-      MLB: importMlbBoxScores,
-    }[sport];
-    let synced = 0;
-    let errors = 0;
-    const messages: string[] = [];
-    for (const chunk of chunks) {
-      try {
-        const result = await importSport(undefined, 1000, chunk);
-        synced += result.synced;
-        errors += result.errors;
-        if (result.message) messages.push(result.message);
-      } catch (error) {
-        errors++;
-        messages.push(error instanceof Error ? error.message : "Box-score provider failed");
-      }
-    }
-    providerResults.push({
-      sport,
-      type: "boxscores",
-      synced,
-      errors,
-      message: messages.length ? messages.join("; ") : undefined,
-    });
-  }
-
-  const remaining = await getBackfillSnapshot();
-  return {
-    fractionalPointsNormalized: normalizedRows.length,
-    providerResults,
-    remainingFractionalPointRows: remaining.fractionalPointRows,
-    remainingLogsWithMissingStats: remaining.logsWithMissingStats,
-    message: "Fractional points were truncated toward zero. Available MLB, NFL, NBA, and WNBA feeds filled only missing stats; existing non-null and manually edited values were preserved. Unsupported leagues and unavailable provider data remain unchanged.",
-  };
 }

@@ -16,3 +16,4 @@ export * from "./teamMetrics";
 export * from "./jerseySales";
 export * from "./shoeSales";
 export * from "./leagueFeedBaselines";
+export * from "./boxScoreBackfillJobs";
