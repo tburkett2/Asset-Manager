@@ -46,13 +46,14 @@ export function planRoster(sport: string, team: string, roster: RosterPlayer[], 
   });
   return {
     entries,
-    toDeactivate: scoped.filter(p => p.activeStatus && fullTeamName(sport, p.team) === team && !matched.has(p.id)),
+    toFreeAgent: scoped.filter(p => p.team !== "Free Agent" &&
+      fullTeamName(sport, p.team) === team && !matched.has(p.id)),
   };
 }
 
 /** Re-read under a transaction lock so repeated/concurrent roster syncs reuse IDs. */
 export async function syncRoster(
-  sport: string, team: string, roster: RosterPlayer[], deactivate: boolean,
+  sport: string, team: string, roster: RosterPlayer[], moveRemovedToFreeAgent: boolean,
   database: typeof db = db, updateExistingOnly = true, previewedUpdates = 0,
 ) {
   return database.transaction(async tx => {
@@ -80,8 +81,8 @@ export async function syncRoster(
         alreadyCurrent++;
       }
     }
-    const ids = deactivate ? plan.toDeactivate.map(p => p.id) : [];
-    if (ids.length) await tx.update(playersTable).set({ activeStatus: false }).where(inArray(playersTable.id, ids));
-    return { added, updated, alreadyCurrent, skipped, previewedUpdates, deactivated: ids.length, teamName: team, sport };
+    const ids = moveRemovedToFreeAgent ? plan.toFreeAgent.map(p => p.id) : [];
+    if (ids.length) await tx.update(playersTable).set({ team: "Free Agent" }).where(inArray(playersTable.id, ids));
+    return { added, updated, alreadyCurrent, skipped, previewedUpdates, movedToFreeAgent: ids.length, teamName: team, sport };
   });
 }

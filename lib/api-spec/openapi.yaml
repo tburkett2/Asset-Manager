@@ -2943,6 +2943,12 @@ components:
           nullable: true
         confirmDeactivate:
           type: boolean
+          deprecated: true
+          description: Legacy option; removed players are moved to Free Agent, not deactivated.
+        moveRemovedToFreeAgent:
+          type: boolean
+          default: true
+          description: Move players missing from this roster to Free Agent while preserving their records and history.
         updateExistingOnly:
           type: boolean
           default: true
@@ -2954,7 +2960,7 @@ components:
 
     EspnRosterCommitResult:
       type: object
-      required: [added, updated, alreadyCurrent, skipped, deactivated, previewedUpdates, teamName, sport]
+      required: [added, updated, alreadyCurrent, skipped, movedToFreeAgent, previewedUpdates, teamName, sport]
       properties:
         added:
           type: integer
@@ -2966,7 +2972,7 @@ components:
           type: integer
         updated:
           type: integer
-        deactivated:
+        movedToFreeAgent:
           type: integer
         teamName:
           type: string
