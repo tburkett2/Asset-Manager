@@ -17,3 +17,4 @@
 - [Odds capture quota policy](odds-capture-budget.md) — reserve budget for late props; shared persistent reservations protect quota through retries and restarts.
 - [PostgreSQL test isolation](postgres-test-isolation.md) — URL options override Pool options; verify each test session's schema before unqualified queries.
 - [Additional leagues](league-expansion.md) — college basketball, baseball, softball and ATP/WTA are requested; keep league availability separate from verified feed support.
+- [Roster identity](roster-identity.md) — user needs duplicate-free roster maintenance; update existing players by default and preserve their IDs and history.

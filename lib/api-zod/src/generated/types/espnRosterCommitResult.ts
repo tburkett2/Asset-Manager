@@ -8,6 +8,7 @@
 
 export interface EspnRosterCommitResult {
   added: number;
+  skipped?: number;
   updated: number;
   deactivated: number;
   teamName: string;

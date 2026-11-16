@@ -1,8 +1,10 @@
 import { Router, type IRouter } from "express";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, playersTable } from "@workspace/db";
 import { requireAdmin } from "../lib/roleAuth";
-import { recalcPlayerProps } from "./playerAdmin";
+import { planRoster, syncRoster, RosterConflict } from "../lib/rosterSync";
+import { fullTeamName } from "../lib/teamNames";
+import { AdminEspnRosterPreviewBody, AdminEspnRosterCommitBody } from "@workspace/api-zod";
 import { WNBA_TEAM_FULL_NAMES } from "../lib/wnbaTeams";
 
 const router: IRouter = Router();
@@ -48,7 +50,7 @@ function parseEspnUrl(url: string) {
 
 async function fetchMlbRoster(teamRef: string, teamNameHint: string): Promise<FetchResult> {
   const teamsRes = await fetch(
-    "https://statsapi.mlb.com/api/v1/teams?sportId=1&season=2025",
+    `https://statsapi.mlb.com/api/v1/teams?sportId=1&season=${new Date().getUTCFullYear()}`,
     { signal: AbortSignal.timeout(10_000) }
   );
   if (!teamsRes.ok) throw new Error(`MLB teams API returned ${teamsRes.status}`);
@@ -67,7 +69,7 @@ async function fetchMlbRoster(teamRef: string, teamNameHint: string): Promise<Fe
   if (!team) throw new Error(`MLB team not found for "${teamRef}" / "${teamNameHint}". Check the URL.`);
 
   const rosterRes = await fetch(
-    `https://statsapi.mlb.com/api/v1/teams/${team.id}/roster?rosterType=active&season=2025`,
+    `https://statsapi.mlb.com/api/v1/teams/${team.id}/roster?rosterType=active&season=${new Date().getUTCFullYear()}`,
     { signal: AbortSignal.timeout(10_000) }
   );
   if (!rosterRes.ok) throw new Error(`MLB roster API returned ${rosterRes.status}`);
@@ -262,14 +264,12 @@ async function fetchRosterForUrl(url: string): Promise<{ dbSport: string } & Fet
 
 // ─── Shared diff logic ────────────────────────────────────────────────────────
 
-function normalizeName(n: string) {
-  return n.toLowerCase().replace(/[^a-z0-9]/g, "");
-}
-
 // ─── Routes ───────────────────────────────────────────────────────────────────
 
 router.post("/admin/espn-roster/preview", requireAdmin, async (req, res): Promise<void> => {
-  const { url } = req.body as { url?: string };
+  const parsed = AdminEspnRosterPreviewBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "A valid roster URL is required." }); return; }
+  const { url } = parsed.data;
   if (!url?.trim()) { res.status(400).json({ error: "url is required" }); return; }
 
   let fetched: Awaited<ReturnType<typeof fetchRosterForUrl>>;
@@ -280,15 +280,17 @@ router.post("/admin/espn-roster/preview", requireAdmin, async (req, res): Promis
     return;
   }
 
-  const { teamName, teamAbbr, dbSport, players: espnPlayers } = fetched;
+  const { teamAbbr, dbSport, players: espnPlayers } = fetched;
+  const teamName = fullTeamName(dbSport, fetched.teamName);
 
   const dbPlayers = await db.select().from(playersTable).where(eq(playersTable.sport, dbSport));
-  const dbByName  = new Map(dbPlayers.map(p => [normalizeName(p.name), p]));
-
-  const rosterPlayers = espnPlayers.map(ep => {
-    const key      = normalizeName(ep.name);
-    const existing = dbByName.get(key);
-    const action   = !existing ? "add" : existing.team !== teamName ? "update_team" : "none";
+  let plan: ReturnType<typeof planRoster>;
+  try { plan = planRoster(dbSport, teamName, espnPlayers, dbPlayers); }
+  catch (error) {
+    if (!(error instanceof RosterConflict)) throw error;
+    res.status(409).json({ error: error.message }); return;
+  }
+  const rosterPlayers = plan.entries.map(({ incoming: ep, player: existing, action }) => {
     return {
       name: ep.name, jersey: ep.jersey, position: ep.position,
       action,
@@ -297,9 +299,7 @@ router.post("/admin/espn-roster/preview", requireAdmin, async (req, res): Promis
     };
   });
 
-  const espnNorm = new Set(espnPlayers.map(ep => normalizeName(ep.name)));
-  const toDeactivate = dbPlayers
-    .filter(p => p.team === teamName && !espnNorm.has(normalizeName(p.name)))
+  const toDeactivate = plan.toDeactivate
     .map(p => ({ id: p.id, name: p.name, team: p.team, position: p.position }));
 
   res.json({
@@ -314,8 +314,9 @@ router.post("/admin/espn-roster/preview", requireAdmin, async (req, res): Promis
 });
 
 router.post("/admin/espn-roster/commit", requireAdmin, async (req, res): Promise<void> => {
-  const { url, dbTeamName, confirmDeactivate } =
-    req.body as { url?: string; dbTeamName?: string; confirmDeactivate?: boolean };
+  const parsed = AdminEspnRosterCommitBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "Invalid roster update options." }); return; }
+  const { url, dbTeamName, confirmDeactivate, updateExistingOnly } = parsed.data;
   if (!url?.trim()) { res.status(400).json({ error: "url is required" }); return; }
 
   let fetched: Awaited<ReturnType<typeof fetchRosterForUrl>>;
@@ -327,48 +328,13 @@ router.post("/admin/espn-roster/commit", requireAdmin, async (req, res): Promise
   }
 
   const { teamName: espnTeamName, dbSport, players: espnPlayers } = fetched;
-  const finalTeamName = dbTeamName?.trim() || espnTeamName;
-
-  const dbPlayers = await db.select().from(playersTable).where(eq(playersTable.sport, dbSport));
-  const dbByName  = new Map(dbPlayers.map(p => [normalizeName(p.name), p]));
-
-  let added = 0, updated = 0, deactivated = 0;
-  const addedPlayerIds: number[] = [];
-
-  for (const ep of espnPlayers) {
-    const existing = dbByName.get(normalizeName(ep.name));
-    if (!existing) {
-      const [newP] = await db.insert(playersTable).values({
-        name: ep.name, team: finalTeamName, sport: dbSport,
-        position: ep.position || "N/A", jerseyNumber: ep.jersey || null, activeStatus: true,
-      }).returning();
-      if (newP) addedPlayerIds.push(newP.id);
-      added++;
-    } else if (existing.team !== finalTeamName || !existing.activeStatus) {
-      await db.update(playersTable)
-        .set({ team: finalTeamName, activeStatus: true })
-        .where(eq(playersTable.id, existing.id));
-      updated++;
-    }
+  const finalTeamName = fullTeamName(dbSport, dbTeamName?.trim() || espnTeamName);
+  try {
+    res.json(await syncRoster(dbSport, finalTeamName, espnPlayers, confirmDeactivate === true, db, updateExistingOnly !== false));
+  } catch (error) {
+    if (!(error instanceof RosterConflict)) throw error;
+    res.status(409).json({ error: error.message });
   }
-
-  if (confirmDeactivate) {
-    const espnNorm  = new Set(espnPlayers.map(ep => normalizeName(ep.name)));
-    const toDeact   = dbPlayers.filter(
-      p => (p.team === finalTeamName || p.team === espnTeamName) &&
-           p.activeStatus && !espnNorm.has(normalizeName(p.name))
-    );
-    if (toDeact.length) {
-      await db.update(playersTable)
-        .set({ activeStatus: false })
-        .where(inArray(playersTable.id, toDeact.map(p => p.id)));
-      deactivated = toDeact.length;
-    }
-  }
-
-  for (const id of addedPlayerIds) await recalcPlayerProps(id);
-
-  res.json({ added, updated, deactivated, teamName: finalTeamName, sport: dbSport });
 });
 
 export default router;

@@ -766,10 +766,13 @@ export interface EspnRosterCommitInput {
   url: string;
   dbTeamName?: string | null;
   confirmDeactivate?: boolean;
+  /** Skip unmatched names rather than creating new player records. */
+  updateExistingOnly?: boolean;
 }
 
 export interface EspnRosterCommitResult {
   added: number;
+  skipped?: number;
   updated: number;
   deactivated: number;
   teamName: string;

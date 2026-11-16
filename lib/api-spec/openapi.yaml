@@ -2941,12 +2941,18 @@ components:
           nullable: true
         confirmDeactivate:
           type: boolean
+        updateExistingOnly:
+          type: boolean
+          default: true
+          description: Skip unmatched names rather than creating new player records.
 
     EspnRosterCommitResult:
       type: object
       required: [added, updated, deactivated, teamName, sport]
       properties:
         added:
+          type: integer
+        skipped:
           type: integer
         updated:
           type: integer

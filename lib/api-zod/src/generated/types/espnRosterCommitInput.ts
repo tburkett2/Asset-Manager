@@ -10,4 +10,6 @@ export interface EspnRosterCommitInput {
   url: string;
   dbTeamName?: string | null;
   confirmDeactivate?: boolean;
+  /** Skip unmatched names rather than creating new player records. */
+  updateExistingOnly?: boolean;
 }

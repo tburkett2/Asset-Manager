@@ -1,0 +1,85 @@
+import { eq, inArray, sql } from "drizzle-orm";
+import { db, playersTable, type Player } from "@workspace/db";
+import { fullTeamName } from "./teamNames";
+
+export interface RosterPlayer { name: string; jersey: string; position: string }
+export class RosterConflict extends Error {}
+
+export function rosterNameKey(name: string) {
+  return name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+function baseNameKey(name: string) {
+  return rosterNameKey(name.replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)\s*$/i, ""));
+}
+
+/** Never use fuzzy similarity or pick the last player from an ambiguous name map. */
+export function planRoster(sport: string, team: string, roster: RosterPlayer[], existing: Player[]) {
+  if (!roster.length) throw new RosterConflict("The provider returned an empty roster. No changes were made.");
+  const scoped = existing.filter(p => p.sport === sport);
+  const seen = new Set<string>();
+  const matched = new Set<number>();
+  const entries = roster.map(incoming => {
+    const key = rosterNameKey(incoming.name);
+    if (!key) throw new RosterConflict("The roster contains a player without a name. No changes were made.");
+    // Exact duplicate provider rows are harmless; conflicting rows need review.
+    if (seen.has(key)) throw new RosterConflict(`The provider listed ${incoming.name} more than once. No changes were made.`);
+    seen.add(key);
+    const exact = scoped.filter(p => rosterNameKey(p.name) === key);
+    const candidates = exact.length ? exact : scoped.filter(p => baseNameKey(p.name) === baseNameKey(incoming.name));
+    if (candidates.length > 1) {
+      throw new RosterConflict(`Multiple saved players match "${incoming.name}" in ${sport}. Review them in Player Dedup before syncing. No changes were made.`);
+    }
+    const player = candidates[0];
+    const incomingSuffix = incoming.name.match(/\s+(jr\.?|sr\.?|ii|iii|iv|v)\s*$/i)?.[1]?.replace(".", "").toLowerCase();
+    const savedSuffix = player?.name.match(/\s+(jr\.?|sr\.?|ii|iii|iv|v)\s*$/i)?.[1]?.replace(".", "").toLowerCase();
+    if (incomingSuffix && savedSuffix && incomingSuffix !== savedSuffix) {
+      throw new RosterConflict(`Conflicting name suffixes for "${incoming.name}" and "${player!.name}". Review this match before syncing. No changes were made.`);
+    }
+    if (player && matched.has(player.id)) throw new RosterConflict(`More than one roster entry matches "${player.name}". No changes were made.`);
+    if (player) matched.add(player.id);
+    const changed = player && (player.team !== team || !player.activeStatus ||
+      (incoming.position && incoming.position !== player.position) ||
+      (incoming.jersey && incoming.jersey !== player.jerseyNumber));
+    return { incoming, player, action: !player ? "add" as const : changed ? "update_team" as const : "none" as const };
+  });
+  return {
+    entries,
+    toDeactivate: scoped.filter(p => p.activeStatus && fullTeamName(sport, p.team) === team && !matched.has(p.id)),
+  };
+}
+
+/** Re-read under a transaction lock so repeated/concurrent roster syncs reuse IDs. */
+export async function syncRoster(
+  sport: string, team: string, roster: RosterPlayer[], deactivate: boolean,
+  database: typeof db = db, updateExistingOnly = true,
+) {
+  return database.transaction(async tx => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"roster-sync:" + sport}))`);
+    const existing = await tx.select().from(playersTable).where(eq(playersTable.sport, sport)).for("update");
+    const plan = planRoster(sport, team, roster, existing);
+    let added = 0, updated = 0, skipped = 0;
+    for (const { incoming, player, action } of plan.entries) {
+      if (!player) {
+        if (updateExistingOnly) { skipped++; continue; }
+        await tx.insert(playersTable).values({
+          name: incoming.name.trim(), sport, team, position: incoming.position || "N/A",
+          jerseyNumber: incoming.jersey || null, activeStatus: true,
+        });
+        added++;
+      } else if (action !== "none") {
+        // Only roster fields are writable here. Preserve stats, injuries and provider IDs.
+        await tx.update(playersTable).set({
+          team, activeStatus: true,
+          ...(incoming.position ? { position: incoming.position } : {}),
+          ...(incoming.jersey ? { jerseyNumber: incoming.jersey } : {}),
+        }).where(eq(playersTable.id, player.id));
+        updated++;
+      }
+    }
+    const ids = deactivate ? plan.toDeactivate.map(p => p.id) : [];
+    if (ids.length) await tx.update(playersTable).set({ activeStatus: false }).where(inArray(playersTable.id, ids));
+    return { added, updated, skipped, deactivated: ids.length, teamName: team, sport };
+  });
+}

@@ -46,7 +46,7 @@ const TABS: { key: AdminTab; label: string; icon: any }[] = [
   { key: "live-import", label: "Live Import", icon: CloudDownload },
   { key: "schedule",    label: "Schedule",    icon: CalendarDays },
   { key: "ai-seed", label: "AI Seed", icon: Sparkles },
-  { key: "espn-roster", label: "ESPN Roster", icon: LinkIcon },
+  { key: "espn-roster", label: "Update Rosters", icon: LinkIcon },
   { key: "dedup", label: "Dedup", icon: GitMerge },
   { key: "users", label: "Users", icon: Users },
   { key: "players", label: "Players", icon: Activity },
@@ -1512,7 +1512,7 @@ function AiSeedTab() {
 // ─── ESPN Roster Tab ──────────────────────────────────────────────────────────
 const ACTION_META = {
   add:         { label: "Add",          icon: UserPlus,  cls: "text-emerald-400 bg-emerald-500/10" },
-  update_team: { label: "Move team",    icon: UserCheck, cls: "text-sky-400 bg-sky-500/10" },
+  update_team: { label: "Update player", icon: UserCheck, cls: "text-sky-400 bg-sky-500/10" },
   none:        { label: "Already correct", icon: CheckCircle2, cls: "text-muted-foreground bg-muted/20" },
 } as const;
 
@@ -1522,7 +1522,8 @@ function EspnRosterTab() {
 
   const [url, setUrl] = useState("");
   const [dbTeamName, setDbTeamName] = useState("");
-  const [confirmDeactivate, setConfirmDeactivate] = useState(true);
+  const [confirmDeactivate, setConfirmDeactivate] = useState(false);
+  const [updateExistingOnly, setUpdateExistingOnly] = useState(true);
   const [preview, setPreview] = useState<EspnRosterPreviewData | null>(null);
   const [filter, setFilter] = useState<"all" | "add" | "update_team" | "none" | "deactivate">("all");
 
@@ -1531,10 +1532,12 @@ function EspnRosterTab() {
 
   const handlePreview = async () => {
     if (!url.trim()) return;
+    setPreview(null);
+    setConfirmDeactivate(false);
     try {
       const data = await fetchPreview({ data: { url: url.trim() } }) as EspnRosterPreviewData;
       setPreview(data);
-      if (!dbTeamName) setDbTeamName(data.teamName);
+      setDbTeamName(data.teamName);
     } catch (e: any) {
       toast({ title: "Preview failed", description: e?.message ?? String(e), variant: "destructive" });
     }
@@ -1542,11 +1545,12 @@ function EspnRosterTab() {
 
   const handleCommit = async () => {
     if (!preview) return;
+    if (confirmDeactivate && !window.confirm("Deactivate saved players absent from the fetched roster? Their stats and history will remain saved. Only continue if this is a complete roster.")) return;
     try {
-      const result = await commit({ data: { url: url.trim(), dbTeamName: dbTeamName || null, confirmDeactivate } }) as any;
+      const result = await commit({ data: { url: url.trim(), dbTeamName: dbTeamName || null, confirmDeactivate, updateExistingOnly } });
       toast({
         title: `Roster synced — ${preview.teamName}`,
-        description: `+${result.added} added · ${result.updated} moved · ${result.deactivated} deactivated`,
+        description: `${result.updated} updated · ${result.skipped ?? 0} unmatched skipped · ${result.added} added · ${result.deactivated} deactivated`,
       });
       qc.invalidateQueries();
       setPreview(null);
@@ -1573,8 +1577,8 @@ function EspnRosterTab() {
             <LinkIcon className="w-5 h-5 text-sky-400" />
           </div>
           <div>
-            <h3 className="text-base font-semibold text-foreground">ESPN Roster Sync</h3>
-            <p className="text-xs text-muted-foreground">Paste an ESPN roster URL to add missing players, move existing ones to the correct team, and deactivate anyone no longer on the roster.</p>
+            <h3 className="text-base font-semibold text-foreground">Update Team Rosters</h3>
+            <p className="text-xs text-muted-foreground">Update existing players without adding any new records. Matched players keep their IDs, stats, and history; team, position, jersey, and active status are updated. Unmatched names are skipped by default. Ambiguous matches stop the sync for review.</p>
           </div>
         </div>
 
@@ -1583,11 +1587,12 @@ function EspnRosterTab() {
           <div className="flex gap-2">
             <Input
               value={url}
-              onChange={e => { setUrl(e.target.value); setPreview(null); }}
+              disabled={previewing || committing}
+              onChange={e => { setUrl(e.target.value); setPreview(null); setDbTeamName(""); setConfirmDeactivate(false); setUpdateExistingOnly(true); }}
               placeholder="https://www.espn.com/nba/team/roster/_/name/lal/los-angeles-lakers"
               className="flex-1 bg-muted/30 border-border/60 text-sm font-mono"
             />
-            <Button onClick={handlePreview} disabled={previewing || !url.trim()} className="gap-2 bg-sky-600 hover:bg-sky-700 text-white shrink-0">
+            <Button onClick={handlePreview} disabled={previewing || committing || !url.trim()} className="gap-2 bg-sky-600 hover:bg-sky-700 text-white shrink-0">
               {previewing
                 ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Fetching…</>
                 : "Preview"}
@@ -1611,10 +1616,10 @@ function EspnRosterTab() {
                 All ({preview.rosterPlayers.length})
               </button>
               <button onClick={() => setFilter("add")} className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${filter === "add" ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-400" : "border-border/50 text-muted-foreground hover:text-foreground"}`}>
-                <UserPlus className="w-3 h-3" /> Add ({preview.counts.add})
+                <UserPlus className="w-3 h-3" /> {updateExistingOnly ? "Skip unmatched" : "Add"} ({preview.counts.add})
               </button>
               <button onClick={() => setFilter("update_team")} className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${filter === "update_team" ? "bg-sky-500/20 border-sky-500/40 text-sky-400" : "border-border/50 text-muted-foreground hover:text-foreground"}`}>
-                <UserCheck className="w-3 h-3" /> Move team ({preview.counts.updateTeam})
+                <UserCheck className="w-3 h-3" /> Update player ({preview.counts.updateTeam})
               </button>
               <button onClick={() => setFilter("none")} className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${filter === "none" ? "bg-muted border-border text-foreground" : "border-border/50 text-muted-foreground hover:text-foreground"}`}>
                 <CheckCircle2 className="w-3 h-3" /> Correct ({preview.counts.alreadyCorrect})
@@ -1627,11 +1632,18 @@ function EspnRosterTab() {
             </div>
 
             {/* Options row */}
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={updateExistingOnly} disabled={committing}
+                onChange={e => setUpdateExistingOnly(e.target.checked)} />
+              Update existing players only — never add new players
+            </label>
+            {!updateExistingOnly && <p className="text-xs text-amber-400">Unmatched names will create new players. Review the Add list for spelling differences before applying.</p>}
             <div className="flex items-center gap-4 flex-wrap">
               <div className="flex items-center gap-1.5">
                 <span className="text-xs text-muted-foreground">Store as team name:</span>
                 <Input
                   value={dbTeamName}
+                  disabled={committing}
                   onChange={e => setDbTeamName(e.target.value)}
                   placeholder={preview.teamName}
                   className="h-7 w-52 text-xs bg-muted/30 border-border/50"
@@ -1639,6 +1651,10 @@ function EspnRosterTab() {
               </div>
               <label className="flex items-center gap-2 cursor-pointer">
                 <button
+                  role="switch"
+                  aria-label="Deactivate players absent from roster"
+                  aria-checked={confirmDeactivate}
+                  disabled={committing}
                   onClick={() => setConfirmDeactivate(v => !v)}
                   className={`w-8 h-4 rounded-full transition-colors flex items-center px-0.5 ${confirmDeactivate ? "bg-red-600/70" : "bg-muted/60"}`}
                 >
@@ -1655,7 +1671,7 @@ function EspnRosterTab() {
             >
               {committing
                 ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Syncing…</>
-                : <><LinkIcon className="w-4 h-4" />Commit Roster Sync</>}
+                : <><LinkIcon className="w-4 h-4" />Apply Roster Updates</>}
             </Button>
           </div>
         )}
@@ -1682,7 +1698,9 @@ function EspnRosterTab() {
                 </thead>
                 <tbody>
                   {visiblePlayers.map((p, i) => {
-                    const meta = ACTION_META[p.action as keyof typeof ACTION_META] ?? ACTION_META["none"];
+                    const meta = p.action === "add" && updateExistingOnly
+                      ? { ...ACTION_META.add, label: "Skip unmatched", cls: "text-muted-foreground bg-muted/20" }
+                      : ACTION_META[p.action as keyof typeof ACTION_META] ?? ACTION_META["none"];
                     const Icon = meta.icon;
                     return (
                       <tr key={i} className="border-b border-border/30 hover:bg-muted/10">

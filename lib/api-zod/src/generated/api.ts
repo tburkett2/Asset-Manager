@@ -1645,14 +1645,18 @@ export const AdminEspnRosterPreviewResponse = zod.object({
 /**
  * @summary Commit ESPN roster sync (admin)
  */
+export const adminEspnRosterCommitBodyUpdateExistingOnlyDefault = true;
+
 export const AdminEspnRosterCommitBody = zod.object({
   "url": zod.string(),
   "dbTeamName": zod.string().nullish(),
-  "confirmDeactivate": zod.boolean().optional()
+  "confirmDeactivate": zod.boolean().optional(),
+  "updateExistingOnly": zod.boolean().default(adminEspnRosterCommitBodyUpdateExistingOnlyDefault).describe('Skip unmatched names rather than creating new player records.')
 })
 
 export const AdminEspnRosterCommitResponse = zod.object({
   "added": zod.number(),
+  "skipped": zod.number().optional(),
   "updated": zod.number(),
   "deactivated": zod.number(),
   "teamName": zod.string(),
