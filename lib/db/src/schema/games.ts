@@ -15,6 +15,7 @@ export const gamesTable = pgTable("games", {
   homeScore: integer("home_score"),
   awayScore: integer("away_score"),
   isCompleted: boolean("is_completed").notNull().default(false),
+  adminVerified: boolean("admin_verified").notNull().default(false),
   status: text("status").notNull().default("scheduled"),
   venue: text("venue"),
   startTime: timestamp("start_time", { withTimezone: true }),

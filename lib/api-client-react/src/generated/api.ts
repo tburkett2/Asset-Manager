@@ -63,6 +63,8 @@ import type {
   GameDuplicateCandidate,
   GameEditInput,
   GameLogEditInput,
+  GameMergeInput,
+  GameMergeResult,
   GetHotPlayersParams,
   GetPaymentStatus200,
   GetTopPropsParams,
@@ -4750,6 +4752,77 @@ export function useAdminFindGameDuplicates<TData = Awaited<ReturnType<typeof adm
 
 
 
+
+export const getAdminMergeDuplicateGamesUrl = () => {
+
+
+
+
+  return `/api/admin/games/merge`
+}
+
+/**
+ * @summary Merge duplicate game records and preserve player logs (admin)
+ */
+export const adminMergeDuplicateGames = async (gameMergeInput: GameMergeInput, options?: RequestInit): Promise<GameMergeResult> => {
+
+  return customFetch<GameMergeResult>(getAdminMergeDuplicateGamesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      gameMergeInput,)
+  }
+);}
+
+
+
+
+export const getAdminMergeDuplicateGamesMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminMergeDuplicateGames>>, TError,{data: BodyType<GameMergeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminMergeDuplicateGames>>, TError,{data: BodyType<GameMergeInput>}, TContext> => {
+
+const mutationKey = ['adminMergeDuplicateGames'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminMergeDuplicateGames>>, {data: BodyType<GameMergeInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminMergeDuplicateGames(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminMergeDuplicateGamesMutationResult = NonNullable<Awaited<ReturnType<typeof adminMergeDuplicateGames>>>
+    export type AdminMergeDuplicateGamesMutationBody = BodyType<GameMergeInput>
+    export type AdminMergeDuplicateGamesMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Merge duplicate game records and preserve player logs (admin)
+ */
+export const useAdminMergeDuplicateGames = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminMergeDuplicateGames>>, TError,{data: BodyType<GameMergeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminMergeDuplicateGames>>,
+        TError,
+        {data: BodyType<GameMergeInput>},
+        TContext
+      > => {
+      return useMutation(getAdminMergeDuplicateGamesMutationOptions(options));
+    }
 
 export const getAdminUpdateGameUrl = (gameId: number,) => {
 

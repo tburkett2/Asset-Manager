@@ -3,6 +3,7 @@ import { eq, and, or, ilike, gte, lte, sql } from "drizzle-orm";
 import { db, gamesTable, playerGameLogsTable, playersTable } from "@workspace/db";
 import { ListGamesQueryParams } from "@workspace/api-zod";
 import { teamFilter, fullTeamName } from "../lib/teamNames";
+import { wholeNumber } from "../lib/boxScoreQuality";
 import { recalcPlayerProps, autoCreatePropLines } from "./playerAdmin";
 
 const router: IRouter = Router();
@@ -201,7 +202,7 @@ router.post("/games/:gameId/player-logs", async (req, res): Promise<void> => {
 
   const statValues = {
     minutesPlayed:       numOrNull(body.minutesPlayed),
-    points:              numOrNull(body.points),
+    points:              wholeNumber(body.points),
     rebounds:            numOrNull(body.rebounds),
     assists:             numOrNull(body.assists),
     steals:              numOrNull(body.steals),

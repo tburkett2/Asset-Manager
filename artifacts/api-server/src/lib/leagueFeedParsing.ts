@@ -84,12 +84,22 @@ export function parseFeedPlayer(sport: FeedLeague, athlete: any, team: string, i
 export type FeedBaseline = { values: Record<string, unknown>; protectedFields: string[] };
 const comparable = (value: unknown) => value instanceof Date ? value.toISOString() : value;
 /** Once a field is manually changed (including cleared), later imports cannot reclaim it. */
-export function mergeFeedFields(current: Record<string, unknown>, incoming: Record<string, unknown>, baseline: FeedBaseline) {
+export function mergeFeedFields(
+  current: Record<string, unknown>,
+  incoming: Record<string, unknown>,
+  baseline: FeedBaseline,
+  forceProtectedFields: string[] = [],
+) {
   const protectedFields = new Set(baseline.protectedFields);
+  const forceProtected = new Set(forceProtectedFields);
   const patch: Record<string, unknown> = {};
   for (const key of Object.keys(incoming)) {
     if (!(key in baseline.values) || comparable(current[key]) !== comparable(baseline.values[key])) protectedFields.add(key);
-    if (!protectedFields.has(key)) patch[key] = incoming[key];
+    if (!protectedFields.has(key) && !forceProtected.has(key)) patch[key] = incoming[key];
   }
-  return { patch, baseline: { values: incoming, protectedFields: [...protectedFields] } };
+  const nextBaselineValues = { ...incoming };
+  for (const key of forceProtected) {
+    if (key in baseline.values) nextBaselineValues[key] = baseline.values[key];
+  }
+  return { patch, baseline: { values: nextBaselineValues, protectedFields: [...protectedFields] } };
 }

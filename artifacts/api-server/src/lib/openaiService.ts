@@ -543,7 +543,7 @@ export async function commitSeedData(data: SeedPreviewData) {
       opponent: opponent ?? "Unknown",
       homeAway: log.homeAway ?? "home",
       minutesPlayed: log.minutesPlayed ?? null,
-      points: log.points ?? null,
+      points: log.points == null ? null : Math.trunc(log.points),
       rebounds: log.rebounds ?? null,
       assists: log.assists ?? null,
       steals: log.steals ?? null,

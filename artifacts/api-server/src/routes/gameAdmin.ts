@@ -7,8 +7,11 @@ import { findPossibleGameDuplicates } from "../lib/gameDuplicates";
 import {
   AdminUpdateGameBody, AdminUpdateGameLogBody,
   AdminCreateGameBody, AdminImportGameBoxscoreBody,
+  AdminMergeDuplicateGamesBody,
 } from "@workspace/api-zod";
 import { recalcPlayerProps, autoCreatePropLines } from "./playerAdmin";
+import { GameMergeError, mergeGameRecords } from "../lib/gameMerge";
+import { wholeNumber } from "../lib/boxScoreQuality";
 
 const router: IRouter = Router();
 
@@ -139,6 +142,29 @@ router.get("/admin/games/duplicates", requireAdmin, async (req, res): Promise<vo
   }
   const games = await db.select().from(gamesTable).where(eq(gamesTable.sport, sport));
   res.json(findPossibleGameDuplicates(games));
+});
+
+// ─── Merge duplicate game records and preserve their player logs ──────────────
+router.post("/admin/games/merge", requireAdmin, async (req, res): Promise<void> => {
+  const parsed = AdminMergeDuplicateGamesBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+  try {
+    const result = await mergeGameRecords(parsed.data.keepGameId, parsed.data.mergeGameId);
+    for (const playerId of result.affectedPlayerIds) await recalcPlayerProps(playerId);
+    await autoCreatePropLines(result.affectedPlayerIds);
+    res.json({
+      keptGameId: result.keptGameId,
+      removedGameId: result.removedGameId,
+      logsMoved: result.logsMoved,
+      logsCombined: result.logsCombined,
+    });
+  } catch (error) {
+    if (error instanceof GameMergeError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    throw error;
+  }
 });
 
 // ─── Create game ──────────────────────────────────────────────────────────────
@@ -370,7 +396,7 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
         opponent,
         homeAway,
         minutesPlayed:       n(row["minutesplayed"] || row["minutes"] || row["min"]),
-        points:              n(row["points"] || row["pts"]),
+        points:              wholeNumber(n(row["points"] || row["pts"])),
         rebounds:            n(row["rebounds"] || row["reb"]),
         assists:             n(row["assists"] || row["ast"]),
         steals:              n(row["steals"] || row["stl"]),
@@ -443,9 +469,13 @@ router.patch("/admin/game-logs/:logId", requireAdmin, async (req, res): Promise<
   const parsed = AdminUpdateGameLogBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const updateData = {
+    ...parsed.data,
+    ...(parsed.data.points !== undefined ? { points: wholeNumber(parsed.data.points) } : {}),
+  };
   const [updated] = await db
     .update(playerGameLogsTable)
-    .set(parsed.data as any)
+    .set(updateData as any)
     .where(eq(playerGameLogsTable.id, logId))
     .returning();
   if (!updated) { res.status(404).json({ error: "Log not found" }); return; }

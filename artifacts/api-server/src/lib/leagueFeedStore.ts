@@ -1,4 +1,4 @@
-import { db, gamesTable, playersTable } from "@workspace/db";
+import { db, gamesTable, playersTable, mergedGameAliasesTable } from "@workspace/db";
 import { and, eq, sql } from "drizzle-orm";
 import { mergeFeedFields, type FeedBaseline, type parseFeedGame, type parseFeedPlayer } from "./leagueFeedParsing";
 
@@ -23,14 +23,26 @@ export async function saveLeagueFeedRows(
       const table = entity === "game" ? gamesTable : playersTable;
       const unique = [...new Map(rows.map(row => [row.externalId, row])).values()];
       for (const incoming of unique) {
-        const [existing] = await tx.select().from(table).where(eq(table.externalId, incoming.externalId)).for("update");
+        let [existing] = await tx.select().from(table).where(eq(table.externalId, incoming.externalId)).for("update");
+        if (!existing && entity === "game") {
+          const [alias] = await tx.select().from(mergedGameAliasesTable)
+            .where(eq(mergedGameAliasesTable.externalId, incoming.externalId));
+          if (alias) {
+            [existing] = await tx.select().from(gamesTable)
+              .where(eq(gamesTable.id, alias.gameId)).for("update");
+          }
+        }
         const { externalId, sport, ...values } = incoming;
         if (existing) {
           const result = await tx.execute(sql`SELECT baseline FROM league_feed_baselines
             WHERE external_id = ${externalId} AND entity = ${entity} AND row_id = ${existing.id}`);
           const baseline = result.rows[0]?.baseline as FeedBaseline | undefined;
           if (!baseline || existing.sport !== sport) { protectedRows++; continue; }
-          const merged = mergeFeedFields(existing, values, baseline);
+          const verifiedScheduleFields = entity === "game" &&
+            (existing as typeof gamesTable.$inferSelect).adminVerified
+            ? ["date", "startTime", "homeTeam", "awayTeam"]
+            : [];
+          const merged = mergeFeedFields(existing, values, baseline, verifiedScheduleFields);
           if (Object.keys(merged.patch).length) await tx.update(table).set(merged.patch).where(eq(table.id, existing.id));
           await tx.execute(sql`UPDATE league_feed_baselines SET baseline = ${JSON.stringify(merged.baseline)}::jsonb WHERE external_id = ${externalId}`);
           if (merged.baseline.protectedFields.length) protectedRows++;

@@ -195,6 +195,7 @@ export interface Game {
   /** @nullable */
   awayScore?: number | null;
   isCompleted?: boolean;
+  adminVerified: boolean;
   /** @nullable */
   status?: string | null;
   /** @nullable */
@@ -211,6 +212,22 @@ export interface GameDuplicateCandidate {
      * @maximum 2
      */
   daysApart: number;
+}
+
+export interface GameMergeInput {
+  /** @minimum 1 */
+  keepGameId: number;
+  /** @minimum 1 */
+  mergeGameId: number;
+}
+
+export interface GameMergeResult {
+  keptGameId: number;
+  removedGameId: number;
+  /** Player log rows reassigned to the retained game. */
+  logsMoved: number;
+  /** Duplicate player log rows combined without overwriting keeper values. */
+  logsCombined: number;
 }
 
 export interface PlayerGameLog {
@@ -1020,6 +1037,7 @@ export interface GameEditInput {
   /** @nullable */
   awayScore?: number | null;
   isCompleted?: boolean;
+  adminVerified?: boolean;
   /** @nullable */
   status?: string | null;
   date?: string;

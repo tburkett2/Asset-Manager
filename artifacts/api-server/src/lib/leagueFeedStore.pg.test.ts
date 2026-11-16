@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { db, pool as applicationPool, gamesTable, playersTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { db, pool as applicationPool, gamesTable, playersTable, mergedGameAliasesTable } from "@workspace/db";
+import { eq, sql } from "drizzle-orm";
 import { parseFeedGame, parseFeedPlayer } from "./leagueFeedParsing";
 import { saveLeagueFeedRows } from "./leagueFeedStore";
 
@@ -21,6 +21,11 @@ test("isolated PostgreSQL imports are repeatable and preserve manual data and pr
     // Copy only structure, never application records.
     await pool.query(`CREATE TABLE "${schema}".games (LIKE public.games INCLUDING ALL);
       CREATE TABLE "${schema}".players (LIKE public.players INCLUDING ALL);
+      CREATE TABLE "${schema}".merged_game_aliases (
+        external_id text PRIMARY KEY,
+        game_id integer NOT NULL REFERENCES "${schema}".games(id) ON DELETE CASCADE,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
       CREATE SEQUENCE "${schema}".game_ids;
       CREATE SEQUENCE "${schema}".player_ids;
       ALTER TABLE "${schema}".games ALTER COLUMN id SET DEFAULT nextval('"${schema}".game_ids');
@@ -50,6 +55,7 @@ test("isolated PostgreSQL imports are repeatable and preserve manual data and pr
     assert.equal(savedGame.venue, "Manual venue");
     assert.equal(savedPlayer.team, "Manual");
     assert.equal(savedPlayer.jerseyNumber, null);
+
     // A distinct provider ID on the same matchup is a reported conflict, not a takeover.
     assert.equal((await saveLeagueFeedRows([{ ...game, externalId: "espn:ncaam:game:other" }], [], isolated)).conflicts, 1);
     await isolated.insert(playersTable).values({ name: "Legacy", team: "Manual team", sport: "NCAAM", position: "G" });
@@ -58,6 +64,54 @@ test("isolated PostgreSQL imports are repeatable and preserve manual data and pr
     const [manual] = await isolated.select().from(playersTable).where(eq(playersTable.name, "Legacy"));
     assert.equal(manual.externalId, null);
     assert.equal(manual.team, "Manual team");
+
+    const [beforeVerification] = await isolated.select().from(gamesTable);
+    await isolated.update(gamesTable).set({ adminVerified: true }).where(eq(gamesTable.id, beforeVerification.id));
+    const revisedSchedule = {
+      ...final,
+      date: "2026-11-16",
+      startTime: new Date("2026-11-16T20:00:00Z"),
+      homeTeam: "Corrected Home",
+      awayTeam: "Corrected Away",
+      homeScore: 82,
+      awayScore: 71,
+    };
+    await saveLeagueFeedRows([revisedSchedule], [], isolated);
+    const [verifiedGame] = await isolated.select().from(gamesTable);
+    assert.equal(verifiedGame.date, game.date);
+    assert.equal(verifiedGame.homeTeam, game.homeTeam);
+    assert.equal(verifiedGame.awayTeam, game.awayTeam);
+    assert.equal(verifiedGame.startTime?.toISOString(), game.startTime?.toISOString());
+    assert.equal(verifiedGame.homeScore, null, "an earlier manual score correction stays protected");
+    assert.equal(verifiedGame.awayScore, 71, "live scores continue to refresh for verified games");
+
+    await isolated.update(gamesTable).set({ adminVerified: false }).where(eq(gamesTable.id, verifiedGame.id));
+    await saveLeagueFeedRows([revisedSchedule], [], isolated);
+    const [unlockedGame] = await isolated.select().from(gamesTable);
+    assert.equal(unlockedGame.date, revisedSchedule.date);
+    assert.equal(unlockedGame.homeTeam, revisedSchedule.homeTeam);
+    assert.equal(unlockedGame.awayTeam, revisedSchedule.awayTeam);
+
+    await isolated.update(gamesTable).set({ adminVerified: true }).where(eq(gamesTable.id, unlockedGame.id));
+    const aliasGame = {
+      ...revisedSchedule,
+      externalId: "espn:ncaam:game:merged-alias",
+      date: "2026-11-17",
+      homeTeam: "Provider Home",
+      awayTeam: "Provider Away",
+      homeScore: 83,
+    };
+    await isolated.insert(mergedGameAliasesTable).values({ externalId: aliasGame.externalId, gameId: unlockedGame.id });
+    const { externalId: _aliasId, sport: _sport, ...aliasBaseline } = aliasGame;
+    await isolated.execute(sql`INSERT INTO league_feed_baselines (external_id, entity, row_id, baseline)
+      VALUES (${aliasGame.externalId}, 'game', ${unlockedGame.id}, ${JSON.stringify({ values: aliasBaseline, protectedFields: [] })}::jsonb)`);
+    await saveLeagueFeedRows([aliasGame], [], isolated);
+    const mergedProviderGames = await isolated.select().from(gamesTable).where(eq(gamesTable.sport, game.sport));
+    assert.equal(mergedProviderGames.length, 1, "an alternate provider ID must update the keeper instead of recreating its duplicate");
+    assert.equal(mergedProviderGames[0]!.id, unlockedGame.id);
+    assert.equal(mergedProviderGames[0]!.date, unlockedGame.date, "the keeper's approved schedule identity stays protected");
+    assert.equal(mergedProviderGames[0]!.homeTeam, unlockedGame.homeTeam);
+
     // A provider-namespaced legacy record without provenance is also left alone.
     await pool.query("DELETE FROM league_feed_baselines");
     assert.equal((await saveLeagueFeedRows([game], [player], isolated)).protectedRows, 2);

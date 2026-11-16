@@ -1241,6 +1241,25 @@ paths:
                 items:
                   $ref: "#/components/schemas/GameDuplicateCandidate"
 
+  /admin/games/merge:
+    post:
+      operationId: adminMergeDuplicateGames
+      tags: [admin]
+      summary: Merge duplicate game records and preserve player logs (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GameMergeInput"
+      responses:
+        "200":
+          description: Duplicate game merged into the selected game
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameMergeResult"
+
   /admin/games/{gameId}:
     patch:
       operationId: adminUpdateGame
@@ -2033,7 +2052,7 @@ components:
 
     Game:
       type: object
-      required: [id, sport, date, homeTeam, awayTeam]
+      required: [id, sport, date, homeTeam, awayTeam, adminVerified]
       properties:
         season:
           type: ["integer", "null"]
@@ -2059,6 +2078,8 @@ components:
           type: ["integer", "null"]
         isCompleted:
           type: boolean
+        adminVerified:
+          type: boolean
         status:
           type: ["string", "null"]
         venue:
@@ -2078,6 +2099,32 @@ components:
           type: integer
           minimum: 0
           maximum: 2
+
+    GameMergeInput:
+      type: object
+      required: [keepGameId, mergeGameId]
+      properties:
+        keepGameId:
+          type: integer
+          minimum: 1
+        mergeGameId:
+          type: integer
+          minimum: 1
+
+    GameMergeResult:
+      type: object
+      required: [keptGameId, removedGameId, logsMoved, logsCombined]
+      properties:
+        keptGameId:
+          type: integer
+        removedGameId:
+          type: integer
+        logsMoved:
+          type: integer
+          description: Player log rows reassigned to the retained game.
+        logsCombined:
+          type: integer
+          description: Duplicate player log rows combined without overwriting keeper values.
 
     PlayerGameLog:
       type: object
@@ -3366,6 +3413,8 @@ components:
         awayScore:
           type: ["integer", "null"]
         isCompleted:
+          type: boolean
+        adminVerified:
           type: boolean
         status:
           type: ["string", "null"]

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { basketballStats, espnBasketballStats, mergeImportedStats, playerResolver, teamSide, validateBasketballRows } from "./boxScoreQuality";
+import { basketballStats, espnBasketballStats, mergeImportedStats, playerResolver, teamSide, validateBasketballRows, wholeNumber } from "./boxScoreQuality";
 
 test("official and ESPN mappings retain all requested stats, including zero and negative plus/minus", () => {
   const official = basketballStats({ threePointersAttempted: 8, reboundsOffensive: 0, reboundsDefensive: 5, foulsPersonal: 3, plusMinusPoints: -12, freeThrowsMade: 4, freeThrowsAttempted: 6 });
@@ -14,6 +14,13 @@ test("legacy/manual values survive import; missing values can be filled", () => 
   assert.equal(result.points, undefined);
   assert.equal(result.threePointAttempts, 8);
   assert.ok(result.importBaseline.protectedFields.includes("points"));
+});
+test("points truncate fractional values instead of rounding", () => {
+  assert.equal(wholeNumber(9.1), 9);
+  assert.equal(wholeNumber(9.9), 9);
+  assert.equal(wholeNumber(-9.9), -9);
+  assert.equal(wholeNumber(null), null);
+  assert.equal(mergeImportedStats(undefined, { points: 9.9 }, "test", "now").points, 9);
 });
 test("provider corrections update untouched fields, not manual edits or clears", () => {
   const first = mergeImportedStats(undefined, { points: 20, rebounds: 5 }, "test", "first");

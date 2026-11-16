@@ -68,6 +68,8 @@ export * from './gameCreateInput';
 export * from './gameDuplicateCandidate';
 export * from './gameEditInput';
 export * from './gameLogEditInput';
+export * from './gameMergeInput';
+export * from './gameMergeResult';
 export * from './gamePhase';
 export * from './getHotPlayersParams';
 export * from './getPaymentStatus200';

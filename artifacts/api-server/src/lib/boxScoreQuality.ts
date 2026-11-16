@@ -14,6 +14,10 @@ export const numeric = (value: unknown): number | null => {
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 };
+export const wholeNumber = (value: unknown): number | null => {
+  const number = numeric(value);
+  return number === null ? null : Math.trunc(number);
+};
 export function basketballStats(s: Record<string, unknown>) {
   return {
     threePointAttempts: numeric(s.threePointersAttempted),
@@ -59,7 +63,8 @@ export function mergeImportedStats(existing: any, incoming: any, source: string,
   const values: Record<string, number> = { ...baseline?.values };
   const updates: Partial<Record<typeof STAT_FIELDS[number], number>> = {};
   for (const field of STAT_FIELDS) {
-    const next = numeric(incoming[field]);
+    const parsed = numeric(incoming[field]);
+    const next = field === "points" && parsed !== null ? Math.trunc(parsed) : parsed;
     if (next === null) continue; // Missing provider values never erase recorded data.
     const current = existing?.[field];
     if (existing && ((field in (baseline?.values ?? {}) && current !== baseline.values[field]) ||

@@ -70,3 +70,35 @@ test("baseline merge updates provider fields but permanently preserves manual ed
   const second = mergeFeedFields(next, { ...next, team: "Another transfer" }, first.baseline);
   assert.equal(second.patch.team, undefined, "a matching provider value must not clear protection");
 });
+
+test("admin-confirmed schedule identity stays fixed while scores refresh and can be unlocked", () => {
+  const original = {
+    date: "2026-11-15",
+    startTime: new Date("2026-11-15T20:00:00Z"),
+    homeTeam: "Home",
+    awayTeam: "Away",
+    status: "scheduled",
+    homeScore: null,
+  };
+  const incoming = {
+    date: "2026-11-16",
+    startTime: new Date("2026-11-16T20:00:00Z"),
+    homeTeam: "Corrected Home",
+    awayTeam: "Corrected Away",
+    status: "final",
+    homeScore: 82,
+  };
+  const baseline = { values: original, protectedFields: [] };
+  const verified = mergeFeedFields(original, incoming, baseline, ["date", "startTime", "homeTeam", "awayTeam"]);
+  assert.equal(verified.patch.date, undefined);
+  assert.equal(verified.patch.startTime, undefined);
+  assert.equal(verified.patch.homeTeam, undefined);
+  assert.equal(verified.patch.awayTeam, undefined);
+  assert.equal(verified.patch.status, "final");
+  assert.equal(verified.patch.homeScore, 82);
+  assert.equal(verified.baseline.values.date, original.date);
+
+  const unlocked = mergeFeedFields(original, incoming, verified.baseline);
+  assert.equal(unlocked.patch.date, incoming.date);
+  assert.equal(unlocked.patch.homeTeam, incoming.homeTeam);
+});

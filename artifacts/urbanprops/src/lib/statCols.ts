@@ -3,6 +3,19 @@ import type { AdminGameLog } from "@workspace/api-client-react";
 
 export type StatCol = { key: keyof AdminGameLog; label: string };
 
+export function formatStatValue(key: string, value: unknown): string {
+  if (value == null) return "—";
+  if (key === "points") {
+    const points = Number(value);
+    return Number.isFinite(points) ? String(Math.trunc(points)) : "—";
+  }
+  return String(value);
+}
+
+export function statInputStep(key: string): string {
+  return key === "points" ? "1" : "0.1";
+}
+
 export function statCols(sport: string): StatCol[] {
   const s = sport.toUpperCase();
   if (isBasketballLeague(s)) {
@@ -53,4 +66,9 @@ export function statCols(sport: string): StatCol[] {
 export function num(v: string): number | null {
   const n = parseFloat(v);
   return isNaN(n) ? null : n;
+}
+
+export function numStat(key: string, value: string): number | null {
+  const parsed = num(value);
+  return key === "points" && parsed !== null ? Math.trunc(parsed) : parsed;
 }

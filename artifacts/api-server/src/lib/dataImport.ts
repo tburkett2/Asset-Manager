@@ -1,10 +1,11 @@
-import { db, playersTable, gamesTable, playerGameLogsTable } from "@workspace/db";
+import { db, playersTable, gamesTable, playerGameLogsTable, mergedGameAliasesTable } from "@workspace/db";
 import { sql, eq, and, gte, desc, asc, inArray, isNull } from "drizzle-orm";
 import { recalcPlayerProps, autoCreatePropLines } from "./recalc";
 import { resolveWnbaTeamName } from "./wnbaTeams";
 import { espnMetadata, officialBasketballMetadata, mlbMetadata, nflverseMetadata, seasonYear } from "./gameSeasonMetadata";
 import { saveImportedBoxScores } from "./boxScoreStore";
 import { importBasketballBoxScores } from "./basketballImport";
+import { gameSidesReversed, normalizedGameTeamKey } from "./gameDuplicates";
 
 export const importNbaBoxScores = (fromDate?: string, limit = 10) => importBasketballBoxScores("NBA", fromDate, limit);
 export const importWnbaBoxScores = (fromDate?: string, limit = 10) => importBasketballBoxScores("WNBA", fromDate, limit);
@@ -89,7 +90,7 @@ const GAMES_CONFLICT_SET = {
   awayScore:   sql`excluded.away_score`,
   isCompleted: sql`excluded.is_completed`,
   venue:       sql`excluded.venue`,
-  startTime:   sql`excluded.start_time`,
+  startTime:   sql`case when games.admin_verified then games.start_time else excluded.start_time end`,
 } as const;
 
 async function upsertGames(rows: any[]): Promise<number> {
@@ -97,10 +98,49 @@ async function upsertGames(rows: any[]): Promise<number> {
   // Deduplicate by externalId — keep last occurrence (most complete/final data)
   const deduped = [...new Map(rows.filter(r => r.externalId).map(r => [r.externalId, r])).values()];
   if (!deduped.length) return 0;
-  const BATCH = 50;
   let count = 0;
-  for (let i = 0; i < deduped.length; i += BATCH) {
-    const batch = deduped.slice(i, i + BATCH);
+  const aliasRows = await db.select().from(mergedGameAliasesTable)
+    .where(inArray(mergedGameAliasesTable.externalId, deduped.map(row => row.externalId)));
+  const keeperIds = [...new Set(aliasRows.map(alias => alias.gameId))];
+  const keeperGames = keeperIds.length
+    ? await db.select().from(gamesTable).where(inArray(gamesTable.id, keeperIds))
+    : [];
+  const keeperById = new Map(keeperGames.map(game => [game.id, game]));
+  const rowByExternalId = new Map(deduped.map(row => [row.externalId, row]));
+  const aliasedExternalIds = new Set<string>();
+
+  for (const alias of aliasRows) {
+    const incoming = rowByExternalId.get(alias.externalId);
+    const keeper = keeperById.get(alias.gameId);
+    if (!incoming || !keeper) continue;
+    const normalizesSame = normalizedGameTeamKey(incoming.homeTeam) === normalizedGameTeamKey(keeper.homeTeam) &&
+      normalizedGameTeamKey(incoming.awayTeam) === normalizedGameTeamKey(keeper.awayTeam);
+    const reversed = gameSidesReversed(keeper, incoming);
+    const orientationKnown = normalizesSame || reversed;
+    const finalAlreadySaved = keeper.isCompleted && !incoming.isCompleted;
+    const update: Record<string, unknown> = {
+      season: incoming.season ?? keeper.season,
+      phase: incoming.phase === "unknown" ? keeper.phase : incoming.phase,
+      status: finalAlreadySaved ? keeper.status : incoming.status,
+      isCompleted: keeper.isCompleted || incoming.isCompleted,
+      venue: incoming.venue ?? keeper.venue,
+      homeScore: orientationKnown
+        ? ((reversed ? incoming.awayScore : incoming.homeScore) ?? keeper.homeScore)
+        : keeper.homeScore,
+      awayScore: orientationKnown
+        ? ((reversed ? incoming.homeScore : incoming.awayScore) ?? keeper.awayScore)
+        : keeper.awayScore,
+    };
+    if (!keeper.adminVerified) update["startTime"] = incoming.startTime ?? null;
+    await db.update(gamesTable).set(update as any).where(eq(gamesTable.id, keeper.id));
+    aliasedExternalIds.add(alias.externalId);
+    count++;
+  }
+
+  const rowsToUpsert = deduped.filter(row => !aliasedExternalIds.has(row.externalId));
+  const BATCH = 50;
+  for (let i = 0; i < rowsToUpsert.length; i += BATCH) {
+    const batch = rowsToUpsert.slice(i, i + BATCH);
     try {
       await db.insert(gamesTable).values(batch).onConflictDoUpdate({
         target: gamesTable.externalId,

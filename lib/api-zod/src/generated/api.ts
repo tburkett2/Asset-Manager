@@ -229,6 +229,7 @@ export const ListGamesResponseItem = zod.object({
   "homeScore": zod.number().nullish(),
   "awayScore": zod.number().nullish(),
   "isCompleted": zod.boolean().optional(),
+  "adminVerified": zod.boolean(),
   "status": zod.string().nullish(),
   "venue": zod.string().nullish(),
   "startTime": zod.string().nullish()
@@ -261,6 +262,7 @@ export const GetGameBoxScoreResponse = zod.object({
   "homeScore": zod.number().nullish(),
   "awayScore": zod.number().nullish(),
   "isCompleted": zod.boolean().optional(),
+  "adminVerified": zod.boolean(),
   "status": zod.string().nullish(),
   "venue": zod.string().nullish(),
   "startTime": zod.string().nullish()
@@ -499,6 +501,7 @@ export const GetSeasonTeamDetailResponse = zod.object({
   "homeScore": zod.number().nullish(),
   "awayScore": zod.number().nullish(),
   "isCompleted": zod.boolean().optional(),
+  "adminVerified": zod.boolean(),
   "status": zod.string().nullish(),
   "venue": zod.string().nullish(),
   "startTime": zod.string().nullish()
@@ -514,6 +517,7 @@ export const GetSeasonTeamDetailResponse = zod.object({
   "homeScore": zod.number().nullish(),
   "awayScore": zod.number().nullish(),
   "isCompleted": zod.boolean().optional(),
+  "adminVerified": zod.boolean(),
   "status": zod.string().nullish(),
   "venue": zod.string().nullish(),
   "startTime": zod.string().nullish()
@@ -618,6 +622,7 @@ export const GetTeamDetailResponse = zod.object({
   "homeScore": zod.number().nullish(),
   "awayScore": zod.number().nullish(),
   "isCompleted": zod.boolean().optional(),
+  "adminVerified": zod.boolean(),
   "status": zod.string().nullish(),
   "venue": zod.string().nullish(),
   "startTime": zod.string().nullish()
@@ -633,6 +638,7 @@ export const GetTeamDetailResponse = zod.object({
   "homeScore": zod.number().nullish(),
   "awayScore": zod.number().nullish(),
   "isCompleted": zod.boolean().optional(),
+  "adminVerified": zod.boolean(),
   "status": zod.string().nullish(),
   "venue": zod.string().nullish(),
   "startTime": zod.string().nullish()
@@ -1784,6 +1790,7 @@ export const AdminListGamesResponseItem = zod.object({
   "homeScore": zod.number().nullish(),
   "awayScore": zod.number().nullish(),
   "isCompleted": zod.boolean().optional(),
+  "adminVerified": zod.boolean(),
   "status": zod.string().nullish(),
   "venue": zod.string().nullish(),
   "startTime": zod.string().nullish()
@@ -1848,6 +1855,7 @@ export const AdminFindGameDuplicatesResponseItem = zod.object({
   "homeScore": zod.number().nullish(),
   "awayScore": zod.number().nullish(),
   "isCompleted": zod.boolean().optional(),
+  "adminVerified": zod.boolean(),
   "status": zod.string().nullish(),
   "venue": zod.string().nullish(),
   "startTime": zod.string().nullish()
@@ -1863,6 +1871,7 @@ export const AdminFindGameDuplicatesResponseItem = zod.object({
   "homeScore": zod.number().nullish(),
   "awayScore": zod.number().nullish(),
   "isCompleted": zod.boolean().optional(),
+  "adminVerified": zod.boolean(),
   "status": zod.string().nullish(),
   "venue": zod.string().nullish(),
   "startTime": zod.string().nullish()
@@ -1870,6 +1879,26 @@ export const AdminFindGameDuplicatesResponseItem = zod.object({
   "daysApart": zod.number().min(adminFindGameDuplicatesResponseDaysApartMin).max(adminFindGameDuplicatesResponseDaysApartMax)
 })
 export const AdminFindGameDuplicatesResponse = zod.array(AdminFindGameDuplicatesResponseItem)
+
+
+/**
+ * @summary Merge duplicate game records and preserve player logs (admin)
+ */
+
+
+
+
+export const AdminMergeDuplicateGamesBody = zod.object({
+  "keepGameId": zod.number().min(1),
+  "mergeGameId": zod.number().min(1)
+})
+
+export const AdminMergeDuplicateGamesResponse = zod.object({
+  "keptGameId": zod.number(),
+  "removedGameId": zod.number(),
+  "logsMoved": zod.number().describe('Player log rows reassigned to the retained game.'),
+  "logsCombined": zod.number().describe('Duplicate player log rows combined without overwriting keeper values.')
+})
 
 
 /**
@@ -1893,6 +1922,7 @@ export const AdminUpdateGameBody = zod.object({
   "homeScore": zod.number().nullish(),
   "awayScore": zod.number().nullish(),
   "isCompleted": zod.boolean().optional(),
+  "adminVerified": zod.boolean().optional(),
   "status": zod.string().nullish(),
   "date": zod.string().optional(),
   "venue": zod.string().nullish()
@@ -1915,6 +1945,7 @@ export const AdminUpdateGameResponse = zod.object({
   "homeScore": zod.number().nullish(),
   "awayScore": zod.number().nullish(),
   "isCompleted": zod.boolean().optional(),
+  "adminVerified": zod.boolean(),
   "status": zod.string().nullish(),
   "venue": zod.string().nullish(),
   "startTime": zod.string().nullish()

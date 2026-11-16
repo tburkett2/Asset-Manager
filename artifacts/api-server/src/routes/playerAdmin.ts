@@ -12,6 +12,7 @@ import {
 } from "@workspace/api-zod";
 import { recalcPlayerProps, autoCreatePropLines, clearStaleAverages } from "../lib/recalc";
 import { WNBA_TEAM_FULL_NAMES } from "../lib/wnbaTeams";
+import { wholeNumber } from "../lib/boxScoreQuality";
 
 const router: IRouter = Router();
 
@@ -44,7 +45,11 @@ router.delete("/admin/players/:id", requireAdmin, async (req, res): Promise<void
 router.post("/admin/box-scores", requireAdmin, async (req, res): Promise<void> => {
   const parsed = AdminUpsertBoxScoreBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
-  const [log] = await db.insert(playerGameLogsTable).values({ ...parsed.data, homeAway: (parsed.data as any).homeAway ?? "home" }).returning();
+  const [log] = await db.insert(playerGameLogsTable).values({
+    ...parsed.data,
+    points: wholeNumber(parsed.data.points),
+    homeAway: (parsed.data as any).homeAway ?? "home",
+  }).returning();
   // Recalculate prop lines for this player
   await recalcPlayerProps(parsed.data.playerId);
   res.status(201).json(log);
@@ -149,7 +154,7 @@ router.post("/admin/import/box-scores", requireAdmin, async (req, res): Promise<
         playerId, gameId: gameId || 1, gameDate, opponent,
         homeAway: row.homeaway ?? row.home_away ?? "home",
         minutesPlayed: num("minutesplayed"),
-        points: num("points"), rebounds: num("rebounds"), assists: num("assists"),
+        points: wholeNumber(num("points")), rebounds: num("rebounds"), assists: num("assists"),
         steals: num("steals"), blocks: num("blocks"),
         threePointersMade: num("threepoinkersmade") ?? num("threes"),
         turnovers: num("turnovers"),

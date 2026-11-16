@@ -1,4 +1,5 @@
 import { LEAGUE_CODES, leagueLabel, isBasketballLeague, isBaseballLeague, isTennisLeague } from "@/lib/leagues";
+import { formatStatValue } from "@/lib/statCols";
 import { trackEvent } from "@/lib/analytics";
 import { scheduleDateRange } from "@/lib/schedule-dates";
 import { useState, useEffect } from "react";
@@ -170,9 +171,7 @@ function BoxScoreTable({ gameId, sport }: { gameId: number; sport: string }) {
                   </td>
                   {cols.map((c) => (
                     <td key={c.key} className="text-right px-2 py-2 text-muted-foreground">
-                      {(p as unknown as Record<string, unknown>)[c.key] != null
-                        ? String(Number((p as unknown as Record<string, unknown>)[c.key]))
-                        : "—"}
+                      {formatStatValue(c.key, (p as unknown as Record<string, unknown>)[c.key])}
                     </td>
                   ))}
                 </tr>

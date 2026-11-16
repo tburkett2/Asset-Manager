@@ -5,14 +5,14 @@ import type { GamePhase } from "@workspace/api-client-react";
 import { trackEvent } from "@/lib/analytics";
 import {
   useAdminListGames, useAdminUpdateGame, useAdminDeleteGame,
-  useAdminFindGameDuplicates,
+  useAdminFindGameDuplicates, useAdminMergeDuplicateGames,
   useAdminGetGameLogs, useAdminUpdateGameLog, useAdminDeleteGameLog,
   useAdminCreateGame,
   getAdminListGamesQueryKey, getAdminGetGameLogsQueryKey,
   useGetGameEligiblePlayers, useUpsertGamePlayerLog,
   type Game, type AdminGameLog, type GameDuplicateCandidate,
 } from "@workspace/api-client-react";
-import { statCols, num, type StatCol } from "@/lib/statCols";
+import { statCols, numStat, formatStatValue, statInputStep, type StatCol } from "@/lib/statCols";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import {
-  Pencil, Trash2, CalendarDays, RefreshCw, CheckCircle2, X, Loader2, ClipboardList, Plus, Search, AlertTriangle,
+  Pencil, Trash2, CalendarDays, RefreshCw, CheckCircle2, X, Loader2, ClipboardList, Plus, Search, AlertTriangle, GitMerge,
 } from "lucide-react";
 
 const SPORTS = LEAGUE_CODES;
@@ -197,7 +197,7 @@ function EditLogRow({
     const init: Record<string, string> = {};
     for (const c of cols) {
       const v = log[c.key];
-      init[c.key] = v != null ? String(v) : "";
+      init[c.key] = v != null ? formatStatValue(c.key, v) : "";
     }
     return init;
   });
@@ -205,7 +205,7 @@ function EditLogRow({
   const save = async () => {
     try {
       const data: Record<string, number | null> = {};
-      for (const c of cols) data[c.key] = num(vals[c.key]);
+      for (const c of cols) data[c.key] = numStat(c.key, vals[c.key]);
       await update.mutateAsync({ logId: log.id, data: data as any });
       trackEvent("box_score_log_saved", { sport, action: "edited", source: "admin_schedule" });
       toast({ title: "Log updated" });
@@ -226,7 +226,7 @@ function EditLogRow({
         <td key={c.key} className="px-1 py-2">
           <Input
             type="number"
-            step="0.1"
+            step={statInputStep(c.key)}
             value={vals[c.key]}
             onChange={e => setVals(v => ({ ...v, [c.key]: e.target.value }))}
             className="h-7 w-16 text-xs text-center px-1"
@@ -268,7 +268,7 @@ function AddPlayerLogForm({ game, onAdded }: { game: Game; onAdded: () => void }
       return;
     }
     const data: Record<string, unknown> = { playerId: pid };
-    for (const c of cols) data[c.key] = num(vals[c.key]);
+    for (const c of cols) data[c.key] = numStat(c.key, vals[c.key]);
     try {
       await upsert.mutateAsync({ gameId: game.id, data: data as any });
       trackEvent("box_score_log_saved", { sport: game.sport, action: "upserted", source: "admin_schedule" });
@@ -311,7 +311,7 @@ function AddPlayerLogForm({ game, onAdded }: { game: Game; onAdded: () => void }
             <label className="text-xs text-muted-foreground">{c.label}</label>
             <Input
               type="number"
-              step="0.1"
+              step={statInputStep(c.key)}
               value={vals[c.key]}
               onChange={e => setVals(v => ({ ...v, [c.key]: e.target.value }))}
               className="h-8 w-16 text-sm text-center px-1"
@@ -462,7 +462,7 @@ function BoxscoreModal({ game, onClose }: { game: Game; onClose: () => void }) {
                       <td className="px-3 py-2 text-muted-foreground">{log.playerTeam ?? "—"}</td>
                       {cols.map(c => (
                         <td key={c.key} className="text-right px-2 py-2 tabular-nums text-foreground">
-                          {log[c.key] != null ? String(log[c.key]) : <span className="text-muted-foreground/40">—</span>}
+                          {log[c.key] != null ? formatStatValue(c.key, log[c.key]) : <span className="text-muted-foreground/40">—</span>}
                         </td>
                       ))}
                       <td className="text-right px-2 py-2">
@@ -636,6 +636,7 @@ export function ScheduleTab() {
   const [dateTo,   setDateTo]   = useState("");
   const [loaded,   setLoaded]   = useState(false);
   const [scanDuplicates, setScanDuplicates] = useState(false);
+  const [showReviewedGames, setShowReviewedGames] = useState(false);
 
   const { data: games, isLoading, refetch } = useAdminListGames(
     loaded ? { sport, team: team.trim() || undefined, dateFrom: dateFrom || undefined, dateTo: dateTo || undefined, limit: dateFrom || dateTo || team ? 2000 : 200 } : undefined,
@@ -652,10 +653,15 @@ export function ScheduleTab() {
   );
 
   const delGame  = useAdminDeleteGame();
+  const updateGame = useAdminUpdateGame();
+  const mergeGame = useAdminMergeDuplicateGames();
   const [addingGame,    setAddingGame]    = useState(false);
   const [editGame,      setEditGame]      = useState<Game | null>(null);
   const [boxscoreGame,  setBoxscoreGame]  = useState<Game | null>(null);
   const duplicateReview = duplicateCandidates as GameDuplicateCandidate[];
+  const visibleDuplicateReview = showReviewedGames
+    ? duplicateReview
+    : duplicateReview.filter(pair => !(pair.firstGame.adminVerified && pair.secondGame.adminVerified));
 
   const handleDelete = async (game: Game) => {
     if (!confirm(`Delete game: ${game.homeTeam} vs ${game.awayTeam} (${game.date}) and all its logs?`)) return;
@@ -665,6 +671,45 @@ export function ScheduleTab() {
       await qc.invalidateQueries();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to delete game";
+      toast({ title: "Error", description: msg, variant: "destructive" });
+    }
+  };
+
+  const handleVerifyPair = async (pair: GameDuplicateCandidate, verified: boolean) => {
+    try {
+      await Promise.all([pair.firstGame, pair.secondGame].map(game =>
+        updateGame.mutateAsync({ gameId: game.id, data: { adminVerified: verified } })
+      ));
+      toast({
+        title: verified ? "Games marked correct" : "Review mark removed",
+        description: verified
+          ? "This pair is hidden from future duplicate scans. Its teams and date/time are protected from schedule imports; scores and status can still refresh."
+          : "This pair will appear in future scans again, and schedule imports can update its date and matchup.",
+      });
+      await qc.invalidateQueries();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Could not update both games";
+      toast({ title: "Error", description: msg, variant: "destructive" });
+      await qc.invalidateQueries();
+    }
+  };
+
+  const handleMergePair = async (keep: Game, merge: Game) => {
+    const confirmed = window.confirm(
+      `Keep game #${keep.id} (${keep.date}) and merge game #${merge.id} (${merge.date}) into it?\n\nPlayer box scores will be moved into the kept game. If a player has a log in both, existing values on the kept game's log stay and blank fields are filled from the other log. The duplicate game record will then be removed.`
+    );
+    if (!confirmed) return;
+    try {
+      const result = await mergeGame.mutateAsync({
+        data: { keepGameId: keep.id, mergeGameId: merge.id },
+      });
+      toast({
+        title: "Games merged",
+        description: `${result.logsMoved} box score row${result.logsMoved === 1 ? "" : "s"} moved · ${result.logsCombined} overlapping row${result.logsCombined === 1 ? "" : "s"} combined. Game #${result.keptGameId} remains.`,
+      });
+      await qc.invalidateQueries();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to merge games";
       toast({ title: "Error", description: msg, variant: "destructive" });
     }
   };
@@ -731,22 +776,28 @@ export function ScheduleTab() {
             <div className="min-w-0 flex-1">
               <h3 className="text-sm font-semibold text-foreground">Possible duplicate games</h3>
               <p className="mt-1 text-xs text-muted-foreground">
-                Matches between the same teams within two days are listed for review. These are suggestions only—same-day games may be doubleheaders. Deleting a game also deletes its player game logs.
+                Matches between the same teams within two days are listed for review. These are suggestions only—same-day games may be doubleheaders. Mark both games correct to hide the pair and protect its teams and date/time from schedule imports. Scores and status can still refresh. You can merge a confirmed duplicate to preserve its box scores, or delete it and its logs.
               </p>
             </div>
+            <Button variant="outline" size="sm" className="h-7 shrink-0 text-xs" onClick={() => setShowReviewedGames(value => !value)}>
+              {showReviewedGames ? "Hide marked correct" : "Show marked correct"}
+            </Button>
             <Button variant="ghost" size="sm" className="h-7" onClick={() => setScanDuplicates(false)}>Hide</Button>
           </div>
 
           {scanningDuplicates ? (
             <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
-          ) : duplicateReview.length === 0 ? (
+          ) : visibleDuplicateReview.length === 0 ? (
             <p className="rounded-md border border-border/50 px-3 py-4 text-center text-sm text-muted-foreground">
-              No possible duplicates found for {leagueLabel(sport)}.
+              {duplicateReview.length > 0 ? "All possible matches are marked correct." : `No possible duplicates found for ${leagueLabel(sport)}.`}
             </p>
           ) : (
             <div className="space-y-2">
-              <p className="text-xs font-medium text-amber-300">{duplicateReview.length} possible matchup pair{duplicateReview.length === 1 ? "" : "s"} found</p>
-              {duplicateReview.map(({ firstGame, secondGame, daysApart }) => (
+              <p className="text-xs font-medium text-amber-300">{visibleDuplicateReview.length} possible matchup pair{visibleDuplicateReview.length === 1 ? "" : "s"} shown</p>
+              {visibleDuplicateReview.map(pair => {
+                const { firstGame, secondGame, daysApart } = pair;
+                const pairVerified = firstGame.adminVerified && secondGame.adminVerified;
+                return (
                 <div key={`${firstGame.id}-${secondGame.id}`} className="rounded-md border border-border/60 bg-background/50 p-3">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <div className="text-sm font-medium text-foreground">{firstGame.homeTeam} vs {firstGame.awayTeam}</div>
@@ -761,6 +812,7 @@ export function ScheduleTab() {
                           <div className="font-medium text-foreground">{game.date} · {game.homeTeam} vs {game.awayTeam}</div>
                           <div className="mt-0.5 text-muted-foreground">
                             Game #{game.id}
+                            {game.adminVerified && " · marked correct"}
                             {game.homeScore != null && ` · ${game.homeScore}–${game.awayScore}`}
                             {game.venue && ` · ${game.venue}`}
                           </div>
@@ -776,8 +828,40 @@ export function ScheduleTab() {
                       </div>
                     ))}
                   </div>
+                  <div className="mt-2 flex justify-end">
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 gap-1 text-xs"
+                        disabled={mergeGame.isPending || delGame.isPending}
+                        onClick={() => void handleMergePair(firstGame, secondGame)}
+                      >
+                        <GitMerge className="h-3 w-3" /> Merge, keep #{firstGame.id}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 gap-1 text-xs"
+                        disabled={mergeGame.isPending || delGame.isPending}
+                        onClick={() => void handleMergePair(secondGame, firstGame)}
+                      >
+                        <GitMerge className="h-3 w-3" /> Merge, keep #{secondGame.id}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={pairVerified ? "secondary" : "outline"}
+                        className="h-7 text-xs"
+                        disabled={updateGame.isPending || mergeGame.isPending}
+                        onClick={() => void handleVerifyPair(pair, !pairVerified)}
+                      >
+                        {pairVerified ? "Undo marked correct" : "Mark both games correct"}
+                      </Button>
+                    </div>
+                  </div>
                 </div>
-              ))}
+              );
+              })}
             </div>
           )}
         </section>

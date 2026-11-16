@@ -1,6 +1,6 @@
 import { db, gamesTable, playerGameLogsTable } from "@workspace/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { mergeImportedStats, validateBasketballRows } from "./boxScoreQuality";
+import { mergeImportedStats, validateBasketballRows, wholeNumber } from "./boxScoreQuality";
 
 export async function ensureBoxScoreImportSchema() {
   await db.execute(sql`ALTER TABLE player_game_logs ADD COLUMN IF NOT EXISTS import_baseline jsonb`);
@@ -14,7 +14,8 @@ export async function saveImportedBoxScores(rows: any[], rejectedGames = new Map
   const checkedAt = new Date().toISOString();
   for (const game of games) {
     if (rejectedGames.has(game.id)) continue;
-    const logs = rows.filter(r => r.gameId === game.id);
+    const logs = rows.filter(r => r.gameId === game.id)
+      .map(row => ({ ...row, points: wholeNumber(row.points) }));
     try {
       if (game.status !== "final") throw new Error("Game is not final");
       if (new Set(logs.map(r => r.playerId)).size !== logs.length) throw new Error("Duplicate player mapping");

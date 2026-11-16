@@ -22,6 +22,7 @@ export interface GameEditInput {
   /** @nullable */
   awayScore?: number | null;
   isCompleted?: boolean;
+  adminVerified?: boolean;
   /** @nullable */
   status?: string | null;
   date?: string;

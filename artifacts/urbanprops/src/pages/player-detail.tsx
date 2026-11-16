@@ -1,4 +1,5 @@
 import { isBasketballLeague, isTennisLeague } from "@/lib/leagues";
+import { formatStatValue } from "@/lib/statCols";
 import { useRoute } from "wouter";
 import { trackEvent } from "@/lib/analytics";
 import {
@@ -165,7 +166,7 @@ function GameLogsTable({ playerId, sport }: { playerId: number; sport: string })
                 {log.opponent?.split(" ").slice(-1)[0]}
               </td>
               {isBasketball && <>
-                <td className="px-3 py-2 text-right font-mono text-white">{log.points ?? "—"}</td>
+                <td className="px-3 py-2 text-right font-mono text-white">{formatStatValue("points", log.points)}</td>
                 <td className="px-3 py-2 text-right font-mono">{log.rebounds ?? "—"}</td>
                 <td className="px-3 py-2 text-right font-mono">{log.assists ?? "—"}</td>
                 <td className="px-3 py-2 text-right font-mono">{log.threePointersMade ?? "—"}</td>
