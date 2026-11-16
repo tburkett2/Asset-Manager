@@ -15,6 +15,8 @@ export type BoxScoreBackfillProviderResult = {
   type: "boxscores";
   synced: number;
   errors: number;
+  addedValues?: number | null;
+  addedByStat?: Record<string, number> | null;
   message?: string;
 };
 export type BoxScoreBackfillError = {

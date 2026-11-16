@@ -29,7 +29,7 @@ test("job view reports saved game progress by sport for a returning admin", () =
     initialMissingValues: 150,
     initialBySport: [],
     fractionalPointsNormalized: 60,
-    providerResults: [],
+    providerResults: [{ sport: "NBA", type: "boxscores", synced: 12, errors: 1 }],
     errors: [],
     remainingFractionalPointRows: null,
     remainingLogsWithMissingStats: null,
@@ -56,7 +56,14 @@ test("job view reports saved game progress by sport for a returning admin", () =
     initialMissingValues: 150,
     initialBySport: [],
     fractionalPointsNormalized: 60,
-    providerResults: [],
+    providerResults: [{
+      sport: "NBA",
+      type: "boxscores",
+      synced: 12,
+      errors: 1,
+      addedValues: null,
+      addedByStat: null,
+    }],
     errors: [],
     remainingFractionalPointRows: null,
     remainingLogsWithMissingStats: null,
@@ -80,6 +87,8 @@ test("provider errors and results accumulate across saved batches", () => {
     type: "boxscores",
     synced: 12,
     errors: 1,
+    addedValues: 2,
+    addedByStat: { points: 1, threePointAttempts: 1 },
     message: "One game was unavailable",
   });
   const next = mergeProviderResult(first, {
@@ -87,6 +96,8 @@ test("provider errors and results accumulate across saved batches", () => {
     type: "boxscores",
     synced: 7,
     errors: 2,
+    addedValues: 1,
+    addedByStat: { points: 1 },
     message: "Two more games were unavailable",
   });
 
@@ -95,6 +106,28 @@ test("provider errors and results accumulate across saved batches", () => {
     type: "boxscores",
     synced: 19,
     errors: 3,
+    addedValues: 3,
+    addedByStat: { points: 2, threePointAttempts: 1 },
     message: "One game was unavailable\nTwo more games were unavailable",
   }]);
+});
+
+test("legacy jobs keep added-stat counts unknown instead of reporting a false zero", () => {
+  const legacy = [{
+    sport: "NBA" as const,
+    type: "boxscores" as const,
+    synced: 12,
+    errors: 1,
+  }];
+  const resumed = mergeProviderResult(legacy, {
+    sport: "NBA",
+    type: "boxscores",
+    synced: 5,
+    errors: 0,
+    addedValues: 2,
+    addedByStat: { points: 2 },
+  });
+
+  assert.equal(resumed[0].addedValues, null);
+  assert.equal(resumed[0].addedByStat, null);
 });

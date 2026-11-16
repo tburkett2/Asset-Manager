@@ -1827,6 +1827,8 @@ export const AdminApplyBoxScoreFormatBackfillResponse = zod.object({
   "type": zod.string(),
   "synced": zod.number(),
   "errors": zod.number(),
+  "addedValues": zod.number().nullable(),
+  "addedByStat": zod.record(zod.string(), zod.number()).nullable(),
   "message": zod.string().nullish()
 })),
   "errors": zod.array(zod.object({
@@ -1884,6 +1886,8 @@ export const AdminGetLatestBoxScoreFormatBackfillJobResponse = zod.object({
   "type": zod.string(),
   "synced": zod.number(),
   "errors": zod.number(),
+  "addedValues": zod.number().nullable(),
+  "addedByStat": zod.record(zod.string(), zod.number()).nullable(),
   "message": zod.string().nullish()
 })),
   "errors": zod.array(zod.object({
@@ -1943,6 +1947,8 @@ export const AdminRetryBoxScoreFormatBackfillJobResponse = zod.object({
   "type": zod.string(),
   "synced": zod.number(),
   "errors": zod.number(),
+  "addedValues": zod.number().nullable(),
+  "addedByStat": zod.record(zod.string(), zod.number()).nullable(),
   "message": zod.string().nullish()
 })),
   "errors": zod.array(zod.object({

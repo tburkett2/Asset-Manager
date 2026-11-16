@@ -3295,6 +3295,27 @@ components:
         missingValues:
           type: integer
 
+    BoxScoreFormatBackfillProviderResult:
+      type: object
+      required: [sport, type, synced, errors, addedValues, addedByStat]
+      properties:
+        sport:
+          type: string
+        type:
+          type: string
+        synced:
+          type: integer
+        errors:
+          type: integer
+        addedValues:
+          type: ["integer", "null"]
+        addedByStat:
+          type: ["object", "null"]
+          additionalProperties:
+            type: integer
+        message:
+          type: [string, "null"]
+
     BoxScoreFormatBackfillPreview:
       type: object
       required: [fractionalPointRows, logsWithMissingStats, gamesNeedingRefresh, bySport]
@@ -3406,7 +3427,7 @@ components:
         providerResults:
           type: array
           items:
-            $ref: "#/components/schemas/LiveImportResult"
+            $ref: "#/components/schemas/BoxScoreFormatBackfillProviderResult"
         errors:
           type: array
           items:

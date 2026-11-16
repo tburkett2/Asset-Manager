@@ -609,9 +609,19 @@ function LiveImportTab() {
   const backfillJob = backfillJobData?.job ?? null;
   const backfillJobActive = backfillJob?.status === "queued" || backfillJob?.status === "running";
   const lastNotifiedBackfillState = useRef<string | null>(null);
+  const backfillCountsAvailable = backfillJob?.providerResults.every(
+    (result) => result.addedValues !== null && result.addedByStat !== null,
+  ) ?? true;
+  const backfillAddedValueTotal = backfillCountsAvailable
+    ? backfillJob?.providerResults.reduce((sum, result) => sum + (result.addedValues ?? 0), 0) ?? 0
+    : null;
+  const backfillRemainingValueTotal = backfillJob?.remainingBySport.reduce((sum, sport) => sum + sport.missingValues, 0) ?? 0;
   const additionalLeague = !["MLB", "NFL", "NBA", "WNBA"].includes(activeSport);
   const tennis = activeSport === "ATP" || activeSport === "WTA";
   const rosterAvailable = !["NCAABB", "NCAASB"].includes(activeSport);
+  const formatStatLabel = (stat: string) => stat
+    .replace(/([A-Z])/g, " $1")
+    .replace(/^./, (letter) => letter.toUpperCase());
 
   useEffect(() => {
     if (!backfillJob) return;
@@ -621,7 +631,7 @@ function LiveImportTab() {
       if (backfillJob.status === "completed") {
         toast({
           title: `Box-score update #${backfillJob.id} is complete`,
-          description: `${backfillJob.fractionalPointsNormalized} point totals normalized. The full summary is saved below.`,
+          description: `${backfillAddedValueTotal === null ? "Added-stat counts were not recorded for this earlier job" : `${backfillAddedValueTotal} stat values added`}; ${backfillJob.fractionalPointsNormalized} point totals normalized. See the saved summary below.`,
         });
       } else if (backfillJob.status === "failed") {
         toast({
@@ -874,13 +884,32 @@ function LiveImportTab() {
               <>
                 <p className="text-foreground">{backfillJob.message}</p>
                 <p className="text-muted-foreground">
-                  {backfillJob.fractionalPointsNormalized} point totals normalized · {backfillJob.remainingFractionalPointRows ?? 0} fractional points remain · {backfillJob.remainingLogsWithMissingStats ?? 0} supported-league logs still have missing stats
+                  {backfillAddedValueTotal === null ? "Added-stat counts unavailable for this earlier job" : `${backfillAddedValueTotal} stat values added`} · {backfillJob.fractionalPointsNormalized} point totals normalized separately · {backfillJob.remainingFractionalPointRows ?? 0} fractional points remain · {backfillRemainingValueTotal} missing stat values remain across {backfillJob.remainingLogsWithMissingStats ?? 0} logs
                 </p>
                 {backfillJob.providerResults.map((result) => (
-                  <p key={result.sport} className="text-muted-foreground">
-                    {result.sport}: {result.synced} logs refreshed · {result.errors} feed errors
-                    {result.message ? ` — ${result.message}` : ""}
-                  </p>
+                  <div key={result.sport} className="rounded-md border border-border/70 px-3 py-2 space-y-1">
+                    <p className="text-foreground">
+                      {result.sport}: {result.synced} logs processed · {result.errors} feed errors
+                    </p>
+                    {result.addedValues === null || result.addedByStat === null ? (
+                      <p className="text-muted-foreground">Added-stat counts were not recorded for this earlier job.</p>
+                    ) : (
+                      <>
+                        <p className="text-foreground">{result.addedValues} stat values added</p>
+                        {Object.entries(result.addedByStat).filter(([, count]) => count > 0).length ? (
+                          <p className="text-muted-foreground">
+                            {Object.entries(result.addedByStat)
+                              .filter(([, count]) => count > 0)
+                              .map(([stat, count]) => `${formatStatLabel(stat)}: ${count}`)
+                              .join(" · ")}
+                          </p>
+                        ) : (
+                          <p className="text-muted-foreground">No stat values were added by this feed.</p>
+                        )}
+                      </>
+                    )}
+                    {result.message && <p className="text-muted-foreground">{result.message}</p>}
+                  </div>
                 ))}
                 {backfillJob.remainingBySport.map((sport) => (
                   <p key={`remaining-${sport.sport}`} className="text-muted-foreground">

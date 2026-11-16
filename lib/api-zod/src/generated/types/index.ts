@@ -32,6 +32,8 @@ export * from './boxScoreFormatBackfillJob';
 export * from './boxScoreFormatBackfillJobStatus';
 export * from './boxScoreFormatBackfillLatestJob';
 export * from './boxScoreFormatBackfillPreview';
+export * from './boxScoreFormatBackfillProviderResult';
+export * from './boxScoreFormatBackfillProviderResultAddedByStat';
 export * from './boxScoreFormatBackfillResult';
 export * from './boxScoreFormatBackfillSport';
 export * from './boxScoreFormatBackfillSportProgress';

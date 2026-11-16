@@ -904,6 +904,24 @@ export interface BoxScoreFormatBackfillSport {
   missingValues: number;
 }
 
+/**
+ * @nullable
+ */
+export type BoxScoreFormatBackfillProviderResultAddedByStat = {[key: string]: number} | null;
+
+export interface BoxScoreFormatBackfillProviderResult {
+  sport: string;
+  type: string;
+  synced: number;
+  errors: number;
+  /** @nullable */
+  addedValues: number | null;
+  /** @nullable */
+  addedByStat: BoxScoreFormatBackfillProviderResultAddedByStat;
+  /** @nullable */
+  message?: string | null;
+}
+
 export interface BoxScoreFormatBackfillPreview {
   fractionalPointRows: number;
   logsWithMissingStats: number;
@@ -954,7 +972,7 @@ export interface BoxScoreFormatBackfillJob {
   initialMissingValues: number;
   initialBySport: BoxScoreFormatBackfillSport[];
   fractionalPointsNormalized: number;
-  providerResults: LiveImportResult[];
+  providerResults: BoxScoreFormatBackfillProviderResult[];
   errors: BoxScoreFormatBackfillError[];
   /** @nullable */
   remainingFractionalPointRows: number | null;

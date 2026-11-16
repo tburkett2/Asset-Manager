@@ -7,9 +7,9 @@
  */
 import type { BoxScoreFormatBackfillError } from './boxScoreFormatBackfillError';
 import type { BoxScoreFormatBackfillJobStatus } from './boxScoreFormatBackfillJobStatus';
+import type { BoxScoreFormatBackfillProviderResult } from './boxScoreFormatBackfillProviderResult';
 import type { BoxScoreFormatBackfillSport } from './boxScoreFormatBackfillSport';
 import type { BoxScoreFormatBackfillSportProgress } from './boxScoreFormatBackfillSportProgress';
-import type { LiveImportResult } from './liveImportResult';
 
 export interface BoxScoreFormatBackfillJob {
   id: number;
@@ -24,7 +24,7 @@ export interface BoxScoreFormatBackfillJob {
   initialMissingValues: number;
   initialBySport: BoxScoreFormatBackfillSport[];
   fractionalPointsNormalized: number;
-  providerResults: LiveImportResult[];
+  providerResults: BoxScoreFormatBackfillProviderResult[];
   errors: BoxScoreFormatBackfillError[];
   /** @nullable */
   remainingFractionalPointRows: number | null;

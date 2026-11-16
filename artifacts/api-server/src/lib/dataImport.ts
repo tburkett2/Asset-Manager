@@ -17,6 +17,8 @@ export interface SportImportResult {
   type: string;
   synced: number;
   errors: number;
+  addedValues?: number;
+  addedByStat?: Record<string, number>;
   message?: string;
 }
 
@@ -1023,10 +1025,23 @@ export async function importMlbBoxScores(fromDate?: string, gameLimit = 10, game
     }
 
     const result = await saveImportedBoxScores(allLogs);
-    await recalcAfterImport(allLogs);
-    return { sport: "MLB", type: "boxscores", synced: result.synced, errors: errors + result.rejected, message: result.message };
+    let recalculationMessage: string | undefined;
+    try {
+      await recalcAfterImport(allLogs);
+    } catch (error) {
+      recalculationMessage = `Prop recalculation failed after the box score was saved: ${error instanceof Error ? error.message : "unknown error"}`;
+    }
+    const addedStats = result.addedBySport.find(item => item.sport === "MLB");
+    return {
+      sport: "MLB", type: "boxscores", synced: result.synced, errors: errors + result.rejected,
+      addedValues: addedStats?.addedValues ?? 0, addedByStat: addedStats?.addedByStat ?? {},
+      message: [result.message, recalculationMessage].filter(Boolean).join(" "),
+    };
   } catch (e: any) {
-    return { sport: "MLB", type: "boxscores", synced: 0, errors: errors + 1, message: e.message };
+    return {
+      sport: "MLB", type: "boxscores", synced: 0, errors: errors + 1,
+      addedValues: 0, addedByStat: {}, message: e.message,
+    };
   }
 }
 
@@ -1416,9 +1431,22 @@ export async function importNflBoxScores(fromDate?: string, gameLimit = 10, game
     }
 
     const result = await saveImportedBoxScores(allLogs);
-    await recalcAfterImport(allLogs);
-    return { sport: "NFL", type: "boxscores", synced: result.synced, errors: errors + result.rejected, message: result.message };
+    let recalculationMessage: string | undefined;
+    try {
+      await recalcAfterImport(allLogs);
+    } catch (error) {
+      recalculationMessage = `Prop recalculation failed after the box score was saved: ${error instanceof Error ? error.message : "unknown error"}`;
+    }
+    const addedStats = result.addedBySport.find(item => item.sport === "NFL");
+    return {
+      sport: "NFL", type: "boxscores", synced: result.synced, errors: errors + result.rejected,
+      addedValues: addedStats?.addedValues ?? 0, addedByStat: addedStats?.addedByStat ?? {},
+      message: [result.message, recalculationMessage].filter(Boolean).join(" "),
+    };
   } catch (e: any) {
-    return { sport: "NFL", type: "boxscores", synced: 0, errors: errors + 1, message: e.message };
+    return {
+      sport: "NFL", type: "boxscores", synced: 0, errors: errors + 1,
+      addedValues: 0, addedByStat: {}, message: e.message,
+    };
   }
 }

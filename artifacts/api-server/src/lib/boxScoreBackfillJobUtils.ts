@@ -60,7 +60,11 @@ export function toBoxScoreBackfillJobView(job: BoxScoreBackfillJob): BoxScoreBac
     initialMissingValues: job.initialMissingValues,
     initialBySport: job.initialBySport ?? [],
     fractionalPointsNormalized: job.fractionalPointsNormalized,
-    providerResults: job.providerResults ?? [],
+    providerResults: (job.providerResults ?? []).map((result) => ({
+      ...result,
+      addedValues: result.addedValues ?? null,
+      addedByStat: result.addedByStat ?? null,
+    })),
     errors: job.errors ?? [],
     remainingFractionalPointRows: job.remainingFractionalPointRows,
     remainingLogsWithMissingStats: job.remainingLogsWithMissingStats,
@@ -97,11 +101,20 @@ export function mergeProviderResult(
   const existing = providerResults.find((item) => item.sport === result.sport);
   const messageParts = [existing?.message, result.message].filter(Boolean) as string[];
   const message = messageParts.join("\n").slice(0, MESSAGE_LIMIT) || undefined;
+  const countsKnown = (!existing || (existing.addedValues != null && existing.addedByStat != null)) &&
+    result.addedValues != null && result.addedByStat != null;
+  const addedByStat = { ...(existing?.addedByStat ?? {}) };
+  for (const [stat, count] of Object.entries(result.addedByStat ?? {})) {
+    addedByStat[stat] = (addedByStat[stat] ?? 0) + count;
+  }
+  const sortedAddedByStat = Object.fromEntries(Object.entries(addedByStat).sort(([a], [b]) => a.localeCompare(b)));
   const next: BoxScoreBackfillProviderResult = {
     sport: result.sport as BoxScoreBackfillSport,
     type: "boxscores",
     synced: (existing?.synced ?? 0) + result.synced,
     errors: (existing?.errors ?? 0) + result.errors,
+    addedValues: countsKnown ? Object.values(sortedAddedByStat).reduce((sum, count) => sum + count, 0) : null,
+    addedByStat: countsKnown ? sortedAddedByStat : null,
     ...(message ? { message } : {}),
   };
   return [...providerResults.filter((item) => item.sport !== result.sport), next]

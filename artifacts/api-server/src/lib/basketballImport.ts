@@ -133,7 +133,17 @@ export async function importBasketballBoxScores(
   }
   const result = await saveImportedBoxScores(rows, rejected);
   const playerIds = [...new Set(rows.filter(r => !rejected.has(r.gameId)).map(r => r.playerId as number))];
-  for (const id of playerIds) await recalcPlayerProps(id);
-  if (playerIds.length) await autoCreatePropLines(playerIds);
-  return { sport, type: "boxscores", synced: result.synced, errors: result.rejected, message: result.message };
+  let recalculationMessage: string | undefined;
+  try {
+    for (const id of playerIds) await recalcPlayerProps(id);
+    if (playerIds.length) await autoCreatePropLines(playerIds);
+  } catch (error) {
+    recalculationMessage = `Prop recalculation failed after the box score was saved: ${error instanceof Error ? error.message : "unknown error"}`;
+  }
+  const addedStats = result.addedBySport.find(item => item.sport === sport);
+  return {
+    sport, type: "boxscores", synced: result.synced, errors: result.rejected,
+    addedValues: addedStats?.addedValues ?? 0, addedByStat: addedStats?.addedByStat ?? {},
+    message: [result.message, recalculationMessage].filter(Boolean).join(" "),
+  };
 }
