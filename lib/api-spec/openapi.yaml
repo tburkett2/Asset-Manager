@@ -407,6 +407,10 @@ paths:
         - name: statType
           in: query
           schema: { type: string }
+        - name: gameDate
+          in: query
+          description: Return only prop lines for players with a scheduled, unfinished game on this date.
+          schema: { type: string }
         - name: minOverProb
           in: query
           schema: { type: number }

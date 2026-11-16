@@ -10,6 +10,10 @@ export function rosterNameKey(name: string) {
     .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
+export function rosterPositionKey(position: string) {
+  return position.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
 function baseNameKey(name: string) {
   return rosterNameKey(name.replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)\s*$/i, ""));
 }
@@ -21,10 +25,12 @@ export function planRoster(sport: string, team: string, roster: RosterPlayer[], 
   const seen = new Set<string>();
   const matched = new Set<number>();
   const uniqueRoster = roster.filter(incoming => {
-    const key = rosterNameKey(incoming.name);
-    if (!key) throw new RosterConflict("The roster contains a player without a name. No changes were made.");
+    const nameKey = rosterNameKey(incoming.name);
+    if (!nameKey) throw new RosterConflict("The roster contains a player without a name. No changes were made.");
     // Providers sometimes repeat a row. Keep the first copy rather than aborting
-    // every other safe roster update.
+    // every other safe roster update. Identical names at different positions
+    // remain separate roster entries.
+    const key = `${nameKey}:${rosterPositionKey(incoming.position)}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -36,11 +42,20 @@ export function planRoster(sport: string, team: string, roster: RosterPlayer[], 
     const duplicateCandidates = (players: Player[]) => players.map(p => ({
       id: p.id, name: p.name, team: p.team, position: p.position, jerseyNumber: p.jerseyNumber,
     }));
-    if (candidates.length > 1) {
-      candidates.forEach(p => matched.add(p.id));
-      return { incoming, player: undefined, action: "duplicate" as const, duplicateCandidates: duplicateCandidates(candidates) };
+    const matchingPosition = incoming.position
+      ? candidates.filter(p => rosterPositionKey(p.position) === rosterPositionKey(incoming.position))
+      : [];
+    const distinctSavedPositions = new Set(candidates.map(p => rosterPositionKey(p.position))).size > 1;
+    const positionCandidates = matchingPosition.length
+      ? matchingPosition
+      : incoming.position && candidates.length > 1 && distinctSavedPositions
+        ? []
+        : candidates;
+    if (positionCandidates.length > 1) {
+      positionCandidates.forEach(p => matched.add(p.id));
+      return { incoming, player: undefined, action: "duplicate" as const, duplicateCandidates: duplicateCandidates(positionCandidates) };
     }
-    const player = candidates[0];
+    const player = positionCandidates[0];
     const incomingSuffix = incoming.name.match(/\s+(jr\.?|sr\.?|ii|iii|iv|v)\s*$/i)?.[1]?.replace(".", "").toLowerCase();
     const savedSuffix = player?.name.match(/\s+(jr\.?|sr\.?|ii|iii|iv|v)\s*$/i)?.[1]?.replace(".", "").toLowerCase();
     if (incomingSuffix && savedSuffix && incomingSuffix !== savedSuffix) {

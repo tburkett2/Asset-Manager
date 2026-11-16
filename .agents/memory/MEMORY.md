@@ -19,3 +19,4 @@
 - [Additional leagues](league-expansion.md) — college basketball, baseball, softball and ATP/WTA are requested; keep league availability separate from verified feed support.
 - [Roster identity](roster-identity.md) — user needs duplicate-free roster maintenance; update existing players by default and preserve their IDs and history.
 - [Game duplicate review](game-duplicate-review.md) — flag nearby same-team games for manual review; same-day repeats can be doubleheaders, and date corrections must update linked log dates.
+- [Parlay slate date](parlay-slate-date.md) — show generated prop lines only for unfinished games on the user's current local date.

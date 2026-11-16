@@ -1,22 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { trackEvent } from "@/lib/analytics";
-import { useBuildParlay } from "@workspace/api-client-react";
-import { useListPlayers } from "@workspace/api-client-react";
+import { useBuildParlay, useListPropLines } from "@workspace/api-client-react";
 import { useMyRole } from "@/hooks/useMyRole";
 import { TierGate } from "@/components/tier-gate";
 import { Zap, Plus, Trash2, ChevronDown, AlertTriangle, CheckCircle, XCircle, MinusCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-
-const STAT_OPTIONS: Record<string, string[]> = {
-  NBA: ["points", "rebounds", "assists", "threes", "steals", "blocks"],
-  WNBA: ["points", "rebounds", "assists"],
-  NFL: ["passing_yards", "rushing_yards", "receiving_yards", "receptions"],
-  MLB: ["hits", "home_runs", "rbi", "strikeouts"],
-};
 
 const RECS: Record<string, { icon: any; color: string; bg: string }> = {
   "STRONG PLAY": { icon: CheckCircle, color: "text-emerald-400", bg: "bg-emerald-400/10 border-emerald-400/20" },
@@ -26,27 +17,40 @@ const RECS: Record<string, { icon: any; color: string; bg: string }> = {
 };
 
 interface Leg {
-  playerId: string;
-  statType: string;
-  lineNumber: string;
+  propLineId: string;
   pick: "over" | "under";
+}
+
+function localDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 export default function ParlayBuilder() {
   const { tier, isLoading: roleLoading } = useMyRole();
   const { toast } = useToast();
+  const [gameDate, setGameDate] = useState(() => localDateKey(new Date()));
   const [legs, setLegs] = useState<Leg[]>([
-    { playerId: "", statType: "points", lineNumber: "", pick: "over" },
-    { playerId: "", statType: "points", lineNumber: "", pick: "over" },
+    { propLineId: "", pick: "over" },
+    { propLineId: "", pick: "over" },
   ]);
   const [result, setResult] = useState<any>(null);
 
-  const { data: allPlayers = [] } = useListPlayers({});
+  const { data: propLines = [], isLoading: propLinesLoading, isError: propLinesError } =
+    useListPropLines({ gameDate, limit: 1000 });
   const { mutateAsync: buildParlay, isPending } = useBuildParlay();
+
+  useEffect(() => {
+    const refreshDay = () => setGameDate(localDateKey(new Date()));
+    const timer = window.setInterval(refreshDay, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const addLeg = () => {
     if (legs.length < 8) {
-      setLegs([...legs, { playerId: "", statType: "points", lineNumber: "", pick: "over" }]);
+      setLegs([...legs, { propLineId: "", pick: "over" }]);
     }
   };
 
@@ -58,25 +62,24 @@ export default function ParlayBuilder() {
     setLegs(legs.map((l, idx) => idx === i ? { ...l, [field]: value } : l));
   };
 
-  const getPlayerSport = (playerId: string) => {
-    const p = allPlayers.find((p: any) => String(p.id) === playerId);
-    return p?.sport ?? "NBA";
-  };
-
   const handleAnalyze = async () => {
-    const validLegs = legs.filter((l) => l.playerId && l.lineNumber && parseFloat(l.lineNumber) > 0);
+    const linesById = new Map(propLines.map((line: any) => [String(line.id), line]));
+    const validLegs = legs.flatMap(leg => {
+      const prop = linesById.get(leg.propLineId) as any;
+      return prop ? [{ prop, pick: leg.pick }] : [];
+    });
     if (validLegs.length < 2) {
-      toast({ title: "Add at least 2 complete legs", variant: "destructive" });
+      toast({ title: "Choose at least 2 same-day prop lines", variant: "destructive" });
       return;
     }
     try {
       const data = await buildParlay({
         data: {
-          legs: validLegs.map((l) => ({
-            playerId: parseInt(l.playerId),
-            statType: l.statType,
-            lineNumber: parseFloat(l.lineNumber),
-            pick: l.pick,
+          legs: validLegs.map(({ prop, pick }) => ({
+            playerId: prop.playerId,
+            statType: prop.statType,
+            lineNumber: prop.lineNumber,
+            pick,
           })),
         },
       });
@@ -98,45 +101,39 @@ export default function ParlayBuilder() {
             AI Parlay Builder
           </h1>
           <p className="text-muted-foreground mt-1">Build a parlay and get AI-powered analysis on correlation risk and confidence</p>
+          <p className="text-xs text-muted-foreground mt-2" data-testid="parlay-game-date">
+            Showing prop lines only for unfinished games today ({gameDate})
+          </p>
         </div>
 
         {/* Legs */}
         <div className="space-y-3">
           {legs.map((leg, i) => {
-            const sport = getPlayerSport(leg.playerId);
-            const stats = STAT_OPTIONS[sport] ?? STAT_OPTIONS.NBA;
             return (
               <div key={i} className="bg-card border border-border rounded-xl p-4 flex flex-col sm:flex-row gap-3 items-start sm:items-center">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-mono text-muted-foreground w-6">#{i + 1}</span>
                 </div>
 
-                <Select value={leg.playerId} onValueChange={(v) => updateLeg(i, "playerId", v)}>
-                  <SelectTrigger className="flex-1 min-w-[160px]">
-                    <SelectValue placeholder="Select player..." />
+                <Select value={leg.propLineId} onValueChange={(v) => updateLeg(i, "propLineId", v)}>
+                  <SelectTrigger
+                    className="flex-1 min-w-[220px]"
+                    data-testid={`select-prop-line-${i}`}
+                    disabled={propLinesLoading || propLines.length === 0}
+                  >
+                    <SelectValue placeholder={propLinesLoading ? "Loading today's props..." : "Select today's prop line..."} />
                   </SelectTrigger>
                   <SelectContent>
-                    {allPlayers.map((p: any) => (
-                      <SelectItem key={p.id} value={String(p.id)}>
-                        {p.name} ({p.team})
+                    {propLines.map((line: any) => (
+                      <SelectItem key={line.id} value={String(line.id)}>
+                        {line.player.name} ({line.player.team}) · {line.statType.replace(/_/g, " ")} {line.lineNumber}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
 
-                <Select value={leg.statType} onValueChange={(v) => updateLeg(i, "statType", v)}>
-                  <SelectTrigger className="w-36">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {stats.map((s) => (
-                      <SelectItem key={s} value={s}>{s.replace(/_/g, " ")}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
                 <Select value={leg.pick} onValueChange={(v) => updateLeg(i, "pick", v as "over" | "under")}>
-                  <SelectTrigger className="w-28">
+                  <SelectTrigger className="w-28" data-testid={`select-pick-${i}`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -144,16 +141,6 @@ export default function ParlayBuilder() {
                     <SelectItem value="under">Under</SelectItem>
                   </SelectContent>
                 </Select>
-
-                <Input
-                  type="number"
-                  placeholder="Line"
-                  value={leg.lineNumber}
-                  onChange={(e) => updateLeg(i, "lineNumber", e.target.value)}
-                  className="w-24"
-                  min="0"
-                  step="0.5"
-                />
 
                 <button
                   onClick={() => removeLeg(i)}
@@ -165,6 +152,17 @@ export default function ParlayBuilder() {
               </div>
             );
           })}
+          {propLinesLoading ? (
+            <p className="text-sm text-muted-foreground" data-testid="parlay-prop-lines-status">Loading today’s prop lines…</p>
+          ) : (
+            <p className="text-sm text-muted-foreground" data-testid="parlay-prop-lines-status">
+              {propLinesError
+                ? "Could not load today's prop lines."
+                : propLines.length === 0
+                  ? "No prop lines are available for unfinished games today."
+                  : `${propLines.length} prop lines available for today's games.`}
+            </p>
+          )}
         </div>
 
         <div className="flex gap-3">
@@ -172,7 +170,7 @@ export default function ParlayBuilder() {
             <Plus className="w-4 h-4" />
             Add Leg ({legs.length}/8)
           </Button>
-          <Button onClick={handleAnalyze} disabled={isPending} className="gap-2 ml-auto">
+          <Button onClick={handleAnalyze} disabled={isPending || propLinesLoading || propLines.length === 0} className="gap-2 ml-auto">
             {isPending ? (
               <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />Analyzing...</>
             ) : (

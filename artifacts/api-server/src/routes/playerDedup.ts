@@ -3,7 +3,7 @@ import { db, playersTable } from "@workspace/db";
 import { requireAdmin } from "../lib/roleAuth";
 import { AdminMergePlayersBody } from "@workspace/api-zod";
 import { recalcPlayerProps } from "./playerAdmin";
-import { rosterNameKey } from "../lib/rosterSync";
+import { groupDuplicatePlayers } from "../lib/playerDuplicates";
 import { mergePlayerRecords, PlayerMergeError } from "../lib/playerMerge";
 
 const router: IRouter = Router();
@@ -11,20 +11,7 @@ const router: IRouter = Router();
 // GET /admin/players/duplicates — group players by normalised name
 router.get("/admin/players/duplicates", requireAdmin, async (_req, res): Promise<void> => {
   const all = await db.select().from(playersTable).orderBy(playersTable.name);
-
-  const groups = new Map<string, typeof all>();
-  for (const p of all) {
-    // Scope duplicates to the same sport — same name in NFL vs MLB are NOT duplicates
-    const key = `${p.sport}:${rosterNameKey(p.name)}`;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key)!.push(p);
-  }
-
-  const duplicates = Array.from(groups.values())
-    .filter(g => g.length > 1)
-    .map(g => ({ name: g[0]!.name, players: g }));
-
-  res.json(duplicates);
+  res.json(groupDuplicatePlayers(all));
 });
 
 // POST /admin/players/merge

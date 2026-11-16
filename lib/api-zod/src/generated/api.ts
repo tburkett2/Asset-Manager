@@ -716,6 +716,7 @@ export const ListPropLinesQueryParams = zod.object({
   "sport": zod.coerce.string().optional(),
   "team": zod.coerce.string().optional(),
   "statType": zod.coerce.string().optional(),
+  "gameDate": zod.coerce.string().optional().describe('Return only prop lines for players with a scheduled, unfinished game on this date.'),
   "minOverProb": zod.coerce.number().optional(),
   "limit": zod.coerce.number().default(listPropLinesQueryLimitDefault),
   "offset": zod.coerce.number().default(listPropLinesQueryOffsetDefault)

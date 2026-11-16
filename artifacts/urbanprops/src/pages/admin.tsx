@@ -1936,7 +1936,7 @@ function DedupTab() {
   const [merging, setMerging] = useState<Record<string, boolean>>({});
 
   const handleMerge = async (group: DuplicatePlayerGroup) => {
-    const groupKey = `${group.players[0]?.sport ?? ""}:${group.name}`;
+    const groupKey = `${group.players[0]?.sport ?? ""}:${group.name}:${group.players[0]?.position ?? ""}`;
     const keepId = keepers[groupKey] ?? group.players[0]?.id;
     if (!keepId) return;
     const mergeIds = group.players.map(p => p.id).filter(id => id !== keepId);
@@ -1989,7 +1989,7 @@ function DedupTab() {
       )}
 
       {groups.map(group => {
-        const groupKey = `${group.players[0]?.sport ?? ""}:${group.name}`;
+        const groupKey = `${group.players[0]?.sport ?? ""}:${group.name}:${group.players[0]?.position ?? ""}`;
         const keepId = keepers[groupKey] ?? group.players[0]?.id;
         const isBusy = merging[groupKey] ?? false;
         return (

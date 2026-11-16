@@ -1428,6 +1428,10 @@ export type ListPropLinesParams = {
 sport?: string;
 team?: string;
 statType?: string;
+/**
+ * Return only prop lines for players with a scheduled, unfinished game on this date.
+ */
+gameDate?: string;
 minOverProb?: number;
 limit?: number;
 offset?: number;
