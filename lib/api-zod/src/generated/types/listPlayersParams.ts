@@ -11,6 +11,10 @@ sport?: string;
 team?: string;
 position?: string;
 search?: string;
+/**
+ * Return only players with an unfinished game on this local calendar date.
+ */
+gameDate?: string;
 limit?: number;
 offset?: number;
 };

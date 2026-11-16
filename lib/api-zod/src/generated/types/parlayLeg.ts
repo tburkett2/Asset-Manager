@@ -13,4 +13,6 @@ export interface ParlayLeg {
   lineNumber: number;
   /** over or under */
   pick: string;
+  /** True when the line was entered manually; manual lines must be 1 through 75 in 0.5 increments. */
+  customLine?: boolean;
 }

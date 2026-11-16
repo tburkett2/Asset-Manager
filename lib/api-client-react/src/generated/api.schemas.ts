@@ -451,9 +451,13 @@ export interface ParlayLeg {
   lineNumber: number;
   /** over or under */
   pick: string;
+  /** True when the line was entered manually; manual lines must be 1 through 75 in 0.5 increments. */
+  customLine?: boolean;
 }
 
 export interface ParlayInput {
+  /** Local calendar date for the unfinished games selected in this parlay. */
+  gameDate: string;
   /**
      * @minItems 2
      * @maxItems 6
@@ -1550,6 +1554,10 @@ sport?: string;
 team?: string;
 position?: string;
 search?: string;
+/**
+ * Return only players with an unfinished game on this local calendar date.
+ */
+gameDate?: string;
 limit?: number;
 offset?: number;
 };

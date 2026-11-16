@@ -65,6 +65,10 @@ paths:
         - name: search
           in: query
           schema: { type: string }
+        - name: gameDate
+          in: query
+          description: Return only players with an unfinished game on this local calendar date.
+          schema: { type: string }
         - name: limit
           in: query
           schema: { type: integer, default: 50 }
@@ -2552,8 +2556,11 @@ components:
 
     ParlayInput:
       type: object
-      required: [legs]
+      required: [gameDate, legs]
       properties:
+        gameDate:
+          type: string
+          description: Local calendar date for the unfinished games selected in this parlay.
         legs:
           type: array
           minItems: 2
@@ -2624,6 +2631,9 @@ components:
         pick:
           type: string
           description: "over or under"
+        customLine:
+          type: boolean
+          description: True when the line was entered manually; manual lines must be 1 through 75 in 0.5 increments.
 
     ParlayResult:
       type: object

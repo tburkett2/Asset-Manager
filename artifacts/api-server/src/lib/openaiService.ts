@@ -2,7 +2,7 @@ import OpenAI from "openai";
 import { db, propLinesTable, playerGameLogsTable, playersTable, gamesTable, teamsTable, leaguesTable } from "@workspace/db";
 import { eq, and, or } from "drizzle-orm";
 import { sql } from "drizzle-orm";
-import { getStatValue } from "./probEngine";
+import { calculateHitRate, calculateOverProb, calcConfidence, getStatValue, statKeyForType } from "./probEngine";
 import {
   estimateCombinedSuccessProbability,
   selectedSideHitRate,
@@ -20,6 +20,7 @@ export async function buildParlayAnalysis(legs: Array<{
   statType: string;
   lineNumber: number;
   pick: string;
+  customLine?: boolean;
 }>) {
   // Gather context for each leg
   const legData = await Promise.all(legs.map(async (leg) => {
@@ -36,19 +37,22 @@ export async function buildParlayAnalysis(legs: Array<{
       .orderBy(sql`${playerGameLogsTable.gameDate} DESC`)
       .limit(10);
 
-    const statKey = leg.statType === "threes" ? "threePointersMade"
-      : leg.statType === "passing_yards" ? "passingYards"
-      : leg.statType === "rushing_yards" ? "rushingYards"
-      : leg.statType === "receiving_yards" ? "receivingYards"
-      : leg.statType === "strikeouts" ? "strikeoutsAsPitcher"
-      : leg.statType;
+    const statKey = statKeyForType(leg.statType);
 
     const recentVals = logs.map((l) => getStatValue(l, statKey)).filter((v): v is number => v !== null);
     const avg = recentVals.length > 0 ? recentVals.reduce((a, b) => a + b, 0) / recentVals.length : 0;
-    const overProb = Number(propLine?.calculatedOverProb ?? 50);
-    const underProb = Number(propLine?.calculatedUnderProb ?? 50);
+    const overProb = propLine
+      ? Number(propLine.calculatedOverProb ?? 50)
+      : calculateOverProb(logs, statKey, leg.lineNumber);
+    const underProb = propLine
+      ? Number(propLine.calculatedUnderProb ?? 50)
+      : 100 - overProb;
     const selectedProbability = selectedSideProbability(overProb, underProb, leg.pick);
-    const fallbackOverHitRate = Number(propLine?.hitRateLast10 ?? 0.5);
+    const fallbackOverHitRate = propLine
+      ? Number(propLine.hitRateLast10 ?? 0.5)
+      : recentVals.length
+        ? calculateHitRate(logs.slice(0, 10), statKey, leg.lineNumber)
+        : 0.5;
     const selectedHitRate = selectedSideHitRate(recentVals, leg.lineNumber, leg.pick, fallbackOverHitRate);
 
     return {
@@ -60,7 +64,7 @@ export async function buildParlayAnalysis(legs: Array<{
       pick: leg.pick,
       avg: Math.round(avg * 10) / 10,
       hitRate: selectedHitRate,
-      confidence: propLine?.confidence ?? "MEDIUM",
+      confidence: propLine?.confidence ?? calcConfidence(fallbackOverHitRate, recentVals.length),
       overProb,
       underProb,
       selectedProbability,

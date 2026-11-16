@@ -38,6 +38,7 @@ export const ListPlayersQueryParams = zod.object({
   "team": zod.coerce.string().optional(),
   "position": zod.coerce.string().optional(),
   "search": zod.coerce.string().optional(),
+  "gameDate": zod.coerce.string().optional().describe('Return only players with an unfinished game on this local calendar date.'),
   "limit": zod.coerce.number().default(listPlayersQueryLimitDefault),
   "offset": zod.coerce.number().default(listPlayersQueryOffsetDefault)
 })
@@ -1017,12 +1018,14 @@ export const buildParlayBodyLegsMax = 6;
 
 
 export const BuildParlayBody = zod.object({
+  "gameDate": zod.string().describe('Local calendar date for the unfinished games selected in this parlay.'),
   "legs": zod.array(zod.object({
   "playerId": zod.number(),
   "playerName": zod.string().optional(),
   "statType": zod.string(),
   "lineNumber": zod.number(),
-  "pick": zod.string().describe('over or under')
+  "pick": zod.string().describe('over or under'),
+  "customLine": zod.boolean().optional().describe('True when the line was entered manually; manual lines must be 1 through 75 in 0.5 increments.')
 })).min(buildParlayBodyLegsMin).max(buildParlayBodyLegsMax)
 })
 

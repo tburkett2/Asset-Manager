@@ -5,6 +5,7 @@ import { AutoSelectParlayBody, AutoSelectParlayResponse, BuildParlayBody, Predic
 import { db, playersTable, propLinesTable } from "@workspace/db";
 import { getPlayerIdsWithGamesOnDate } from "../lib/propLineSchedule";
 import { buildParlayAnalysis, predictMatchup, selectAutoParlayLegs } from "../lib/openaiService";
+import { isValidCustomParlayLine } from "../lib/parlayMath";
 
 const router: IRouter = Router();
 
@@ -20,7 +21,27 @@ router.post("/ai/parlay", requirePremium, async (req, res): Promise<void> => {
     return;
   }
 
-  const result = await buildParlayAnalysis(parsed.data.legs);
+  const { gameDate, legs } = parsed.data;
+  const parsedDate = new Date(`${gameDate}T00:00:00.000Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(gameDate) ||
+      Number.isNaN(parsedDate.getTime()) ||
+      parsedDate.toISOString().slice(0, 10) !== gameDate) {
+    res.status(400).json({ error: "gameDate must use YYYY-MM-DD format" });
+    return;
+  }
+
+  if (legs.some(leg => leg.customLine && !isValidCustomParlayLine(leg.lineNumber))) {
+    res.status(400).json({ error: "Manual lines must be from 1 to 75 in 0.5 increments." });
+    return;
+  }
+
+  const eligiblePlayerIds = new Set(await getPlayerIdsWithGamesOnDate(gameDate));
+  if (legs.some(leg => !eligiblePlayerIds.has(leg.playerId))) {
+    res.status(400).json({ error: "Every player must have an unfinished game on the selected date." });
+    return;
+  }
+
+  const result = await buildParlayAnalysis(legs);
   res.json(result);
 });
 

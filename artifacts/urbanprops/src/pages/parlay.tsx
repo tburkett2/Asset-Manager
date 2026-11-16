@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { trackEvent } from "@/lib/analytics";
-import { useAutoSelectParlay, useBuildParlay, useListPropLines } from "@workspace/api-client-react";
+import { useAutoSelectParlay, useBuildParlay, useListPlayers, useListPropLines } from "@workspace/api-client-react";
 import { useMyRole } from "@/hooks/useMyRole";
 import { TierGate } from "@/components/tier-gate";
 import { Zap, Plus, Trash2, AlertTriangle, CheckCircle, XCircle, MinusCircle, Sparkles } from "lucide-react";
@@ -18,11 +18,40 @@ const RECS: Record<string, { icon: any; color: string; bg: string }> = {
 };
 
 interface Leg {
+  source: "available" | "custom";
   propLineId: string;
+  playerId: string;
+  statType: string;
+  lineNumber: string;
   pick: "over" | "under";
 }
 
 type PickedProp = { prop: any; pick: "over" | "under" };
+
+const createEmptyLeg = (): Leg => ({
+  source: "available",
+  propLineId: "",
+  playerId: "",
+  statType: "",
+  lineNumber: "",
+  pick: "over",
+});
+
+const MANUAL_LINE_NUMBERS = Array.from({ length: 149 }, (_, index) => 1 + index * 0.5);
+const MANUAL_STAT_TYPES_BY_SPORT: Record<string, string[]> = {
+  NBA: ["points", "rebounds", "assists", "threes", "steals", "blocks", "turnovers"],
+  WNBA: ["points", "rebounds", "assists", "threes", "steals", "blocks", "turnovers"],
+  NCAAM: ["points", "rebounds", "assists", "threes", "steals", "blocks", "turnovers"],
+  NCAAW: ["points", "rebounds", "assists", "threes", "steals", "blocks", "turnovers"],
+  NFL: ["passing_yards", "passing_touchdowns", "rushing_yards", "rushing_touchdowns", "receiving_yards", "receiving_touchdowns", "receptions"],
+  MLB: ["hits", "home_runs", "rbi", "strikeouts", "strikeouts_hitter", "innings_pitched"],
+  NCAABB: ["hits", "home_runs", "rbi", "strikeouts", "strikeouts_hitter", "innings_pitched"],
+  NCAASB: ["hits", "home_runs", "rbi", "strikeouts", "strikeouts_hitter", "innings_pitched"],
+};
+
+function formatStatLabel(statType: string): string {
+  return statType.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
 
 function localDateKey(date: Date): string {
   const year = date.getFullYear();
@@ -38,15 +67,21 @@ export default function ParlayBuilder() {
   const [sport, setSport] = useState("ALL");
   const [mode, setMode] = useState<"manual" | "ai">("manual");
   const [legCount, setLegCount] = useState("2");
-  const [legs, setLegs] = useState<Leg[]>([
-    { propLineId: "", pick: "over" },
-    { propLineId: "", pick: "over" },
-  ]);
+  const [legs, setLegs] = useState<Leg[]>([createEmptyLeg(), createEmptyLeg()]);
   const [result, setResult] = useState<any>(null);
   const [aiSelection, setAiSelection] = useState<any>(null);
 
   const { data: propLines = [], isLoading: propLinesLoading, isError: propLinesError } =
     useListPropLines({ gameDate, limit: 1000, ...(sport === "ALL" ? {} : { sport }) });
+  const {
+    data: manualPlayers = [],
+    isLoading: manualPlayersLoading,
+    isError: manualPlayersError,
+  } = useListPlayers({
+    gameDate,
+    limit: 1000,
+    ...(sport === "ALL" ? {} : { sport }),
+  });
   const { mutateAsync: buildParlay, isPending } = useBuildParlay();
   const { mutateAsync: autoSelectParlay, isPending: isAutoSelecting } = useAutoSelectParlay();
 
@@ -63,13 +98,13 @@ export default function ParlayBuilder() {
 
   const handleSportChange = (value: string) => {
     setSport(value);
-    setLegs([{ propLineId: "", pick: "over" }, { propLineId: "", pick: "over" }]);
+    setLegs([createEmptyLeg(), createEmptyLeg()]);
     resetResults();
   };
 
   const addLeg = () => {
     if (legs.length < 6) {
-      setLegs([...legs, { propLineId: "", pick: "over" }]);
+      setLegs([...legs, createEmptyLeg()]);
       resetResults();
     }
   };
@@ -86,16 +121,39 @@ export default function ParlayBuilder() {
     resetResults();
   };
 
+  const changeLegPlayer = (i: number, playerId: string) => {
+    setLegs(legs.map((leg, index) => index === i
+      ? { ...leg, playerId, statType: "", lineNumber: "" }
+      : leg));
+    resetResults();
+  };
+
+  const changeLegStatType = (i: number, statType: string) => {
+    setLegs(legs.map((leg, index) => index === i
+      ? { ...leg, statType, lineNumber: "" }
+      : leg));
+    resetResults();
+  };
+
+  const changeLegSource = (i: number, source: Leg["source"]) => {
+    setLegs(legs.map((leg, index) => index === i
+      ? { ...createEmptyLeg(), source, pick: leg.pick }
+      : leg));
+    resetResults();
+  };
+
   const analyzePickedProps = async (validLegs: PickedProp[]) => {
     try {
       const data = await buildParlay({
         data: {
+          gameDate,
           legs: validLegs.map(({ prop, pick }) => ({
             playerId: prop.playerId,
-            playerName: prop.player?.name,
+            playerName: prop.player?.name ?? prop.playerName,
             statType: prop.statType,
             lineNumber: prop.lineNumber,
             pick,
+            customLine: prop.customLine === true,
           })),
         },
       });
@@ -109,11 +167,27 @@ export default function ParlayBuilder() {
   const handleAnalyze = async () => {
     const linesById = new Map(propLines.map((line: any) => [String(line.id), line]));
     const validLegs = legs.flatMap(leg => {
+      if (leg.source === "custom") {
+        const player = manualPlayers.find((item: any) => String(item.id) === leg.playerId) as any;
+        const lineNumber = Number(leg.lineNumber);
+        return player && leg.statType && Number.isFinite(lineNumber)
+          ? [{
+              prop: {
+                playerId: Number(player.id),
+                playerName: player.name,
+                statType: leg.statType,
+                lineNumber,
+                customLine: true,
+              },
+              pick: leg.pick,
+            }]
+          : [];
+      }
       const prop = linesById.get(leg.propLineId) as any;
       return prop ? [{ prop, pick: leg.pick }] : [];
     });
-    if (validLegs.length < 2) {
-      toast({ title: "Choose at least 2 same-day prop lines", variant: "destructive" });
+    if (validLegs.length < 2 || validLegs.length !== legs.length) {
+      toast({ title: "Complete every leg with a player, category, and line", variant: "destructive" });
       return;
     }
     await analyzePickedProps(validLegs);
@@ -131,7 +205,11 @@ export default function ParlayBuilder() {
         if (!prop) throw new Error("An AI-selected prop line is no longer available. Refresh and try again.");
         return { prop, pick: selected.pick as "over" | "under" };
       });
-      setLegs(picked.map(({ prop, pick }: PickedProp) => ({ propLineId: String(prop.id), pick })));
+      setLegs(picked.map(({ prop, pick }: PickedProp) => ({
+        ...createEmptyLeg(),
+        propLineId: String(prop.id),
+        pick,
+      })));
       setAiSelection(selection);
       trackEvent("parlay_auto_selection_completed", { sport, leg_count: picked.length });
       await analyzePickedProps(picked);
@@ -208,49 +286,122 @@ export default function ParlayBuilder() {
                 : `${propLines.length} prop lines available for today's ${sport === "ALL" ? "games" : leagueLabel(sport)}.`}
           </p>
         )}
+        {manualPlayersError ? (
+          <p className="text-sm text-destructive" data-testid="parlay-manual-players-status">
+            Could not load today’s players for manual lines.
+          </p>
+        ) : !manualPlayersLoading && manualPlayers.length === 0 ? (
+          <p className="text-sm text-muted-foreground" data-testid="parlay-manual-players-status">
+            No players have an unfinished game today for manual lines.
+          </p>
+        ) : null}
 
         {mode === "manual" ? (
           <>
             <div className="space-y-3">
               {legs.map((leg, i) => {
                 const usedByOtherLegs = new Set(legs
-                  .filter((_, index) => index !== i)
+                  .filter((other, index) => index !== i && other.source === "available")
                   .map(other => other.propLineId));
+                const selectedPlayer = (manualPlayers as any[]).find((player) => String(player.id) === leg.playerId);
+                const playerStatTypes = Array.from(new Set(
+                  [
+                    ...(MANUAL_STAT_TYPES_BY_SPORT[selectedPlayer?.sport] ?? []),
+                    ...(propLines as any[])
+                    .filter((line) => String(line.playerId) === leg.playerId)
+                    .map((line) => String(line.statType)),
+                  ],
+                )).sort();
                 return (
-                  <div key={i} className="bg-card border border-border rounded-xl p-4 flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-                    <span className="text-xs font-mono text-muted-foreground w-6">#{i + 1}</span>
-                    <Select value={leg.propLineId} onValueChange={(v) => updateLeg(i, "propLineId", v)}>
-                      <SelectTrigger
-                        className="flex-1 min-w-[220px]"
-                        data-testid={`select-prop-line-${i}`}
-                        disabled={propLinesLoading || propLines.length === 0}
+                  <div key={i} className="bg-card border border-border rounded-xl p-4 space-y-3">
+                    <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+                      <span className="text-xs font-mono text-muted-foreground w-6">#{i + 1}</span>
+                      <Select value={leg.source} onValueChange={(value) => changeLegSource(i, value as Leg["source"])}>
+                        <SelectTrigger className="w-full sm:w-44" data-testid={`select-leg-source-${i}`}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="available">Available line</SelectItem>
+                          <SelectItem value="custom">Manual line</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {leg.source === "available" ? (
+                        <Select value={leg.propLineId} onValueChange={(value) => updateLeg(i, "propLineId", value)}>
+                          <SelectTrigger
+                            className="flex-1 min-w-[220px]"
+                            data-testid={`select-prop-line-${i}`}
+                            disabled={propLinesLoading || propLines.length === 0}
+                          >
+                            <SelectValue placeholder={propLinesLoading ? "Loading today's props..." : "Select today's prop line..."} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(propLines as any[]).filter((line) => !usedByOtherLegs.has(String(line.id))).map((line) => (
+                              <SelectItem key={line.id} value={String(line.id)}>
+                                {line.player.name} ({line.player.team}) · {formatStatLabel(line.statType)} {line.lineNumber}
+                                {" · "}O {Math.round(Number(line.calculatedOverProb ?? 50))}% / U {Math.round(Number(line.calculatedUnderProb ?? 50))}%
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <p className="flex-1 text-xs text-muted-foreground">
+                          Set your own threshold; the analysis uses this player’s recent game logs.
+                        </p>
+                      )}
+                      <Select value={leg.pick} onValueChange={(value) => updateLeg(i, "pick", value as "over" | "under")}>
+                        <SelectTrigger className="w-28" data-testid={`select-pick-${i}`}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="over">Over</SelectItem>
+                          <SelectItem value="under">Under</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <button
+                        onClick={() => removeLeg(i)}
+                        disabled={legs.length <= 2}
+                        aria-label={`Remove leg ${i + 1}`}
+                        className="text-muted-foreground hover:text-rose-400 transition-colors disabled:opacity-30 shrink-0"
                       >
-                        <SelectValue placeholder={propLinesLoading ? "Loading today's props..." : "Select today's prop line..."} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {propLines.filter((line: any) => !usedByOtherLegs.has(String(line.id))).map((line: any) => (
-                          <SelectItem key={line.id} value={String(line.id)}>
-                            {line.player.name} ({line.player.team}) · {line.statType.replace(/_/g, " ")} {line.lineNumber}
-                            {" · "}O {Math.round(Number(line.calculatedOverProb ?? 50))}% / U {Math.round(Number(line.calculatedUnderProb ?? 50))}%
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Select value={leg.pick} onValueChange={(v) => updateLeg(i, "pick", v as "over" | "under")}>
-                      <SelectTrigger className="w-28" data-testid={`select-pick-${i}`}><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="over">Over</SelectItem>
-                        <SelectItem value="under">Under</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <button
-                      onClick={() => removeLeg(i)}
-                      disabled={legs.length <= 2}
-                      aria-label={`Remove leg ${i + 1}`}
-                      className="text-muted-foreground hover:text-rose-400 transition-colors disabled:opacity-30 shrink-0"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                    {leg.source === "custom" && (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:pl-9">
+                        <Select value={leg.playerId} onValueChange={(value) => changeLegPlayer(i, value)}>
+                          <SelectTrigger data-testid={`select-custom-player-${i}`} disabled={manualPlayersLoading || manualPlayers.length === 0}>
+                            <SelectValue placeholder={manualPlayersLoading ? "Loading today’s players..." : "Select today’s player..."} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {manualPlayers.map((player: any) => (
+                              <SelectItem key={player.id} value={String(player.id)}>
+                                {player.name} ({player.team})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Select value={leg.statType} onValueChange={(value) => changeLegStatType(i, value)}>
+                          <SelectTrigger data-testid={`select-custom-stat-${i}`} disabled={!leg.playerId || playerStatTypes.length === 0}>
+                            <SelectValue placeholder="Select prop category..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {playerStatTypes.map((statType) => (
+                              <SelectItem key={statType} value={statType}>{formatStatLabel(statType)}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Select value={leg.lineNumber} onValueChange={(value) => updateLeg(i, "lineNumber", value)}>
+                          <SelectTrigger data-testid={`select-custom-line-${i}`} disabled={!leg.statType}>
+                            <SelectValue placeholder="Choose line (1–75)..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {MANUAL_LINE_NUMBERS.map((lineNumber) => (
+                              <SelectItem key={lineNumber} value={String(lineNumber)}>
+                                {lineNumber.toFixed(1).replace(/\.0$/, "")}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -262,7 +413,8 @@ export default function ParlayBuilder() {
               </Button>
               <Button
                 onClick={handleAnalyze}
-                disabled={isPending || propLinesLoading || propLines.length === 0}
+                disabled={isPending || manualPlayersLoading || manualPlayers.length === 0 ||
+                  (propLinesLoading && legs.some((leg) => leg.source === "available"))}
                 className="gap-2 sm:ml-auto"
               >
                 {isPending ? (

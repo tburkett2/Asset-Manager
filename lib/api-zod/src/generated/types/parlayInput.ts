@@ -8,6 +8,8 @@
 import type { ParlayLeg } from './parlayLeg';
 
 export interface ParlayInput {
+  /** Local calendar date for the unfinished games selected in this parlay. */
+  gameDate: string;
   /**
      * @minItems 2
      * @maxItems 6

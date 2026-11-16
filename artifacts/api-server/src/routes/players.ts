@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, ilike, or, sql, asc } from "drizzle-orm";
+import { eq, and, ilike, or, sql, asc, inArray } from "drizzle-orm";
 import { db, playersTable, playerGameLogsTable, propLinesTable, savedPlayersTable } from "@workspace/db";
 import {
   ListPlayersQueryParams,
@@ -11,6 +11,7 @@ import {
 } from "@workspace/api-zod";
 import { getStatValue, calculateHitRate, calculateOverProb, calcConfidence, statKeyForType } from "../lib/probEngine";
 import { fullTeamName, teamFilter } from "../lib/teamNames";
+import { getPlayerIdsWithGamesOnDate } from "../lib/propLineSchedule";
 
 const router: IRouter = Router();
 
@@ -20,9 +21,24 @@ router.get("/players", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const { sport, team, position, search, limit = 50, offset = 0 } = parsed.data;
+  const { sport, team, position, search, gameDate, limit = 50, offset = 0 } = parsed.data;
 
   const conditions = [];
+  if (gameDate) {
+    const parsedDate = new Date(`${gameDate}T00:00:00.000Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(gameDate) ||
+        Number.isNaN(parsedDate.getTime()) ||
+        parsedDate.toISOString().slice(0, 10) !== gameDate) {
+      res.status(400).json({ error: "gameDate must use YYYY-MM-DD format" });
+      return;
+    }
+    const eligiblePlayerIds = await getPlayerIdsWithGamesOnDate(gameDate, sport);
+    if (!eligiblePlayerIds.length) {
+      res.json([]);
+      return;
+    }
+    conditions.push(inArray(playersTable.id, eligiblePlayerIds));
+  }
   if (sport) conditions.push(eq(playersTable.sport, sport));
   if (team) conditions.push(teamFilter(playersTable.team, playersTable.sport, team));
   if (position) conditions.push(ilike(playersTable.position, `%${position}%`));

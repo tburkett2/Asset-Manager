@@ -34,3 +34,10 @@ export function estimateCombinedSuccessProbability(probabilities: number[]): num
   );
   return Math.round(combined * 1000) / 10;
 }
+
+export function isValidCustomParlayLine(lineNumber: number): boolean {
+  return Number.isFinite(lineNumber) &&
+    lineNumber >= 1 &&
+    lineNumber <= 75 &&
+    Number.isInteger(lineNumber * 2);
+}
