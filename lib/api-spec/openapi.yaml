@@ -1202,7 +1202,7 @@ paths:
       tags: [admin]
       summary: Start a background historical box score update (admin)
       responses:
-        "202":
+        "200":
           description: Background update job
           content:
             application/json:
@@ -1234,7 +1234,7 @@ paths:
           schema:
             type: integer
       responses:
-        "202":
+        "200":
           description: Requeued job
           content:
             application/json:

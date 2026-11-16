@@ -1,7 +1,7 @@
 import { LEAGUES } from "@/lib/leagues";
 import { trackEvent } from "@/lib/analytics";
 import { CaptureHealth } from "@/components/capture-health";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   useAdminListUsers, useAdminUpdateUserTier,
   useAdminListLeagues, useAdminCreateLeague, useAdminDeleteLeague,
@@ -15,11 +15,13 @@ import {
   useAdminEspnRosterPreview, useAdminEspnRosterCommit,
   useAdminImportLivePlayers, useAdminImportLiveSchedule, useAdminImportLiveBoxScores, useAdminImportAll,
    useAdminPreviewBoxScoreFormatBackfill, useAdminApplyBoxScoreFormatBackfill,
+   useAdminGetLatestBoxScoreFormatBackfillJob, getAdminGetLatestBoxScoreFormatBackfillJobQueryKey,
+   useAdminRetryBoxScoreFormatBackfillJob,
   useUpsertGamePlayerLog, useGetPlayerGameLogs,
   type AiSeedPreviewData, type AiSeedTeam, type AiSeedPlayer, type AiSeedGame,
   type DuplicatePlayerGroup,
   type EspnRosterPreviewData, type EspnRosterEntry, type EspnRosterDeactivateEntry,
-  type LiveImportResult,
+   type LiveImportResult,
 } from "@workspace/api-client-react";
 import { statCols, num } from "@/lib/statCols";
 import { useListPlayers } from "@workspace/api-client-react";
@@ -582,18 +584,60 @@ function LiveImportTab() {
   const { mutateAsync: importAllMut, isPending: loadingAll } = useAdminImportAll();
   const { refetch: refreshBoxScoreBackfillPreview, isFetching: loadingBackfillPreview } =
     useAdminPreviewBoxScoreFormatBackfill();
-  const { mutateAsync: applyBoxScoreBackfill, isPending: loadingBackfill } =
+  const backfillJobQueryKey = getAdminGetLatestBoxScoreFormatBackfillJobQueryKey();
+  const { data: backfillJobData } = useAdminGetLatestBoxScoreFormatBackfillJob({
+    query: {
+      queryKey: backfillJobQueryKey,
+      refetchOnMount: "always",
+      staleTime: 0,
+      refetchInterval: (query) => {
+        const status = query.state.data?.job?.status;
+        return status === "queued" || status === "running" ? 3000 : false;
+      },
+    },
+  });
+  const { mutateAsync: startBoxScoreBackfill, isPending: startingBackfill } =
     useAdminApplyBoxScoreFormatBackfill();
+  const { mutateAsync: retryBoxScoreBackfill, isPending: retryingBackfill } =
+    useAdminRetryBoxScoreFormatBackfillJob();
 
   const [activeSport, setActiveSport] = useState<Sport>("MLB");
   const [scheduleFromDate, setScheduleFromDate] = useState("");
   const [boxscoreFromDate, setBoxscoreFromDate] = useState("");
   const [boxscoreGameLimit, setBoxscoreGameLimit] = useState("10");
   const [backfillPreview, setBackfillPreview] = useState<any>(null);
-  const [backfillResult, setBackfillResult] = useState<any>(null);
+  const backfillJob = backfillJobData?.job ?? null;
+  const backfillJobActive = backfillJob?.status === "queued" || backfillJob?.status === "running";
+  const lastNotifiedBackfillState = useRef<string | null>(null);
   const additionalLeague = !["MLB", "NFL", "NBA", "WNBA"].includes(activeSport);
   const tennis = activeSport === "ATP" || activeSport === "WTA";
   const rosterAvailable = !["NCAABB", "NCAASB"].includes(activeSport);
+
+  useEffect(() => {
+    if (!backfillJob) return;
+    const stateKey = `${backfillJob.id}:${backfillJob.status}`;
+    if (lastNotifiedBackfillState.current !== stateKey) {
+      lastNotifiedBackfillState.current = stateKey;
+      if (backfillJob.status === "completed") {
+        toast({
+          title: `Box-score update #${backfillJob.id} is complete`,
+          description: `${backfillJob.fractionalPointsNormalized} point totals normalized. The full summary is saved below.`,
+        });
+      } else if (backfillJob.status === "failed") {
+        toast({
+          title: `Box-score update #${backfillJob.id} stopped`,
+          description: backfillJob.failureMessage ?? "Resume the job to continue with unfinished games.",
+          variant: "destructive",
+        });
+      }
+    }
+    if (backfillJob.status === "completed" || backfillJob.status === "failed") {
+      void refreshBoxScoreBackfillPreview().then((response) => {
+        if (response.data) setBackfillPreview(response.data);
+      });
+      void queryClient.invalidateQueries();
+    }
+  }, [backfillJob?.id, backfillJob?.status]);
 
   const handleImportPlayers = async (sport: Sport) => {
     try {
@@ -652,34 +696,42 @@ function LiveImportTab() {
       const response = await refreshBoxScoreBackfillPreview();
       if (response.data) {
         setBackfillPreview(response.data);
-        setBackfillResult(null);
       }
     } catch (e: any) {
       toast({ title: "Could not preview box-score updates", description: e?.message, variant: "destructive" });
     }
   };
 
-  const handleApplyBoxScoreBackfill = async () => {
+  const handleStartBoxScoreBackfill = async () => {
     const confirmed = window.confirm(
-      "Update existing box scores? Fractional points will be truncated toward zero. Free feeds will only fill missing NBA/WNBA stats; existing non-null and manually edited values will be preserved.",
+      "Start updating existing box scores in the background? Fractional points will be truncated toward zero. Available free feeds will fill missing MLB, NFL, NBA, and WNBA stats; existing non-null and manually edited values will be preserved.",
     );
     if (!confirmed) return;
     try {
-      const response = await applyBoxScoreBackfill();
-      setBackfillResult(response);
-      const preview = await refreshBoxScoreBackfillPreview();
-      if (preview.data) setBackfillPreview(preview.data);
-      await queryClient.invalidateQueries();
+      const response = await startBoxScoreBackfill();
+      queryClient.setQueryData(backfillJobQueryKey, { job: response.job });
       toast({
-        title: `Box-score update finished: ${response.fractionalPointsNormalized} point totals normalized`,
-        description: `${response.remainingFractionalPointRows} fractional point rows and ${response.remainingLogsWithMissingStats} supported-league logs with missing stats remain.`,
+        title: response.alreadyRunning ? "Box-score update is already running" : "Box-score update started",
+        description: `Job #${response.job.id} will continue if you leave this page.`,
       });
     } catch (e: any) {
-      toast({ title: "Box-score update failed", description: e?.data?.error ?? e?.message, variant: "destructive" });
+      toast({ title: "Could not start box-score update", description: e?.data?.error ?? e?.message, variant: "destructive" });
     }
   };
 
-  const anyLoading = loadingPlayers || loadingSchedule || loadingBoxScores || loadingAll || loadingBackfill;
+  const handleRetryBoxScoreBackfill = async () => {
+    if (!backfillJob) return;
+    try {
+      const response = await retryBoxScoreBackfill({ jobId: backfillJob.id });
+      queryClient.setQueryData(backfillJobQueryKey, { job: response });
+      toast({ title: `Resumed box-score update #${response.id}` });
+    } catch (e: any) {
+      toast({ title: "Could not resume box-score update", description: e?.data?.error ?? e?.message, variant: "destructive" });
+    }
+  };
+
+  const anyLoading = loadingPlayers || loadingSchedule || loadingBoxScores || loadingAll ||
+    startingBackfill || retryingBackfill || backfillJobActive;
 
   return (
     <div className="space-y-6">
@@ -732,16 +784,28 @@ function LiveImportTab() {
             {loadingBackfillPreview ? <Loader2 className="w-3 h-3 animate-spin" /> : <Search className="w-3 h-3" />}
             {loadingBackfillPreview ? "Checking…" : "Preview updates"}
           </Button>
-          <Button
-            size="sm"
-            onClick={handleApplyBoxScoreBackfill}
-            disabled={anyLoading || loadingBackfillPreview || !backfillPreview ||
-              (backfillPreview.fractionalPointRows === 0 && backfillPreview.gamesNeedingRefresh === 0)}
-            className="gap-2"
-          >
-            {loadingBackfill ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-            {loadingBackfill ? "Updating box scores…" : "Apply updates"}
-          </Button>
+          {backfillJob?.status === "failed" ? (
+            <Button
+              size="sm"
+              onClick={handleRetryBoxScoreBackfill}
+              disabled={anyLoading}
+              className="gap-2"
+            >
+              {retryingBackfill ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+              {retryingBackfill ? "Resuming…" : "Resume unfinished games"}
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              onClick={handleStartBoxScoreBackfill}
+              disabled={anyLoading || loadingBackfillPreview || !backfillPreview ||
+                (backfillPreview.fractionalPointRows === 0 && backfillPreview.gamesNeedingRefresh === 0)}
+              className="gap-2"
+            >
+              {startingBackfill ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+              {startingBackfill ? "Starting…" : backfillJobActive ? "Update running…" : "Start background update"}
+            </Button>
+          )}
         </div>
         {backfillPreview && (
           <div className="rounded-lg bg-background/50 border border-border p-3 space-y-2 text-xs">
@@ -757,16 +821,77 @@ function LiveImportTab() {
             ))}
           </div>
         )}
-        {backfillResult && (
-          <div className="rounded-lg bg-background/50 border border-border p-3 space-y-2 text-xs">
-            <p className="text-foreground">{backfillResult.message}</p>
-            <p className="text-muted-foreground">
-              {backfillResult.fractionalPointsNormalized} point totals normalized · {backfillResult.remainingFractionalPointRows} fractional points remain · {backfillResult.remainingLogsWithMissingStats} supported-league logs still have missing stats
-            </p>
-            {backfillResult.providerResults.map((result: LiveImportResult) => (
-              <p key={result.sport} className="text-muted-foreground">
-                {result.sport}: {result.synced} logs refreshed · {result.errors} feed errors
-                {result.message ? ` — ${result.message}` : ""}
+        {backfillJob && (
+          <div className="rounded-lg bg-background/50 border border-border p-3 space-y-3 text-xs" aria-live="polite">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-semibold text-foreground">
+                Box-score update #{backfillJob.id}: {backfillJob.status === "queued" ? "Queued" :
+                  backfillJob.status === "running" ? "Running" :
+                    backfillJob.status === "completed" ? "Complete" : "Needs retry"}
+              </p>
+              {backfillJob.status === "running" && (
+                <span className="text-muted-foreground">
+                  {backfillJob.currentSport ? `Processing ${backfillJob.currentSport}` : "Preparing update"}
+                </span>
+              )}
+            </div>
+            {(backfillJob.status === "queued" || backfillJob.status === "running") && (
+              <>
+                <div
+                  role="progressbar"
+                  aria-label="Box-score update progress"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={backfillJob.progressPercent}
+                  className="h-2 overflow-hidden rounded-full bg-muted"
+                >
+                  <div
+                    className="h-full rounded-full bg-primary transition-[width]"
+                    style={{ width: `${backfillJob.progressPercent}%` }}
+                  />
+                </div>
+                <p className="text-muted-foreground">
+                  {backfillJob.totalGames
+                    ? `${backfillJob.processedGames} of ${backfillJob.totalGames} games processed (${backfillJob.progressPercent}%).`
+                    : "Normalizing existing point totals."}
+                  {" "}You can leave this page; progress is saved after each batch and resumes after an API restart.
+                </p>
+                <div className="grid gap-1 sm:grid-cols-2">
+                  {backfillJob.sportProgress.map((progress) => (
+                    <p key={progress.sport} className="text-muted-foreground">
+                      {progress.sport}: {progress.processedGames} / {progress.games} games
+                    </p>
+                  ))}
+                </div>
+              </>
+            )}
+            {backfillJob.status === "failed" && (
+              <p className="text-destructive">
+                {backfillJob.failureMessage ?? "The update stopped before finishing. Resume it to continue with unfinished games."}
+              </p>
+            )}
+            {backfillJob.status === "completed" && (
+              <>
+                <p className="text-foreground">{backfillJob.message}</p>
+                <p className="text-muted-foreground">
+                  {backfillJob.fractionalPointsNormalized} point totals normalized · {backfillJob.remainingFractionalPointRows ?? 0} fractional points remain · {backfillJob.remainingLogsWithMissingStats ?? 0} supported-league logs still have missing stats
+                </p>
+                {backfillJob.providerResults.map((result) => (
+                  <p key={result.sport} className="text-muted-foreground">
+                    {result.sport}: {result.synced} logs refreshed · {result.errors} feed errors
+                    {result.message ? ` — ${result.message}` : ""}
+                  </p>
+                ))}
+                {backfillJob.remainingBySport.map((sport) => (
+                  <p key={`remaining-${sport.sport}`} className="text-muted-foreground">
+                    {sport.sport}: {sport.games} games and {sport.missingValues} missing values remain
+                  </p>
+                ))}
+              </>
+            )}
+            {backfillJob.errors.map((error, index) => (
+              <p key={`${error.sport}-${index}`} className="text-destructive">
+                {error.sport}: {error.message}
               </p>
             ))}
           </div>

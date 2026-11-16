@@ -11,6 +11,7 @@
     "test:odds": "node --test src/lib/archiveQuotes.test.ts src/lib/oddsCapture*.test.ts",
     "test:seasons": "esbuild src/lib/seasons.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/seasons.test.mjs && node --test node_modules/.cache/seasons.test.mjs",
     "test:league-feeds": "esbuild src/lib/leagueFeedParsing.test.ts src/lib/leagueFeedImport.test.ts --bundle --platform=node --format=cjs --outdir=node_modules/.cache/league-feed-tests --out-extension:.js=.cjs && node --test \"$PWD/node_modules/.cache/league-feed-tests/leagueFeedParsing.test.cjs\" && node --test \"$PWD/node_modules/.cache/league-feed-tests/leagueFeedImport.test.cjs\"",
+    "test:boxscore-backfill": "esbuild src/lib/boxScoreBackfillJobs.test.ts --bundle --platform=node --format=cjs --outfile=node_modules/.cache/boxScoreBackfillJobs.test.cjs && node --test \"$PWD/node_modules/.cache/boxScoreBackfillJobs.test.cjs\"",
     "test:league-feeds:pg": "esbuild src/lib/leagueFeedStore.pg.test.ts --bundle --platform=node --format=cjs --outfile=node_modules/.cache/league-feed-tests/leagueFeedStore.pg.test.cjs && node --test \"$PWD/node_modules/.cache/league-feed-tests/leagueFeedStore.pg.test.cjs\"",
     "test:odds:pg": "ODDS_CAPTURE_PG_TEST=1 node --test src/lib/oddsCaptureScheduler.pg.test.ts"
   },

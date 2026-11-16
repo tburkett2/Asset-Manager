@@ -5,6 +5,7 @@ import { normalizePlayerTeams } from "./lib/migrations";
 import { ensureBoxScoreImportSchema } from "./lib/boxScoreStore";
 import { ensureAdditionalLeagues } from "./lib/additionalLeagues";
 import { ensureLeagueFeedSchema } from "./lib/leagueFeedStore";
+import { startBoxScoreBackfillWorker } from "./lib/boxScoreBackfillJobs";
 
 const rawPort = process.env["PORT"];
 
@@ -29,6 +30,7 @@ ensureBoxScoreImportSchema().then(() => ensureLeagueFeedSchema()).then(ensureAdd
   logger.info({ port }, "Server listening");
   normalizePlayerTeams().catch(() => {});
   startCronJobs();
+  startBoxScoreBackfillWorker();
 })).catch(err => {
   logger.error({ err }, "Database startup setup failed");
   process.exit(1);

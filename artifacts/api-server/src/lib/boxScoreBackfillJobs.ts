@@ -2,14 +2,10 @@ import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import {
   boxScoreBackfillJobsTable,
   db,
-  gamesTable,
   playerGameLogsTable,
   pool,
-  type BoxScoreBackfillError,
   type BoxScoreBackfillJob,
-  type BoxScoreBackfillProviderResult,
   type BoxScoreBackfillSport,
-  type BoxScoreBackfillSportPreview,
   type BoxScoreBackfillTargetMap,
 } from "@workspace/db";
 import {
@@ -22,13 +18,19 @@ import {
 import { getBackfillSnapshot } from "./boxScoreBackfill";
 import { recalcPlayerProps } from "./recalc";
 import { logger } from "./logger";
+import {
+  getPendingGameBatches,
+  mergeProviderResult,
+  SPORT_ORDER,
+  toBoxScoreBackfillJobView,
+  type BoxScoreBackfillJobView,
+} from "./boxScoreBackfillJobUtils";
 
 const WORKER_LOCK_CLASS = 91043;
 const WORKER_LOCK_ID = 1;
 const START_LOCK_ID = 2;
 const GAME_BATCH_SIZE = 10;
 const MESSAGE_LIMIT = 2000;
-const SPORT_ORDER: BoxScoreBackfillSport[] = ["NBA", "WNBA", "NFL", "MLB"];
 const IMPORTERS: Record<BoxScoreBackfillSport, (fromDate?: string, limit?: number, gameIds?: number[]) => Promise<SportImportResult>> = {
   NBA: importNbaBoxScores,
   WNBA: importWnbaBoxScores,
@@ -36,31 +38,12 @@ const IMPORTERS: Record<BoxScoreBackfillSport, (fromDate?: string, limit?: numbe
   MLB: importMlbBoxScores,
 };
 
-export type BoxScoreBackfillJobView = {
-  id: number;
-  status: "queued" | "running" | "completed" | "failed";
-  totalGames: number;
-  processedGames: number;
-  progressPercent: number;
-  currentSport: string | null;
-  initialFractionalPointRows: number;
-  initialLogsWithMissingStats: number;
-  initialMissingValues: number;
-  initialBySport: BoxScoreBackfillSportPreview[];
-  fractionalPointsNormalized: number;
-  providerResults: BoxScoreBackfillProviderResult[];
-  errors: BoxScoreBackfillError[];
-  remainingFractionalPointRows: number | null;
-  remainingLogsWithMissingStats: number | null;
-  remainingBySport: BoxScoreBackfillSportPreview[];
-  message: string | null;
-  failureMessage: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-  startedAt: Date | null;
-  completedAt: Date | null;
-  sportProgress: Array<{ sport: BoxScoreBackfillSport; games: number; processedGames: number }>;
-};
+export class NoBoxScoreBackfillWorkError extends Error {
+  constructor() {
+    super("There are no fractional point totals or supported completed games to update.");
+    this.name = "NoBoxScoreBackfillWorkError";
+  }
+}
 
 let localWorker: Promise<void> | null = null;
 let workerTimer: NodeJS.Timeout | null = null;
@@ -71,44 +54,6 @@ function uniqueNumbers(values: number[]): number[] {
 
 function countCompleted(completedGameIds: BoxScoreBackfillTargetMap): number {
   return Object.values(completedGameIds).reduce((total, ids) => total + (ids?.length ?? 0), 0);
-}
-
-function getJobView(job: BoxScoreBackfillJob): BoxScoreBackfillJobView {
-  const targets = job.targetGameIds ?? {};
-  const completed = job.completedGameIds ?? {};
-  const sportProgress = SPORT_ORDER.flatMap((sport) => {
-    const games = targets[sport] ?? [];
-    if (!games.length) return [];
-    const completedIds = new Set(completed[sport] ?? []);
-    return [{ sport, games: games.length, processedGames: games.filter((id) => completedIds.has(id)).length }];
-  });
-  const processedGames = sportProgress.reduce((sum, item) => sum + item.processedGames, 0);
-
-  return {
-    id: job.id,
-    status: job.status,
-    totalGames: job.totalGames,
-    processedGames,
-    progressPercent: job.totalGames ? Math.floor((processedGames / job.totalGames) * 100) : 100,
-    currentSport: job.currentSport,
-    initialFractionalPointRows: job.initialFractionalPointRows,
-    initialLogsWithMissingStats: job.initialLogsWithMissingStats,
-    initialMissingValues: job.initialMissingValues,
-    initialBySport: job.initialBySport ?? [],
-    fractionalPointsNormalized: job.fractionalPointsNormalized,
-    providerResults: job.providerResults ?? [],
-    errors: job.errors ?? [],
-    remainingFractionalPointRows: job.remainingFractionalPointRows,
-    remainingLogsWithMissingStats: job.remainingLogsWithMissingStats,
-    remainingBySport: job.remainingBySport ?? [],
-    message: job.message,
-    failureMessage: job.failureMessage,
-    createdAt: job.createdAt,
-    updatedAt: job.updatedAt,
-    startedAt: job.startedAt,
-    completedAt: job.completedAt,
-    sportProgress,
-  };
 }
 
 async function findActiveJob(): Promise<BoxScoreBackfillJob | undefined> {
@@ -123,7 +68,7 @@ export async function getLatestBoxScoreBackfillJob(): Promise<BoxScoreBackfillJo
   const [job] = await db.select().from(boxScoreBackfillJobsTable)
     .orderBy(desc(boxScoreBackfillJobsTable.id))
     .limit(1);
-  return job ? getJobView(job) : null;
+  return job ? toBoxScoreBackfillJobView(job) : null;
 }
 
 export async function startBoxScoreBackfillJob(): Promise<{ job: BoxScoreBackfillJobView; alreadyRunning: boolean }> {
@@ -133,9 +78,6 @@ export async function startBoxScoreBackfillJob(): Promise<{ job: BoxScoreBackfil
     if (data.gameIds.size) targetGameIds[sport] = [...data.gameIds];
   }
   const totalGames = Object.values(targetGameIds).reduce((total, ids) => total + (ids?.length ?? 0), 0);
-  if (!totalGames && !snapshot.fractionalPointRows) {
-    throw new Error("There are no fractional point totals or supported completed games to update.");
-  }
 
   const started = await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(${WORKER_LOCK_CLASS}, ${START_LOCK_ID})`);
@@ -144,6 +86,7 @@ export async function startBoxScoreBackfillJob(): Promise<{ job: BoxScoreBackfil
       .orderBy(asc(boxScoreBackfillJobsTable.id))
       .limit(1);
     if (active) return { job: active, alreadyRunning: true };
+    if (!totalGames && !snapshot.fractionalPointRows) throw new NoBoxScoreBackfillWorkError();
 
     const [job] = await tx.insert(boxScoreBackfillJobsTable).values({
       status: "queued",
@@ -168,7 +111,7 @@ export async function startBoxScoreBackfillJob(): Promise<{ job: BoxScoreBackfil
   });
 
   wakeBoxScoreBackfillWorker();
-  return { job: getJobView(started.job), alreadyRunning: started.alreadyRunning };
+  return { job: toBoxScoreBackfillJobView(started.job), alreadyRunning: started.alreadyRunning };
 }
 
 export async function retryBoxScoreBackfillJob(id: number): Promise<BoxScoreBackfillJobView | null> {
@@ -193,7 +136,7 @@ export async function retryBoxScoreBackfillJob(id: number): Promise<BoxScoreBack
     return updated;
   });
   if (job) wakeBoxScoreBackfillWorker();
-  return job ? getJobView(job) : null;
+  return job ? toBoxScoreBackfillJobView(job) : null;
 }
 
 async function updateJob(id: number, values: Partial<typeof boxScoreBackfillJobsTable.$inferInsert>): Promise<BoxScoreBackfillJob | undefined> {
@@ -232,24 +175,6 @@ async function normalizePoints(job: BoxScoreBackfillJob): Promise<BoxScoreBackfi
   });
 }
 
-function mergeProviderResult(
-  providerResults: BoxScoreBackfillProviderResult[],
-  result: SportImportResult,
-): BoxScoreBackfillProviderResult[] {
-  const existing = providerResults.find((item) => item.sport === result.sport);
-  const messageParts = [existing?.message, result.message].filter(Boolean) as string[];
-  const message = messageParts.join("\n").slice(0, MESSAGE_LIMIT) || undefined;
-  const next: BoxScoreBackfillProviderResult = {
-    sport: result.sport as BoxScoreBackfillSport,
-    type: "boxscores",
-    synced: (existing?.synced ?? 0) + result.synced,
-    errors: (existing?.errors ?? 0) + result.errors,
-    ...(message ? { message } : {}),
-  };
-  return [...providerResults.filter((item) => item.sport !== result.sport), next]
-    .sort((a, b) => SPORT_ORDER.indexOf(a.sport) - SPORT_ORDER.indexOf(b.sport));
-}
-
 async function processJob(jobId: number): Promise<void> {
   let job = await reloadJob(jobId);
   if (!job) return;
@@ -275,10 +200,8 @@ async function processJob(jobId: number): Promise<void> {
       job = await updateJob(jobId, { currentSport: sport }) ?? job;
 
       let completed = new Set(job.completedGameIds[sport] ?? []);
-      for (let index = 0; index < targetIds.length; index += GAME_BATCH_SIZE) {
-        const pendingBatch = targetIds.slice(index, index + GAME_BATCH_SIZE).filter((id) => !completed.has(id));
-        if (!pendingBatch.length) continue;
-
+      const pendingBatches = getPendingGameBatches(targetIds, [...completed], GAME_BATCH_SIZE);
+      for (const pendingBatch of pendingBatches) {
         const result = await IMPORTERS[sport](undefined, pendingBatch.length, pendingBatch);
         const nextCompletedIds = uniqueNumbers([...completed, ...pendingBatch]);
         const nextCompletedMap: BoxScoreBackfillTargetMap = {

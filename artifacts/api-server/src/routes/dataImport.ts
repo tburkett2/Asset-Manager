@@ -8,13 +8,22 @@ import {
 } from "../lib/dataImport";
 import {
   AdminApplyBoxScoreFormatBackfillResponse,
+  AdminGetLatestBoxScoreFormatBackfillJobResponse,
   AdminImportLiveScheduleBody,
   AdminImportLiveBoxScoresBody,
   AdminPreviewBoxScoreFormatBackfillResponse,
+  AdminRetryBoxScoreFormatBackfillJobParams,
+  AdminRetryBoxScoreFormatBackfillJobResponse,
 } from "@workspace/api-zod";
 import { importLeagueFeed } from "../lib/leagueFeedImport";
 import { isFeedLeague, importDates } from "../lib/leagueFeedParsing";
-import { applyBoxScoreFormatBackfill, previewBoxScoreFormatBackfill } from "../lib/boxScoreBackfill";
+import { previewBoxScoreFormatBackfill } from "../lib/boxScoreBackfill";
+import {
+  getLatestBoxScoreBackfillJob,
+  NoBoxScoreBackfillWorkError,
+  retryBoxScoreBackfillJob,
+  startBoxScoreBackfillJob,
+} from "../lib/boxScoreBackfillJobs";
 
 const router: IRouter = Router();
 
@@ -24,8 +33,41 @@ router.get("/admin/box-scores/format-backfill/preview", requireAdmin, async (_re
 });
 
 router.post("/admin/box-scores/format-backfill", requireAdmin, async (_req, res): Promise<void> => {
-  const result = await applyBoxScoreFormatBackfill();
-  res.json(AdminApplyBoxScoreFormatBackfillResponse.parse(result));
+  try {
+    const result = await startBoxScoreBackfillJob();
+    res.status(200).json(AdminApplyBoxScoreFormatBackfillResponse.parse(result));
+  } catch (error) {
+    if (error instanceof NoBoxScoreBackfillWorkError) {
+      res.status(409).json({ error: error.message });
+      return;
+    }
+    throw error;
+  }
+});
+
+router.get("/admin/box-scores/format-backfill/jobs/latest", requireAdmin, async (_req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store");
+  const result = { job: await getLatestBoxScoreBackfillJob() };
+  res.json(AdminGetLatestBoxScoreFormatBackfillJobResponse.parse(result));
+});
+
+router.post("/admin/box-scores/format-backfill/jobs/:jobId/retry", requireAdmin, async (req, res): Promise<void> => {
+  const params = AdminRetryBoxScoreFormatBackfillJobParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid box-score update job ID." });
+    return;
+  }
+  try {
+    const job = await retryBoxScoreBackfillJob(params.data.jobId);
+    if (!job) {
+      res.status(404).json({ error: "Box-score update job not found." });
+      return;
+    }
+    res.status(200).json(AdminRetryBoxScoreFormatBackfillJobResponse.parse(job));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not retry this box-score update.";
+    res.status(409).json({ error: message });
+  }
 });
 
 router.post("/admin/import/players/:sport", requireAdmin, async (req, res): Promise<void> => {
