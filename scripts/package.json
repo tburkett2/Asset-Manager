@@ -11,9 +11,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
+    "@types/node": "catalog:",
     "@workspace/prop-engine": "workspace:*",
     "pg": "^8.20.0",
-    "@types/node": "catalog:",
     "tsx": "catalog:"
   }
 }

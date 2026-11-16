@@ -1,0 +1,203 @@
+{
+  "startedAt": "2026-11-16T02:28:44.361Z",
+  "environment": "development",
+  "applied": true,
+  "leagues": [
+    {
+      "sport": "NBA",
+      "teamsChecked": 30,
+      "matched": 212,
+      "changed": 171,
+      "unmatched": 311,
+      "conflicts": [
+        {
+          "team": "Detroit Pistons",
+          "player": "Taurean Prince",
+          "reason": "Multiple saved players match \"Taurean Prince\" in NBA. Review them in Player Dedup before syncing. No changes were made."
+        },
+        {
+          "team": "Miami Heat",
+          "player": "Tim Hardaway Jr.",
+          "reason": "Multiple saved players match \"Tim Hardaway Jr.\" in NBA. Review them in Player Dedup before syncing. No changes were made."
+        },
+        {
+          "team": "Utah Jazz",
+          "player": "Josh Green",
+          "reason": "Multiple saved players match \"Josh Green\" in NBA. Review them in Player Dedup before syncing. No changes were made."
+        }
+      ],
+      "failures": []
+    },
+    {
+      "sport": "WNBA",
+      "teamsChecked": 15,
+      "matched": 203,
+      "changed": 23,
+      "unmatched": 25,
+      "conflicts": [
+        {
+          "team": "Connecticut Sun",
+          "player": "Leila Lacan",
+          "reason": "Multiple saved players match \"Leila Lacan\" in WNBA. Review them in Player Dedup before syncing. No changes were made."
+        },
+        {
+          "team": "New York Liberty",
+          "player": "Marine Johannes",
+          "reason": "Multiple saved players match \"Marine Johannes\" in WNBA. Review them in Player Dedup before syncing. No changes were made."
+        },
+        {
+          "team": "Toronto Tempo",
+          "player": "Temi Fágbénlé",
+          "reason": "Multiple saved players match \"Temi Fágbénlé\" in WNBA. Review them in Player Dedup before syncing. No changes were made."
+        }
+      ],
+      "failures": []
+    },
+    {
+      "sport": "NFL",
+      "teamsChecked": 32,
+      "matched": 2549,
+      "changed": 468,
+      "unmatched": 137,
+      "conflicts": [
+        {
+          "team": "Pittsburgh Steelers",
+          "player": "Brandon Johnson",
+          "reason": "Repeated identity in provider feed"
+        },
+        {
+          "team": "Los Angeles Rams",
+          "player": "Byron Young",
+          "reason": "Repeated identity in provider feed"
+        },
+        {
+          "team": "Carolina Panthers",
+          "player": "DeVonta Smith",
+          "reason": "Repeated identity in provider feed"
+        },
+        {
+          "team": "New Orleans Saints",
+          "player": "Kyle Murphy",
+          "reason": "Repeated identity in provider feed"
+        },
+        {
+          "team": "Tennessee Titans",
+          "player": "Jaylon Jones",
+          "reason": "Repeated identity in provider feed"
+        },
+        {
+          "team": "Tennessee Titans",
+          "player": "Marcus Harris",
+          "reason": "Repeated identity in provider feed"
+        },
+        {
+          "team": "Green Bay Packers",
+          "player": "Cam Miller",
+          "reason": "Multiple saved players match \"Cam Miller\" in NFL. Review them in Player Dedup before syncing. No changes were made."
+        },
+        {
+          "team": "New York Giants",
+          "player": "Kyle Murphy",
+          "reason": "Repeated identity in provider feed"
+        },
+        {
+          "team": "Philadelphia Eagles",
+          "player": "DeVonta Smith",
+          "reason": "Repeated identity in provider feed"
+        },
+        {
+          "team": "Philadelphia Eagles",
+          "player": "Michael Carter II",
+          "reason": "Multiple saved players match \"Michael Carter II\" in NFL. Review them in Player Dedup before syncing. No changes were made."
+        },
+        {
+          "team": "Philadelphia Eagles",
+          "player": "Byron Young",
+          "reason": "Repeated identity in provider feed"
+        },
+        {
+          "team": "Cleveland Browns",
+          "player": "Justin Jefferson",
+          "reason": "Repeated identity in provider feed"
+        },
+        {
+          "team": "Chicago Bears",
+          "player": "Christian Jones",
+          "reason": "Multiple saved players match \"Christian Jones\" in NFL. Review them in Player Dedup before syncing. No changes were made."
+        },
+        {
+          "team": "Minnesota Vikings",
+          "player": "Byron Murphy Jr.",
+          "reason": "Multiple saved players match \"Byron Murphy Jr.\" in NFL. Review them in Player Dedup before syncing. No changes were made."
+        },
+        {
+          "team": "Minnesota Vikings",
+          "player": "Justin Jefferson",
+          "reason": "Repeated identity in provider feed"
+        },
+        {
+          "team": "Seattle Seahawks",
+          "player": "Byron Murphy II",
+          "reason": "Multiple saved players match \"Byron Murphy II\" in NFL. Review them in Player Dedup before syncing. No changes were made."
+        },
+        {
+          "team": "Kansas City Chiefs",
+          "player": "Marcus Harris",
+          "reason": "Repeated identity in provider feed"
+        },
+        {
+          "team": "Tampa Bay Buccaneers",
+          "player": "Brandon Johnson",
+          "reason": "Repeated identity in provider feed"
+        },
+        {
+          "team": "Jacksonville Jaguars",
+          "player": "Jaylon Jones",
+          "reason": "Repeated identity in provider feed"
+        },
+        {
+          "team": "Washington Commanders",
+          "player": "Chris Paul",
+          "reason": "Multiple saved players match \"Chris Paul\" in NFL. Review them in Player Dedup before syncing. No changes were made."
+        },
+        {
+          "team": "Washington Commanders",
+          "player": "Devin Neal",
+          "reason": "Multiple saved players match \"Devin Neal\" in NFL. Review them in Player Dedup before syncing. No changes were made."
+        }
+      ],
+      "failures": []
+    },
+    {
+      "sport": "MLB",
+      "teamsChecked": 30,
+      "matched": 585,
+      "changed": 88,
+      "unmatched": 512,
+      "conflicts": [
+        {
+          "team": "Athletics",
+          "player": "Max Muncy",
+          "reason": "Repeated identity in provider feed"
+        },
+        {
+          "team": "St. Louis Cardinals",
+          "player": "José Fermín",
+          "reason": "Repeated identity in provider feed"
+        },
+        {
+          "team": "Los Angeles Angels",
+          "player": "José Fermin",
+          "reason": "Repeated identity in provider feed"
+        },
+        {
+          "team": "Los Angeles Dodgers",
+          "player": "Max Muncy",
+          "reason": "Repeated identity in provider feed"
+        }
+      ],
+      "failures": []
+    }
+  ],
+  "finishedAt": "2026-11-16T02:29:04.918Z"
+}
