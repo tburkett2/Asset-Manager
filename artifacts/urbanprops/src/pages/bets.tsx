@@ -1,3 +1,4 @@
+import { LEAGUE_CODES, leagueLabel } from "@/lib/leagues";
 import { useState } from "react";
 import { useListBets, useCreateBet, useUpdateBet, useDeleteBet, useGetBetSummary, useCreateShareToken } from "@workspace/api-client-react";
 import { useMyRole } from "@/hooks/useMyRole";
@@ -13,7 +14,7 @@ import {
   Trophy, Target, Share2, CheckCircle, XCircle, MinusCircle, Clock
 } from "lucide-react";
 
-const SPORTS = ["NBA", "WNBA", "NFL", "MLB"];
+const SPORTS = LEAGUE_CODES;
 const BET_TYPES = ["moneyline", "spread", "over", "under", "prop"];
 const RESULTS = ["pending", "win", "loss", "push"];
 
@@ -181,7 +182,7 @@ export default function BetTracker() {
                     <label className="text-xs text-muted-foreground mb-1 block">Sport *</label>
                     <Select value={form.sport} onValueChange={(v) => setForm({ ...form, sport: v })}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>{SPORTS.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                      <SelectContent>{SPORTS.map((s) => <SelectItem key={s} value={s}>{leagueLabel(s)}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
                   <div>
@@ -271,7 +272,7 @@ export default function BetTracker() {
           <SelectTrigger className="w-36"><SelectValue placeholder="All Sports" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Sports</SelectItem>
-            {SPORTS.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+            {SPORTS.map((s) => <SelectItem key={s} value={s}>{leagueLabel(s)}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={resultFilter} onValueChange={setResultFilter}>

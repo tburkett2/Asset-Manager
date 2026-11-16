@@ -1,3 +1,4 @@
+import { LEAGUES } from "@/lib/leagues";
 import { useState } from "react";
 import { trackEvent } from "@/lib/analytics";
 import { useListPlayers, useListPlayerTeams } from "@workspace/api-client-react";
@@ -98,7 +99,7 @@ export default function Players() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight text-white mb-2">Players</h1>
-        <p className="text-muted-foreground">Browse and filter players across all four leagues.</p>
+        <p className="text-muted-foreground">Browse and filter players across all leagues.</p>
       </div>
 
       {/* Filters */}
@@ -118,10 +119,7 @@ export default function Players() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">All Sports</SelectItem>
-            <SelectItem value="NBA">NBA</SelectItem>
-            <SelectItem value="WNBA">WNBA</SelectItem>
-            <SelectItem value="NFL">NFL</SelectItem>
-            <SelectItem value="MLB">MLB</SelectItem>
+            {LEAGUES.map(l => <SelectItem key={l.code} value={l.code}>{l.label}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select

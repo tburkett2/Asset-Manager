@@ -1,3 +1,4 @@
+import { LEAGUES } from "@/lib/leagues";
 import { useState } from "react";
 import { useListPropLines } from "@workspace/api-client-react";
 import { Link } from "wouter";
@@ -25,6 +26,12 @@ const SPORT_STAT_TYPES: Record<string, string[]> = {
   WNBA: ["points", "rebounds", "assists", "threes"],
   NFL: ["passing_yards", "rushing_yards", "receiving_yards", "receptions"],
   MLB: ["hits", "strikeouts", "home_runs", "rbi"],
+  NCAAM: ["points", "rebounds", "assists", "threes", "steals", "blocks", "turnovers"],
+  NCAAW: ["points", "rebounds", "assists", "threes", "steals", "blocks", "turnovers"],
+  NCAABB: ["hits", "strikeouts", "home_runs", "rbi"],
+  NCAASB: ["hits", "strikeouts", "home_runs", "rbi"],
+  ATP: [],
+  WTA: [],
 };
 
 function ProbBar({ over, under }: { over: number; under: number }) {
@@ -74,10 +81,7 @@ export default function Props() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">All Sports</SelectItem>
-            <SelectItem value="NBA">NBA</SelectItem>
-            <SelectItem value="WNBA">WNBA</SelectItem>
-            <SelectItem value="NFL">NFL</SelectItem>
-            <SelectItem value="MLB">MLB</SelectItem>
+            {LEAGUES.map(l => <SelectItem key={l.code} value={l.code}>{l.label}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={statType} onValueChange={setStatType}>

@@ -1,3 +1,4 @@
+import { LEAGUE_CODES, leagueLabel, isBasketballLeague, isBaseballLeague, isTennisLeague } from "@/lib/leagues";
 import { trackEvent } from "@/lib/analytics";
 import { scheduleDateRange } from "@/lib/schedule-dates";
 import { useState, useEffect } from "react";
@@ -44,7 +45,7 @@ import {
 import { cn } from "@/lib/utils";
 import { WeekCalendar } from "@/components/schedule/week-calendar";
 
-const SPORTS = ["All", "NBA", "NFL", "MLB", "WNBA"] as const;
+const SPORTS = ["All", ...LEAGUE_CODES] as const;
 type Sport = typeof SPORTS[number];
 type StatusFilter = "All" | "Upcoming" | "Completed";
 
@@ -93,10 +94,10 @@ const MLB_FIELDS: StatField[] = [
 ];
 
 function getSportFields(sport: string): StatField[] {
-  if (sport === "NBA" || sport === "WNBA") return BASKETBALL_FIELDS;
+  if (isBasketballLeague(sport)) return BASKETBALL_FIELDS;
   if (sport === "NFL") return NFL_FIELDS;
-  if (sport === "MLB") return MLB_FIELDS;
-  return BASKETBALL_FIELDS;
+  if (isBaseballLeague(sport)) return MLB_FIELDS;
+  return [];
 }
 
 function StatusBadge({ status, isCompleted }: { status: string | null; isCompleted: boolean }) {
@@ -116,10 +117,10 @@ function BoxScoreTable({ gameId, sport }: { gameId: number; sport: string }) {
 
   if (!data) return <div className="p-4 text-muted-foreground text-sm">No box score data available.</div>;
 
-  const isBasketball = sport === "NBA" || sport === "WNBA";
+  const isBasketball = isBasketballLeague(sport);
   const isNFL = sport === "NFL";
 
-  const cols = isBasketball
+  const cols = isTennisLeague(sport) ? [] : isBasketball
     ? [
         { key: "points", label: "PTS" },
         { key: "rebounds", label: "REB" },
@@ -562,7 +563,7 @@ function GameCard({ game }: {
 
         {/* Action buttons */}
         <div className="mt-3 flex items-center gap-3">
-          {game.isCompleted && (
+          {game.isCompleted && !isTennisLeague(game.sport) && (
             <button
               onClick={() => setExpanded(!expanded)}
               className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors"
@@ -574,10 +575,11 @@ function GameCard({ game }: {
           )}
           <button
             onClick={() => setModalOpen(true)}
+            disabled={isTennisLeague(game.sport)}
             className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors"
           >
             <ClipboardEdit className="w-3 h-3" />
-            Add / Edit Player Stats
+            {isTennisLeague(game.sport) ? "Detailed tennis stats not yet supported" : "Add / Edit Player Stats"}
           </button>
         </div>
       </div>
@@ -673,7 +675,7 @@ export default function Schedule() {
                 : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
             }`}
           >
-            {s}
+            {leagueLabel(s)}
           </button>
         ))}
       </div>

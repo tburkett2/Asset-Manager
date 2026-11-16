@@ -1,3 +1,4 @@
+import { isBasketballLeague, isTennisLeague } from "@/lib/leagues";
 import { useRoute } from "wouter";
 import { trackEvent } from "@/lib/analytics";
 import {
@@ -121,7 +122,8 @@ function GameLogsTable({ playerId, sport }: { playerId: number; sport: string })
   if (isLoading) return <Skeleton className="h-48 w-full" />;
   if (!logs || logs.length === 0) return <p className="text-muted-foreground text-sm py-4">No game logs found.</p>;
 
-  const isBasketball = sport === "NBA" || sport === "WNBA";
+  const isBasketball = isBasketballLeague(sport);
+  if (isTennisLeague(sport)) return <p className="text-sm text-muted-foreground p-4">Tennis match results are available on Schedule. Detailed tennis statistics are not connected yet.</p>;
   const isFootball = sport === "NFL";
 
   return (

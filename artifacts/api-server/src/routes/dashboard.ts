@@ -14,7 +14,7 @@ router.get("/dashboard/summary", async (_req, res): Promise<void> => {
     .from(propLinesTable)
     .where(eq(propLinesTable.confidence, "HIGH"));
 
-  const sports = ["NBA", "NFL", "MLB", "WNBA"];
+  const sports = ["NBA", "NFL", "MLB", "WNBA", "NCAAM", "NCAAW", "ATP", "WTA", "NCAASB", "NCAABB"];
   const sportBreakdown = await Promise.all(
     sports.map(async (sport) => {
       const [pc] = await db

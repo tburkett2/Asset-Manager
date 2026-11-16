@@ -1,3 +1,4 @@
+import { LEAGUES } from "@/lib/leagues";
 import { trackEvent } from "@/lib/analytics";
 import { CaptureHealth } from "@/components/capture-health";
 import React, { useState, useEffect } from "react";
@@ -300,7 +301,7 @@ function PlayersTab() {
           <Select value={form.sport} onValueChange={(v) => setForm({ ...form, sport: v })}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
-              {["NBA", "WNBA", "NFL", "MLB"].map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+              {LEAGUES.map(l => <SelectItem key={l.code} value={l.code}>{l.label}</SelectItem>)}
             </SelectContent>
           </Select>
           <Input placeholder="Position" value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} />
@@ -324,7 +325,7 @@ function PlayersTab() {
           <SelectTrigger className="w-24 h-8 text-sm"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">All</SelectItem>
-            {["NBA", "WNBA", "NFL", "MLB"].map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+            {LEAGUES.map(l => <SelectItem key={l.code} value={l.code}>{l.label}</SelectItem>)}
           </SelectContent>
         </Select>
         <span className="text-xs text-muted-foreground whitespace-nowrap">{filtered.length} players</span>
@@ -450,7 +451,7 @@ function LeaguesTab() {
           <Input placeholder="Display Name" value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} />
           <Select value={form.sport} onValueChange={(v) => setForm({ ...form, sport: v })}>
             <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>{["NBA", "WNBA", "NFL", "MLB"].map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+            <SelectContent>{LEAGUES.map(l => <SelectItem key={l.code} value={l.code}>{l.label}</SelectItem>)}</SelectContent>
           </Select>
         </div>
         <Button onClick={handleCreate} disabled={isPending} size="sm" className="gap-2"><Plus className="w-4 h-4" />{isPending ? "Creating..." : "Add League"}</Button>
@@ -510,7 +511,7 @@ function TeamsTab() {
           <Input placeholder="Abbrev. (e.g. LAL)" value={form.abbreviation} onChange={(e) => setForm({ ...form, abbreviation: e.target.value })} />
           <Select value={form.sport} onValueChange={(v) => setForm({ ...form, sport: v })}>
             <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>{["NBA", "WNBA", "NFL", "MLB"].map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+            <SelectContent>{LEAGUES.map(l => <SelectItem key={l.code} value={l.code}>{l.label}</SelectItem>)}</SelectContent>
           </Select>
           <Select value={form.leagueId} onValueChange={(v) => setForm({ ...form, leagueId: v })}>
             <SelectTrigger><SelectValue placeholder="League (opt)" /></SelectTrigger>

@@ -16,3 +16,4 @@
 - [TheSportsDB free tier 5-event limit](sportsdb-free-tier.md) — TheSportsDB API key "3" hard-limits to 5 events per season query. Only usable for token schedule data; prefer MLB statsapi or ESPN WNBA scoreboard for full schedules.
 - [Odds capture quota policy](odds-capture-budget.md) — reserve budget for late props; shared persistent reservations protect quota through retries and restarts.
 - [PostgreSQL test isolation](postgres-test-isolation.md) — URL options override Pool options; verify each test session's schema before unqualified queries.
+- [Additional leagues](league-expansion.md) — college basketball, baseball, softball and ATP/WTA are requested; keep league availability separate from verified feed support.

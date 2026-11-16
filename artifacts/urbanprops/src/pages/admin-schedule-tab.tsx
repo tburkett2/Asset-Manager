@@ -1,3 +1,4 @@
+import { LEAGUE_CODES, leagueLabel } from "@/lib/leagues";
 import { useState } from "react";
 import { GameSeasonFields } from "@/components/game-season-fields";
 import type { GamePhase } from "@workspace/api-client-react";
@@ -21,7 +22,7 @@ import {
   Pencil, Trash2, CalendarDays, RefreshCw, CheckCircle2, X, Loader2, ClipboardList, Plus,
 } from "lucide-react";
 
-const SPORTS = ["NBA", "NFL", "MLB", "WNBA"] as const;
+const SPORTS = LEAGUE_CODES;
 
 const TEAMS_BY_SPORT: Record<string, string[]> = {
   NBA: [
@@ -66,6 +67,12 @@ function TeamSelect({
   sport, value, onChange, label,
 }: { sport: string; value: string; onChange: (v: string) => void; label: string }) {
   const teams = TEAMS_BY_SPORT[sport.toUpperCase()] ?? [];
+  if (!teams.length) return (
+    <div className="space-y-1">
+      <label className="text-xs text-muted-foreground">{label}</label>
+      <Input value={value} onChange={e => onChange(e.target.value)} placeholder="Full team or competitor name" className="h-8 text-sm" />
+    </div>
+  );
   const options = teams.includes(value) ? teams : [value, ...teams].filter(Boolean);
 
   return (
@@ -567,7 +574,7 @@ function AddGameModal({ onClose }: { onClose: () => void }) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {SPORTS.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+              {SPORTS.map(s => <SelectItem key={s} value={s}>{leagueLabel(s)}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
@@ -667,7 +674,7 @@ export function ScheduleTab() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {SPORTS.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+              {SPORTS.map(s => <SelectItem key={s} value={s}>{leagueLabel(s)}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>

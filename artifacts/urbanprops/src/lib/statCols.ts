@@ -1,10 +1,11 @@
+import { isBasketballLeague, isBaseballLeague, isTennisLeague } from "./leagues";
 import type { AdminGameLog } from "@workspace/api-client-react";
 
 export type StatCol = { key: keyof AdminGameLog; label: string };
 
 export function statCols(sport: string): StatCol[] {
   const s = sport.toUpperCase();
-  if (s === "NBA" || s === "WNBA") {
+  if (isBasketballLeague(s)) {
     return [
       { key: "minutesPlayed",     label: "MIN"  },
       { key: "points",            label: "PTS"  },
@@ -36,7 +37,7 @@ export function statCols(sport: string): StatCol[] {
       { key: "interceptions",     label: "INT"      },
     ];
   }
-  if (s === "MLB") {
+  if (isBaseballLeague(s)) {
     return [
       { key: "atBats",              label: "AB"   },
       { key: "hits",                label: "H"    },
@@ -45,6 +46,7 @@ export function statCols(sport: string): StatCol[] {
       { key: "strikeoutsAsPitcher", label: "K(P)" },
     ];
   }
+  if (isTennisLeague(s)) return [];
   return [{ key: "points", label: "PTS" }];
 }
 
