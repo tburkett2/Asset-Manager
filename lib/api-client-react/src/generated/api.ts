@@ -20,6 +20,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdminFindGameDuplicatesParams,
   AdminGameLog,
   AdminListGamesParams,
   AdminListTeamsParams,
@@ -59,6 +60,7 @@ import type {
   EspnRosterPreviewInput,
   Game,
   GameCreateInput,
+  GameDuplicateCandidate,
   GameEditInput,
   GameLogEditInput,
   GetHotPlayersParams,
@@ -4664,6 +4666,90 @@ export const useAdminCreateGame = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getAdminCreateGameMutationOptions(options));
     }
+
+export const getAdminFindGameDuplicatesUrl = (params: AdminFindGameDuplicatesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/games/duplicates?${stringifiedParams}` : `/api/admin/games/duplicates`
+}
+
+/**
+ * @summary Find possible duplicate games within two days (admin)
+ */
+export const adminFindGameDuplicates = async (params: AdminFindGameDuplicatesParams, options?: RequestInit): Promise<GameDuplicateCandidate[]> => {
+
+  return customFetch<GameDuplicateCandidate[]>(getAdminFindGameDuplicatesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminFindGameDuplicatesQueryKey = (params?: AdminFindGameDuplicatesParams,) => {
+    return [
+    `/api/admin/games/duplicates`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getAdminFindGameDuplicatesQueryOptions = <TData = Awaited<ReturnType<typeof adminFindGameDuplicates>>, TError = ErrorType<unknown>>(params: AdminFindGameDuplicatesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminFindGameDuplicates>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminFindGameDuplicatesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminFindGameDuplicates>>> = ({ signal }) => adminFindGameDuplicates(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminFindGameDuplicates>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type AdminFindGameDuplicatesQueryResult = NonNullable<Awaited<ReturnType<typeof adminFindGameDuplicates>>>
+export type AdminFindGameDuplicatesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Find possible duplicate games within two days (admin)
+ */
+
+export function useAdminFindGameDuplicates<TData = Awaited<ReturnType<typeof adminFindGameDuplicates>>, TError = ErrorType<unknown>>(
+ params: AdminFindGameDuplicatesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminFindGameDuplicates>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getAdminFindGameDuplicatesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getAdminUpdateGameUrl = (gameId: number,) => {
 

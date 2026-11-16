@@ -5,11 +5,12 @@ import type { GamePhase } from "@workspace/api-client-react";
 import { trackEvent } from "@/lib/analytics";
 import {
   useAdminListGames, useAdminUpdateGame, useAdminDeleteGame,
+  useAdminFindGameDuplicates,
   useAdminGetGameLogs, useAdminUpdateGameLog, useAdminDeleteGameLog,
   useAdminCreateGame,
   getAdminListGamesQueryKey, getAdminGetGameLogsQueryKey,
   useGetGameEligiblePlayers, useUpsertGamePlayerLog,
-  type Game, type AdminGameLog,
+  type Game, type AdminGameLog, type GameDuplicateCandidate,
 } from "@workspace/api-client-react";
 import { statCols, num, type StatCol } from "@/lib/statCols";
 import { useToast } from "@/hooks/use-toast";
@@ -19,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import {
-  Pencil, Trash2, CalendarDays, RefreshCw, CheckCircle2, X, Loader2, ClipboardList, Plus,
+  Pencil, Trash2, CalendarDays, RefreshCw, CheckCircle2, X, Loader2, ClipboardList, Plus, Search, AlertTriangle,
 } from "lucide-react";
 
 const SPORTS = LEAGUE_CODES;
@@ -634,24 +635,34 @@ export function ScheduleTab() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo,   setDateTo]   = useState("");
   const [loaded,   setLoaded]   = useState(false);
+  const [scanDuplicates, setScanDuplicates] = useState(false);
 
   const { data: games, isLoading, refetch } = useAdminListGames(
     loaded ? { sport, team: team.trim() || undefined, dateFrom: dateFrom || undefined, dateTo: dateTo || undefined, limit: dateFrom || dateTo || team ? 2000 : 200 } : undefined,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     { query: { enabled: loaded } as any }
   );
+  const {
+    data: duplicateCandidates = [],
+    isLoading: scanningDuplicates,
+    refetch: refetchDuplicates,
+  } = useAdminFindGameDuplicates(
+    { sport },
+    { query: { enabled: scanDuplicates } as any }
+  );
 
   const delGame  = useAdminDeleteGame();
   const [addingGame,    setAddingGame]    = useState(false);
   const [editGame,      setEditGame]      = useState<Game | null>(null);
   const [boxscoreGame,  setBoxscoreGame]  = useState<Game | null>(null);
+  const duplicateReview = duplicateCandidates as GameDuplicateCandidate[];
 
   const handleDelete = async (game: Game) => {
     if (!confirm(`Delete game: ${game.homeTeam} vs ${game.awayTeam} (${game.date}) and all its logs?`)) return;
     try {
       await delGame.mutateAsync({ gameId: game.id });
       toast({ title: "Game deleted" });
-      await qc.invalidateQueries({ queryKey: getAdminListGamesQueryKey() });
+      await qc.invalidateQueries();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to delete game";
       toast({ title: "Error", description: msg, variant: "destructive" });
@@ -694,11 +705,83 @@ export function ScheduleTab() {
           {isLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <RefreshCw className="w-4 h-4 mr-2" />}
           Load Games
         </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-8 gap-1.5"
+          disabled={scanningDuplicates}
+          onClick={() => {
+            if (scanDuplicates) void refetchDuplicates();
+            else setScanDuplicates(true);
+          }}
+        >
+          {scanningDuplicates ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+          Find Possible Duplicates
+        </Button>
         <Button size="sm" variant="outline" onClick={() => setAddingGame(true)} className="h-8 gap-1.5 ml-auto">
           <Plus className="w-4 h-4" />
           New Game
         </Button>
       </div>
+
+      {scanDuplicates && (
+        <section className="space-y-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-4">
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+            <div className="min-w-0 flex-1">
+              <h3 className="text-sm font-semibold text-foreground">Possible duplicate games</h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Matches between the same teams within two days are listed for review. These are suggestions only—same-day games may be doubleheaders. Deleting a game also deletes its player game logs.
+              </p>
+            </div>
+            <Button variant="ghost" size="sm" className="h-7" onClick={() => setScanDuplicates(false)}>Hide</Button>
+          </div>
+
+          {scanningDuplicates ? (
+            <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
+          ) : duplicateReview.length === 0 ? (
+            <p className="rounded-md border border-border/50 px-3 py-4 text-center text-sm text-muted-foreground">
+              No possible duplicates found for {leagueLabel(sport)}.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-amber-300">{duplicateReview.length} possible matchup pair{duplicateReview.length === 1 ? "" : "s"} found</p>
+              {duplicateReview.map(({ firstGame, secondGame, daysApart }) => (
+                <div key={`${firstGame.id}-${secondGame.id}`} className="rounded-md border border-border/60 bg-background/50 p-3">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-sm font-medium text-foreground">{firstGame.homeTeam} vs {firstGame.awayTeam}</div>
+                    <Badge variant="outline" className="text-[10px] text-amber-300">
+                      {daysApart === 0 ? "Same day · possible doubleheader" : `${daysApart} day${daysApart === 1 ? "" : "s"} apart`}
+                    </Badge>
+                  </div>
+                  <div className="grid gap-2 md:grid-cols-2">
+                    {[firstGame, secondGame].map(game => (
+                      <div key={game.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-border/40 px-2.5 py-2">
+                        <div className="text-xs">
+                          <div className="font-medium text-foreground">{game.date} · {game.homeTeam} vs {game.awayTeam}</div>
+                          <div className="mt-0.5 text-muted-foreground">
+                            Game #{game.id}
+                            {game.homeScore != null && ` · ${game.homeScore}–${game.awayScore}`}
+                            {game.venue && ` · ${game.venue}`}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 gap-1">
+                          <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" onClick={() => setEditGame(game)}>
+                            <Pencil className="h-3 w-3" /> Correct date
+                          </Button>
+                          <Button size="sm" variant="destructive" className="h-7 gap-1 px-2 text-xs" onClick={() => handleDelete(game)} disabled={delGame.isPending}>
+                            <Trash2 className="h-3 w-3" /> Delete
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Table */}
       {!loaded ? (

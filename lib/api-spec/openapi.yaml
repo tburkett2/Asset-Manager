@@ -1221,6 +1221,26 @@ paths:
               schema:
                 $ref: "#/components/schemas/Game"
 
+  /admin/games/duplicates:
+    get:
+      operationId: adminFindGameDuplicates
+      tags: [admin]
+      summary: Find possible duplicate games within two days (admin)
+      parameters:
+        - name: sport
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Possible duplicate game pairs for manual review
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GameDuplicateCandidate"
+
   /admin/games/{gameId}:
     patch:
       operationId: adminUpdateGame
@@ -2045,6 +2065,19 @@ components:
           type: ["string", "null"]
         startTime:
           type: ["string", "null"]
+
+    GameDuplicateCandidate:
+      type: object
+      required: [firstGame, secondGame, daysApart]
+      properties:
+        firstGame:
+          $ref: "#/components/schemas/Game"
+        secondGame:
+          $ref: "#/components/schemas/Game"
+        daysApart:
+          type: integer
+          minimum: 0
+          maximum: 2
 
     PlayerGameLog:
       type: object

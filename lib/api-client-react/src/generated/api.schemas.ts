@@ -203,6 +203,16 @@ export interface Game {
   startTime?: string | null;
 }
 
+export interface GameDuplicateCandidate {
+  firstGame: Game;
+  secondGame: Game;
+  /**
+     * @minimum 0
+     * @maximum 2
+     */
+  daysApart: number;
+}
+
 export interface PlayerGameLog {
   id: number;
   playerId: number;
@@ -1437,6 +1447,10 @@ team?: string;
 dateFrom?: string;
 dateTo?: string;
 limit?: number;
+};
+
+export type AdminFindGameDuplicatesParams = {
+sport: string;
 };
 
 export type ListBetsParams = {

@@ -18,3 +18,4 @@
 - [PostgreSQL test isolation](postgres-test-isolation.md) — URL options override Pool options; verify each test session's schema before unqualified queries.
 - [Additional leagues](league-expansion.md) — college basketball, baseball, softball and ATP/WTA are requested; keep league availability separate from verified feed support.
 - [Roster identity](roster-identity.md) — user needs duplicate-free roster maintenance; update existing players by default and preserve their IDs and history.
+- [Game duplicate review](game-duplicate-review.md) — flag nearby same-team games for manual review; same-day repeats can be doubleheaders, and date corrections must update linked log dates.

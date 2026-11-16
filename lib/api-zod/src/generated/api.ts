@@ -1817,6 +1817,62 @@ export const AdminCreateGameBody = zod.object({
 
 
 /**
+ * @summary Find possible duplicate games within two days (admin)
+ */
+export const AdminFindGameDuplicatesQueryParams = zod.object({
+  "sport": zod.coerce.string()
+})
+
+export const adminFindGameDuplicatesResponseFirstGameSeasonMin = 1900;
+export const adminFindGameDuplicatesResponseFirstGameSeasonMax = 2200;
+export const adminFindGameDuplicatesResponseFirstGameSeasonMultipleOf = 1;
+
+export const adminFindGameDuplicatesResponseSecondGameSeasonMin = 1900;
+export const adminFindGameDuplicatesResponseSecondGameSeasonMax = 2200;
+export const adminFindGameDuplicatesResponseSecondGameSeasonMultipleOf = 1;
+
+export const adminFindGameDuplicatesResponseDaysApartMin = 0;
+export const adminFindGameDuplicatesResponseDaysApartMax = 2;
+
+
+
+export const AdminFindGameDuplicatesResponseItem = zod.object({
+  "firstGame": zod.object({
+  "season": zod.number().min(adminFindGameDuplicatesResponseFirstGameSeasonMin).max(adminFindGameDuplicatesResponseFirstGameSeasonMax).multipleOf(adminFindGameDuplicatesResponseFirstGameSeasonMultipleOf).nullish().describe('Starting year of the league season; null if unverified.'),
+  "phase": zod.enum(['preseason', 'regular', 'postseason', 'exhibition', 'unknown']).optional(),
+  "id": zod.number(),
+  "sport": zod.string(),
+  "date": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "homeScore": zod.number().nullish(),
+  "awayScore": zod.number().nullish(),
+  "isCompleted": zod.boolean().optional(),
+  "status": zod.string().nullish(),
+  "venue": zod.string().nullish(),
+  "startTime": zod.string().nullish()
+}),
+  "secondGame": zod.object({
+  "season": zod.number().min(adminFindGameDuplicatesResponseSecondGameSeasonMin).max(adminFindGameDuplicatesResponseSecondGameSeasonMax).multipleOf(adminFindGameDuplicatesResponseSecondGameSeasonMultipleOf).nullish().describe('Starting year of the league season; null if unverified.'),
+  "phase": zod.enum(['preseason', 'regular', 'postseason', 'exhibition', 'unknown']).optional(),
+  "id": zod.number(),
+  "sport": zod.string(),
+  "date": zod.string(),
+  "homeTeam": zod.string(),
+  "awayTeam": zod.string(),
+  "homeScore": zod.number().nullish(),
+  "awayScore": zod.number().nullish(),
+  "isCompleted": zod.boolean().optional(),
+  "status": zod.string().nullish(),
+  "venue": zod.string().nullish(),
+  "startTime": zod.string().nullish()
+}),
+  "daysApart": zod.number().min(adminFindGameDuplicatesResponseDaysApartMin).max(adminFindGameDuplicatesResponseDaysApartMax)
+})
+export const AdminFindGameDuplicatesResponse = zod.array(AdminFindGameDuplicatesResponseItem)
+
+
+/**
  * @summary Update game scores and status (admin)
  */
 export const AdminUpdateGameParams = zod.object({

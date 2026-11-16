@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.2.0
  */
 
+export * from './adminFindGameDuplicatesParams';
 export * from './adminGameLog';
 export * from './adminListGamesParams';
 export * from './adminListTeamsParams';
@@ -64,6 +65,7 @@ export * from './espnRosterPreviewData';
 export * from './espnRosterPreviewInput';
 export * from './game';
 export * from './gameCreateInput';
+export * from './gameDuplicateCandidate';
 export * from './gameEditInput';
 export * from './gameLogEditInput';
 export * from './gamePhase';

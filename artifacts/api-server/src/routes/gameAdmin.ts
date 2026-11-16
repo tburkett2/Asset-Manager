@@ -3,6 +3,7 @@ import { eq, and, gte, lte, desc, sql, ilike, like, or, type SQL } from "drizzle
 import { db, gamesTable, playerGameLogsTable, playersTable } from "@workspace/db";
 import { requireAdmin } from "../lib/roleAuth";
 import { teamFilter, fullTeamName } from "../lib/teamNames";
+import { findPossibleGameDuplicates } from "../lib/gameDuplicates";
 import {
   AdminUpdateGameBody, AdminUpdateGameLogBody,
   AdminCreateGameBody, AdminImportGameBoxscoreBody,
@@ -129,6 +130,17 @@ router.get("/admin/games", requireAdmin, async (req, res): Promise<void> => {
   res.json(games);
 });
 
+// ─── Find likely duplicate games for manual review ────────────────────────────
+router.get("/admin/games/duplicates", requireAdmin, async (req, res): Promise<void> => {
+  const sport = typeof req.query.sport === "string" ? req.query.sport.trim().toUpperCase() : "";
+  if (!sport) {
+    res.status(400).json({ error: "A sport is required." });
+    return;
+  }
+  const games = await db.select().from(gamesTable).where(eq(gamesTable.sport, sport));
+  res.json(findPossibleGameDuplicates(games));
+});
+
 // ─── Create game ──────────────────────────────────────────────────────────────
 router.post("/admin/games", requireAdmin, async (req, res): Promise<void> => {
   const parsed = AdminCreateGameBody.safeParse(req.body);
@@ -158,12 +170,45 @@ router.patch("/admin/games/:gameId", requireAdmin, async (req, res): Promise<voi
   if (isNaN(gameId)) { res.status(400).json({ error: "Invalid gameId" }); return; }
   const parsed = AdminUpdateGameBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [updated] = await db
-    .update(gamesTable)
-    .set(parsed.data as any)
-    .where(eq(gamesTable.id, gameId))
-    .returning();
+  const [current] = await db.select().from(gamesTable).where(eq(gamesTable.id, gameId));
+  if (!current) { res.status(404).json({ error: "Game not found" }); return; }
+
+  const nextDate = parsed.data.date ?? current.date;
+  const nextHome = parsed.data.homeTeam ?? current.homeTeam;
+  const nextAway = parsed.data.awayTeam ?? current.awayTeam;
+  const [conflict] = await db.select({ id: gamesTable.id }).from(gamesTable).where(and(
+    eq(gamesTable.sport, current.sport),
+    eq(gamesTable.date, nextDate),
+    eq(gamesTable.homeTeam, nextHome),
+    eq(gamesTable.awayTeam, nextAway),
+  ));
+  if (conflict && conflict.id !== gameId) {
+    res.status(409).json({ error: "Another game already has this sport, date, and home/away matchup. Review possible duplicates first." });
+    return;
+  }
+
+  let updated;
+  try {
+    updated = await db.transaction(async (tx) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const [saved] = await tx.update(gamesTable)
+        .set(parsed.data as any)
+        .where(eq(gamesTable.id, gameId))
+        .returning();
+      if (saved && parsed.data.date && parsed.data.date !== current.date) {
+        await tx.update(playerGameLogsTable)
+          .set({ gameDate: parsed.data.date })
+          .where(eq(playerGameLogsTable.gameId, gameId));
+      }
+      return saved;
+    });
+  } catch (error) {
+    if ((error as { code?: string })?.code === "23505") {
+      res.status(409).json({ error: "Another game already has this sport, date, and home/away matchup. Review possible duplicates first." });
+      return;
+    }
+    throw error;
+  }
   if (!updated) { res.status(404).json({ error: "Game not found" }); return; }
   res.json(updated);
 });
