@@ -26,16 +26,16 @@ test("rejects ambiguous saved names, empty rosters and repeated provider names",
   assert.throws(() => planRoster("NBA", "Boston Celtics", [incoming("Sam Jones"), incoming("Sam Jones")], []), /more than once/);
 });
 
-test("updates jersey and inactive status; team aliases do not hide absent players", () => {
+test("updates jersey and inactive status; team aliases identify players moved to Free Agent", () => {
   const plan = planRoster("NBA", "Boston Celtics", [incoming("Sam Jones")], [
     { ...player(1, "Sam Jones"), activeStatus: false, jerseyNumber: "4" },
     { ...player(2, "Absent Player"), team: "BOS" },
   ]);
   assert.equal(plan.entries[0].action, "update_team");
-  assert.deepEqual(plan.toDeactivate.map(p => p.id), [2]);
+  assert.deepEqual(plan.toFreeAgent.map(p => p.id), [2]);
 });
 
-test("repeat sync preserves player IDs, stats and logs; deactivation is opt-in; conflicts roll back", async () => {
+test("roster sync adds newcomers, moves absent players to Free Agent, and preserves history", async () => {
   const rollback = new Error("test rollback");
   const sport = `TEST-ROSTER-${randomUUID()}`;
   try {
@@ -48,17 +48,14 @@ test("repeat sync preserves player IDs, stats and logs; deactivation is opt-in; 
       const [absent] = await tx.insert(playersTable).values({ sport, name: "Absent Fixture", team: "New Team", position: "F" }).returning();
       const [log] = await tx.insert(playerGameLogsTable).values({ playerId: original.id, gameId: -original.id, gameDate: "1900-01-01", opponent: "Fixture", points: 31 }).returning();
       const roster = [incoming("Jose Fixture"), incoming("New Fixture")];
-      const safe = await syncRoster(sport, "New Team", roster, false, tx as any);
-      assert.equal(safe.added, 0);
-      assert.equal(safe.skipped, 1);
-      assert.equal(safe.updated, 1);
-      const first = await syncRoster(sport, "New Team", roster, false, tx as any, false);
+      const first = await syncRoster(sport, "New Team", roster, true, tx as any, false);
       assert.equal(first.added, 1);
-      assert.equal(first.updated, 0);
-      assert.equal(first.deactivated, 0);
-      const second = await syncRoster(sport, "New Team", roster, false, tx as any);
+      assert.equal(first.updated, 1);
+      assert.equal(first.movedToFreeAgent, 1);
+      const second = await syncRoster(sport, "New Team", roster, true, tx as any, false);
       assert.equal(second.added, 0);
       assert.equal(second.updated, 0);
+      assert.equal(second.alreadyCurrent, 2);
       const rows = await tx.select().from(playersTable).where(eq(playersTable.sport, sport));
       assert.equal(rows.length, 3);
       const saved = rows.find(p => p.id === original.id)!;
@@ -69,9 +66,8 @@ test("repeat sync preserves player IDs, stats and logs; deactivation is opt-in; 
       assert.equal(saved.jerseyNumber, "7");
       assert.equal(saved.activeStatus, true);
       assert.equal((await tx.select().from(playerGameLogsTable).where(eq(playerGameLogsTable.id, log.id)))[0].points, 31);
-      assert.equal((await syncRoster(sport, "New Team", roster, true, tx as any)).deactivated, 1);
-      assert.equal((await tx.select().from(playersTable).where(eq(playersTable.id, absent.id)))[0].activeStatus, false);
-      await assert.rejects(syncRoster(sport, "New Team", [incoming("Another Fixture"), ...roster, incoming("New Fixture")], true, tx as any), /more than once/);
+      assert.equal((await tx.select().from(playersTable).where(eq(playersTable.id, absent.id)))[0].team, "Free Agent");
+      await assert.rejects(syncRoster(sport, "New Team", [incoming("Another Fixture"), ...roster, incoming("New Fixture")], true, tx as any, false), /more than once/);
       assert.equal((await tx.select().from(playersTable).where(eq(playersTable.sport, sport))).length, 3);
       throw rollback;
     });

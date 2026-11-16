@@ -1539,8 +1539,8 @@ function EspnRosterTab() {
 
   const [url, setUrl] = useState("");
   const [dbTeamName, setDbTeamName] = useState("");
-  const [confirmDeactivate, setConfirmDeactivate] = useState(false);
-  const [updateExistingOnly, setUpdateExistingOnly] = useState(true);
+  const [moveRemovedToFreeAgent, setMoveRemovedToFreeAgent] = useState(true);
+  const [updateExistingOnly, setUpdateExistingOnly] = useState(false);
   const [preview, setPreview] = useState<EspnRosterPreviewData | null>(null);
   const [filter, setFilter] = useState<"all" | "add" | "update_team" | "none" | "deactivate">("all");
 
@@ -1550,7 +1550,8 @@ function EspnRosterTab() {
   const handlePreview = async () => {
     if (!url.trim()) return;
     setPreview(null);
-    setConfirmDeactivate(false);
+    setMoveRemovedToFreeAgent(true);
+    setUpdateExistingOnly(false);
     try {
       const data = await fetchPreview({ data: { url: url.trim() } }) as EspnRosterPreviewData;
       setPreview(data);
@@ -1562,12 +1563,12 @@ function EspnRosterTab() {
 
   const handleCommit = async () => {
     if (!preview) return;
-    if (confirmDeactivate && !window.confirm("Deactivate saved players absent from the fetched roster? Their stats and history will remain saved. Only continue if this is a complete roster.")) return;
+    if (moveRemovedToFreeAgent && preview.counts.deactivate > 0 && !window.confirm(`Move ${preview.counts.deactivate} players missing from ${preview.teamName}'s roster to Free Agent? Their stats and history will be preserved. Only continue if this is the complete roster.`)) return;
     try {
-      const result = await commit({ data: { url: url.trim(), dbTeamName: dbTeamName || null, confirmDeactivate, updateExistingOnly, previewedUpdates: preview.counts.updateTeam } });
+      const result = await commit({ data: { url: url.trim(), dbTeamName: dbTeamName || null, moveRemovedToFreeAgent, updateExistingOnly, previewedUpdates: preview.counts.updateTeam } });
       toast({
         title: `Roster synced — ${preview.teamName}`,
-        description: `${result.updated} updated · ${result.alreadyCurrent} already current · ${result.skipped} unmatched skipped${result.previewedUpdates !== result.updated + result.alreadyCurrent ? ` · Preview showed ${result.previewedUpdates} updates; roster changed since preview, so check a fresh preview` : ""}`,
+        description: `${result.added} added · ${result.updated} updated · ${result.movedToFreeAgent} moved to Free Agent · ${result.alreadyCurrent} already current${result.previewedUpdates !== result.updated + result.alreadyCurrent ? ` · Preview showed ${result.previewedUpdates} updates; refresh the preview if this differs` : ""}`,
       });
       qc.invalidateQueries();
       setPreview(null);
@@ -1595,7 +1596,7 @@ function EspnRosterTab() {
           </div>
           <div>
             <h3 className="text-base font-semibold text-foreground">Update Team Rosters</h3>
-            <p className="text-xs text-muted-foreground">Update existing players without adding any new records. Matched players keep their IDs, stats, and history; team, position, jersey, and active status are updated. Unmatched names are skipped by default. Ambiguous matches stop the sync for review.</p>
+            <p className="text-xs text-muted-foreground">Add new players, update existing matches in place, and move players no longer on this team to Free Agent. Player IDs, stats, and game history are preserved. Ambiguous matches stop the sync for review.</p>
           </div>
         </div>
 
@@ -1605,7 +1606,7 @@ function EspnRosterTab() {
             <Input
               value={url}
               disabled={previewing || committing}
-              onChange={e => { setUrl(e.target.value); setPreview(null); setDbTeamName(""); setConfirmDeactivate(false); setUpdateExistingOnly(true); }}
+              onChange={e => { setUrl(e.target.value); setPreview(null); setDbTeamName(""); setMoveRemovedToFreeAgent(true); setUpdateExistingOnly(false); }}
               placeholder="https://www.espn.com/nba/team/roster/_/name/lal/los-angeles-lakers"
               className="flex-1 bg-muted/30 border-border/60 text-sm font-mono"
             />
@@ -1643,18 +1644,18 @@ function EspnRosterTab() {
               </button>
               {preview.counts.deactivate > 0 && (
                 <button onClick={() => setFilter("deactivate")} className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${filter === "deactivate" ? "bg-red-500/20 border-red-500/40 text-red-400" : "border-border/50 text-muted-foreground hover:text-foreground"}`}>
-                  <UserMinus className="w-3 h-3" /> Deactivate ({preview.counts.deactivate})
+                  <UserMinus className="w-3 h-3" /> Move to Free Agent ({preview.counts.deactivate})
                 </button>
               )}
             </div>
 
             {/* Options row */}
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={updateExistingOnly} disabled={committing}
-                onChange={e => setUpdateExistingOnly(e.target.checked)} />
-              Update existing players only — never add new players
+              <input type="checkbox" checked={!updateExistingOnly} disabled={committing}
+                onChange={e => setUpdateExistingOnly(!e.target.checked)} />
+              Add players missing from the database
             </label>
-            {!updateExistingOnly && <p className="text-xs text-amber-400">Unmatched names will create new players. Review the Add list for spelling differences before applying.</p>}
+            <p className="text-xs text-amber-400">Review the Add and Move lists before applying; ambiguous player names are blocked rather than guessed.</p>
             <div className="flex items-center gap-4 flex-wrap">
               <div className="flex items-center gap-1.5">
                 <span className="text-xs text-muted-foreground">Store as team name:</span>
@@ -1669,15 +1670,15 @@ function EspnRosterTab() {
               <label className="flex items-center gap-2 cursor-pointer">
                 <button
                   role="switch"
-                  aria-label="Deactivate players absent from roster"
-                  aria-checked={confirmDeactivate}
+                  aria-label="Move players missing from roster to Free Agent"
+                  aria-checked={moveRemovedToFreeAgent}
                   disabled={committing}
-                  onClick={() => setConfirmDeactivate(v => !v)}
-                  className={`w-8 h-4 rounded-full transition-colors flex items-center px-0.5 ${confirmDeactivate ? "bg-red-600/70" : "bg-muted/60"}`}
+                  onClick={() => setMoveRemovedToFreeAgent(v => !v)}
+                  className={`w-8 h-4 rounded-full transition-colors flex items-center px-0.5 ${moveRemovedToFreeAgent ? "bg-primary" : "bg-muted/60"}`}
                 >
-                  <span className={`w-3 h-3 rounded-full bg-white shadow transition-transform ${confirmDeactivate ? "translate-x-4" : "translate-x-0"}`} />
+                  <span className={`w-3 h-3 rounded-full bg-white shadow transition-transform ${moveRemovedToFreeAgent ? "translate-x-4" : "translate-x-0"}`} />
                 </button>
-                <span className="text-xs text-muted-foreground">Deactivate players not on this roster ({preview.counts.deactivate})</span>
+                <span className="text-xs text-muted-foreground">Move players missing from this roster to Free Agent ({preview.counts.deactivate})</span>
               </label>
             </div>
 

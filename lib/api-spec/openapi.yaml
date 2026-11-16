@@ -2951,8 +2951,8 @@ components:
           description: Move players missing from this roster to Free Agent while preserving their records and history.
         updateExistingOnly:
           type: boolean
-          default: true
-          description: Skip unmatched names rather than creating new player records.
+          default: false
+          description: If true, skip unmatched names; if false, add them as new players.
         previewedUpdates:
           type: integer
           minimum: 0

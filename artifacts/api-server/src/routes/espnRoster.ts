@@ -299,7 +299,7 @@ router.post("/admin/espn-roster/preview", requireAdmin, async (req, res): Promis
     };
   });
 
-  const toDeactivate = plan.toDeactivate
+  const toDeactivate = plan.toFreeAgent
     .map(p => ({ id: p.id, name: p.name, team: p.team, position: p.position }));
 
   res.json({

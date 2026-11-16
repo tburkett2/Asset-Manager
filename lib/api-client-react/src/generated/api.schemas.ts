@@ -765,8 +765,14 @@ export interface EspnRosterPreviewData {
 export interface EspnRosterCommitInput {
   url: string;
   dbTeamName?: string | null;
+  /**
+     * Legacy option; removed players are moved to Free Agent, not deactivated.
+     * @deprecated
+     */
   confirmDeactivate?: boolean;
-  /** Skip unmatched names rather than creating new player records. */
+  /** Move players missing from this roster to Free Agent while preserving their records and history. */
+  moveRemovedToFreeAgent?: boolean;
+  /** If true, skip unmatched names; if false, add them as new players. */
   updateExistingOnly?: boolean;
   /**
      * Number of update candidates shown in the preview.
@@ -781,7 +787,7 @@ export interface EspnRosterCommitResult {
   alreadyCurrent: number;
   previewedUpdates: number;
   updated: number;
-  deactivated: number;
+  movedToFreeAgent: number;
   teamName: string;
   sport: string;
 }

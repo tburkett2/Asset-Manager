@@ -1645,7 +1645,8 @@ export const AdminEspnRosterPreviewResponse = zod.object({
 /**
  * @summary Commit ESPN roster sync (admin)
  */
-export const adminEspnRosterCommitBodyUpdateExistingOnlyDefault = true;
+export const adminEspnRosterCommitBodyMoveRemovedToFreeAgentDefault = true;
+export const adminEspnRosterCommitBodyUpdateExistingOnlyDefault = false;
 export const adminEspnRosterCommitBodyPreviewedUpdatesMin = 0;
 
 
@@ -1653,8 +1654,9 @@ export const adminEspnRosterCommitBodyPreviewedUpdatesMin = 0;
 export const AdminEspnRosterCommitBody = zod.object({
   "url": zod.string(),
   "dbTeamName": zod.string().nullish(),
-  "confirmDeactivate": zod.boolean().optional(),
-  "updateExistingOnly": zod.boolean().default(adminEspnRosterCommitBodyUpdateExistingOnlyDefault).describe('Skip unmatched names rather than creating new player records.'),
+  "confirmDeactivate": zod.boolean().optional().describe('Legacy option; removed players are moved to Free Agent, not deactivated.'),
+  "moveRemovedToFreeAgent": zod.boolean().default(adminEspnRosterCommitBodyMoveRemovedToFreeAgentDefault).describe('Move players missing from this roster to Free Agent while preserving their records and history.'),
+  "updateExistingOnly": zod.boolean().default(adminEspnRosterCommitBodyUpdateExistingOnlyDefault).describe('If true, skip unmatched names; if false, add them as new players.'),
   "previewedUpdates": zod.number().min(adminEspnRosterCommitBodyPreviewedUpdatesMin).optional().describe('Number of update candidates shown in the preview.')
 })
 
@@ -1664,7 +1666,7 @@ export const AdminEspnRosterCommitResponse = zod.object({
   "alreadyCurrent": zod.number(),
   "previewedUpdates": zod.number(),
   "updated": zod.number(),
-  "deactivated": zod.number(),
+  "movedToFreeAgent": zod.number(),
   "teamName": zod.string(),
   "sport": zod.string()
 })

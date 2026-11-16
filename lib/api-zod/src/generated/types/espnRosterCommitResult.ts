@@ -12,7 +12,7 @@ export interface EspnRosterCommitResult {
   alreadyCurrent: number;
   previewedUpdates: number;
   updated: number;
-  deactivated: number;
+  movedToFreeAgent: number;
   teamName: string;
   sport: string;
 }
