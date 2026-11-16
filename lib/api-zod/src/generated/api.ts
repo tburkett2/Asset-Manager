@@ -1786,6 +1786,40 @@ export const AdminImportLiveBoxScoresResponse = zod.object({
 
 
 /**
+ * @summary Preview historical box score format updates (admin)
+ */
+export const AdminPreviewBoxScoreFormatBackfillResponse = zod.object({
+  "fractionalPointRows": zod.number(),
+  "logsWithMissingStats": zod.number(),
+  "gamesNeedingRefresh": zod.number(),
+  "bySport": zod.array(zod.object({
+  "sport": zod.string(),
+  "games": zod.number(),
+  "logRows": zod.number(),
+  "missingValues": zod.number()
+}))
+})
+
+
+/**
+ * @summary Normalize historical points and fill missing basketball stats (admin)
+ */
+export const AdminApplyBoxScoreFormatBackfillResponse = zod.object({
+  "fractionalPointsNormalized": zod.number(),
+  "providerResults": zod.array(zod.object({
+  "sport": zod.string(),
+  "type": zod.string(),
+  "synced": zod.number(),
+  "errors": zod.number(),
+  "message": zod.string().nullish()
+})),
+  "remainingFractionalPointRows": zod.number(),
+  "remainingLogsWithMissingStats": zod.number(),
+  "message": zod.string()
+})
+
+
+/**
  * @summary Import all live data — players and schedules for every sport (admin)
  */
 export const AdminImportAllResponse = zod.object({

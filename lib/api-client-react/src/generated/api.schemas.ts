@@ -897,6 +897,28 @@ export interface LiveImportResult {
   message?: string | null;
 }
 
+export interface BoxScoreFormatBackfillSport {
+  sport: string;
+  games: number;
+  logRows: number;
+  missingValues: number;
+}
+
+export interface BoxScoreFormatBackfillPreview {
+  fractionalPointRows: number;
+  logsWithMissingStats: number;
+  gamesNeedingRefresh: number;
+  bySport: BoxScoreFormatBackfillSport[];
+}
+
+export interface BoxScoreFormatBackfillResult {
+  fractionalPointsNormalized: number;
+  providerResults: LiveImportResult[];
+  remainingFractionalPointRows: number;
+  remainingLogsWithMissingStats: number;
+  message: string;
+}
+
 export interface LiveImportAllResult {
   results: LiveImportResult[];
   totalSynced: number;

@@ -1183,6 +1183,32 @@ paths:
               schema:
                 $ref: "#/components/schemas/LiveImportResult"
 
+  /admin/box-scores/format-backfill/preview:
+    get:
+      operationId: adminPreviewBoxScoreFormatBackfill
+      tags: [admin]
+      summary: Preview historical box score format updates (admin)
+      responses:
+        "200":
+          description: Counts of historical rows needing normalization or feed refresh
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoxScoreFormatBackfillPreview"
+
+  /admin/box-scores/format-backfill:
+    post:
+      operationId: adminApplyBoxScoreFormatBackfill
+      tags: [admin]
+      summary: Normalize historical points and fill missing basketball stats (admin)
+      responses:
+        "200":
+          description: Backfill summary and remaining work
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoxScoreFormatBackfillResult"
+
   /admin/import/all:
     post:
       operationId: adminImportAll
@@ -3219,6 +3245,51 @@ components:
         message:
           type: string
           nullable: true
+
+    BoxScoreFormatBackfillSport:
+      type: object
+      required: [sport, games, logRows, missingValues]
+      properties:
+        sport:
+          type: string
+        games:
+          type: integer
+        logRows:
+          type: integer
+        missingValues:
+          type: integer
+
+    BoxScoreFormatBackfillPreview:
+      type: object
+      required: [fractionalPointRows, logsWithMissingStats, gamesNeedingRefresh, bySport]
+      properties:
+        fractionalPointRows:
+          type: integer
+        logsWithMissingStats:
+          type: integer
+        gamesNeedingRefresh:
+          type: integer
+        bySport:
+          type: array
+          items:
+            $ref: "#/components/schemas/BoxScoreFormatBackfillSport"
+
+    BoxScoreFormatBackfillResult:
+      type: object
+      required: [fractionalPointsNormalized, providerResults, remainingFractionalPointRows, remainingLogsWithMissingStats, message]
+      properties:
+        fractionalPointsNormalized:
+          type: integer
+        providerResults:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveImportResult"
+        remainingFractionalPointRows:
+          type: integer
+        remainingLogsWithMissingStats:
+          type: integer
+        message:
+          type: string
 
     LiveImportAllResult:
       type: object

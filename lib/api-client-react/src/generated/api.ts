@@ -32,6 +32,8 @@ import type {
   AutoSelectParlayResult,
   BetRecord,
   BetSummary,
+  BoxScoreFormatBackfillPreview,
+  BoxScoreFormatBackfillResult,
   BoxScoreImportOptions,
   BoxScoreInput,
   BoxScoreResult,
@@ -4515,6 +4517,153 @@ export const useAdminImportLiveBoxScores = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAdminImportLiveBoxScoresMutationOptions(options));
+    }
+
+export const getAdminPreviewBoxScoreFormatBackfillUrl = () => {
+
+
+
+
+  return `/api/admin/box-scores/format-backfill/preview`
+}
+
+/**
+ * @summary Preview historical box score format updates (admin)
+ */
+export const adminPreviewBoxScoreFormatBackfill = async ( options?: RequestInit): Promise<BoxScoreFormatBackfillPreview> => {
+
+  return customFetch<BoxScoreFormatBackfillPreview>(getAdminPreviewBoxScoreFormatBackfillUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminPreviewBoxScoreFormatBackfillQueryKey = () => {
+    return [
+    `/api/admin/box-scores/format-backfill/preview`
+    ] as const;
+    }
+
+
+export const getAdminPreviewBoxScoreFormatBackfillQueryOptions = <TData = Awaited<ReturnType<typeof adminPreviewBoxScoreFormatBackfill>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminPreviewBoxScoreFormatBackfill>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminPreviewBoxScoreFormatBackfillQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminPreviewBoxScoreFormatBackfill>>> = ({ signal }) => adminPreviewBoxScoreFormatBackfill({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminPreviewBoxScoreFormatBackfill>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type AdminPreviewBoxScoreFormatBackfillQueryResult = NonNullable<Awaited<ReturnType<typeof adminPreviewBoxScoreFormatBackfill>>>
+export type AdminPreviewBoxScoreFormatBackfillQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Preview historical box score format updates (admin)
+ */
+
+export function useAdminPreviewBoxScoreFormatBackfill<TData = Awaited<ReturnType<typeof adminPreviewBoxScoreFormatBackfill>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminPreviewBoxScoreFormatBackfill>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getAdminPreviewBoxScoreFormatBackfillQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getAdminApplyBoxScoreFormatBackfillUrl = () => {
+
+
+
+
+  return `/api/admin/box-scores/format-backfill`
+}
+
+/**
+ * @summary Normalize historical points and fill missing basketball stats (admin)
+ */
+export const adminApplyBoxScoreFormatBackfill = async ( options?: RequestInit): Promise<BoxScoreFormatBackfillResult> => {
+
+  return customFetch<BoxScoreFormatBackfillResult>(getAdminApplyBoxScoreFormatBackfillUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getAdminApplyBoxScoreFormatBackfillMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminApplyBoxScoreFormatBackfill>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminApplyBoxScoreFormatBackfill>>, TError,void, TContext> => {
+
+const mutationKey = ['adminApplyBoxScoreFormatBackfill'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminApplyBoxScoreFormatBackfill>>, void> = () => {
+
+
+          return  adminApplyBoxScoreFormatBackfill(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminApplyBoxScoreFormatBackfillMutationResult = NonNullable<Awaited<ReturnType<typeof adminApplyBoxScoreFormatBackfill>>>
+
+    export type AdminApplyBoxScoreFormatBackfillMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Normalize historical points and fill missing basketball stats (admin)
+ */
+export const useAdminApplyBoxScoreFormatBackfill = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminApplyBoxScoreFormatBackfill>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminApplyBoxScoreFormatBackfill>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getAdminApplyBoxScoreFormatBackfillMutationOptions(options));
     }
 
 export const getAdminImportAllUrl = () => {

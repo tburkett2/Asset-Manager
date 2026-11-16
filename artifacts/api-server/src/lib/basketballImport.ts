@@ -1,13 +1,20 @@
 import { db, gamesTable, playersTable } from "@workspace/db";
-import { and, eq, gte, desc } from "drizzle-orm";
+import { and, eq, gte, desc, inArray } from "drizzle-orm";
 import { basketballStats, espnBasketballStats, playerResolver, teamSide, numeric } from "./boxScoreQuality";
 import { saveImportedBoxScores } from "./boxScoreStore";
 import { recalcPlayerProps, autoCreatePropLines } from "./recalc";
 import { fullTeamName } from "./teamNames";
 
-export async function importBasketballBoxScores(sport: "NBA" | "WNBA", fromDate?: string, limit = 10) {
+export async function importBasketballBoxScores(
+  sport: "NBA" | "WNBA",
+  fromDate?: string,
+  limit = 10,
+  gameIds?: number[],
+) {
   const games = await db.select().from(gamesTable).where(and(eq(gamesTable.sport, sport),
-    eq(gamesTable.status, "final"), fromDate ? gte(gamesTable.date, fromDate) : undefined))
+    eq(gamesTable.status, "final"),
+    fromDate ? gte(gamesTable.date, fromDate) : undefined,
+    gameIds?.length ? inArray(gamesTable.id, gameIds) : undefined))
     .orderBy(desc(gamesTable.date)).limit(Math.max(1, Math.min(limit, 1000)));
   const players = await db.select().from(playersTable).where(eq(playersTable.sport, sport));
   const resolve = playerResolver(players, sport);

@@ -6,11 +6,27 @@ import {
   importMlbBoxScores, importNflBoxScores, importNbaBoxScores, importWnbaBoxScores,
   importAll,
 } from "../lib/dataImport";
-import { AdminImportLiveScheduleBody, AdminImportLiveBoxScoresBody } from "@workspace/api-zod";
+import {
+  AdminApplyBoxScoreFormatBackfillResponse,
+  AdminImportLiveScheduleBody,
+  AdminImportLiveBoxScoresBody,
+  AdminPreviewBoxScoreFormatBackfillResponse,
+} from "@workspace/api-zod";
 import { importLeagueFeed } from "../lib/leagueFeedImport";
 import { isFeedLeague, importDates } from "../lib/leagueFeedParsing";
+import { applyBoxScoreFormatBackfill, previewBoxScoreFormatBackfill } from "../lib/boxScoreBackfill";
 
 const router: IRouter = Router();
+
+router.get("/admin/box-scores/format-backfill/preview", requireAdmin, async (_req, res): Promise<void> => {
+  const preview = await previewBoxScoreFormatBackfill();
+  res.json(AdminPreviewBoxScoreFormatBackfillResponse.parse(preview));
+});
+
+router.post("/admin/box-scores/format-backfill", requireAdmin, async (_req, res): Promise<void> => {
+  const result = await applyBoxScoreFormatBackfill();
+  res.json(AdminApplyBoxScoreFormatBackfillResponse.parse(result));
+});
 
 router.post("/admin/import/players/:sport", requireAdmin, async (req, res): Promise<void> => {
   const sport = (req.params["sport"] as string).toUpperCase();

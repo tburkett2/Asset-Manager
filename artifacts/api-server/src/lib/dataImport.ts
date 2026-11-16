@@ -7,8 +7,10 @@ import { saveImportedBoxScores } from "./boxScoreStore";
 import { importBasketballBoxScores } from "./basketballImport";
 import { gameSidesReversed, normalizedGameTeamKey } from "./gameDuplicates";
 
-export const importNbaBoxScores = (fromDate?: string, limit = 10) => importBasketballBoxScores("NBA", fromDate, limit);
-export const importWnbaBoxScores = (fromDate?: string, limit = 10) => importBasketballBoxScores("WNBA", fromDate, limit);
+export const importNbaBoxScores = (fromDate?: string, limit = 10, gameIds?: number[]) =>
+  importBasketballBoxScores("NBA", fromDate, limit, gameIds);
+export const importWnbaBoxScores = (fromDate?: string, limit = 10, gameIds?: number[]) =>
+  importBasketballBoxScores("WNBA", fromDate, limit, gameIds);
 
 export interface SportImportResult {
   sport: string;
@@ -958,7 +960,7 @@ function parseNum(s: string | undefined): number | null {
 
 // ─── MLB Boxscores ────────────────────────────────────────────────────────────
 
-export async function importMlbBoxScores(fromDate?: string, gameLimit = 10): Promise<SportImportResult> {
+export async function importMlbBoxScores(fromDate?: string, gameLimit = 10, gameIds?: number[]): Promise<SportImportResult> {
   let errors = 0;
   try {
     const limit = Math.min(gameLimit, 1000);
@@ -967,6 +969,7 @@ export async function importMlbBoxScores(fromDate?: string, gameLimit = 10): Pro
         eq(gamesTable.sport, "MLB"),
         eq(gamesTable.status, "final"),
         fromDate ? gte(gamesTable.date, fromDate) : undefined,
+        gameIds?.length ? inArray(gamesTable.id, gameIds) : undefined,
       ))
       .orderBy(desc(gamesTable.date))
       .limit(limit);
@@ -1323,7 +1326,7 @@ async function legacyWnbaBoxScores(fromDate?: string, gameLimit = 10): Promise<S
 
 // ─── NFL Boxscores (ESPN summary) ─────────────────────────────────────────────
 
-export async function importNflBoxScores(fromDate?: string, gameLimit = 10): Promise<SportImportResult> {
+export async function importNflBoxScores(fromDate?: string, gameLimit = 10, gameIds?: number[]): Promise<SportImportResult> {
   let errors = 0;
   const limit = Math.min(gameLimit, 1000);
   try {
@@ -1332,6 +1335,7 @@ export async function importNflBoxScores(fromDate?: string, gameLimit = 10): Pro
         eq(gamesTable.sport, "NFL"),
         eq(gamesTable.status, "final"),
         fromDate ? gte(gamesTable.date, fromDate) : undefined,
+        gameIds?.length ? inArray(gamesTable.id, gameIds) : undefined,
       ))
       .orderBy(desc(gamesTable.date))
       .limit(limit);

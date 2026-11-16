@@ -14,6 +14,7 @@ import {
   useAdminGetDuplicatePlayers, useAdminMergePlayers,
   useAdminEspnRosterPreview, useAdminEspnRosterCommit,
   useAdminImportLivePlayers, useAdminImportLiveSchedule, useAdminImportLiveBoxScores, useAdminImportAll,
+   useAdminPreviewBoxScoreFormatBackfill, useAdminApplyBoxScoreFormatBackfill,
   useUpsertGamePlayerLog, useGetPlayerGameLogs,
   type AiSeedPreviewData, type AiSeedTeam, type AiSeedPlayer, type AiSeedGame,
   type DuplicatePlayerGroup,
@@ -579,11 +580,17 @@ function LiveImportTab() {
   const { mutateAsync: importSchedule, isPending: loadingSchedule } = useAdminImportLiveSchedule();
   const { mutateAsync: importBoxScores, isPending: loadingBoxScores } = useAdminImportLiveBoxScores();
   const { mutateAsync: importAllMut, isPending: loadingAll } = useAdminImportAll();
+  const { refetch: refreshBoxScoreBackfillPreview, isFetching: loadingBackfillPreview } =
+    useAdminPreviewBoxScoreFormatBackfill();
+  const { mutateAsync: applyBoxScoreBackfill, isPending: loadingBackfill } =
+    useAdminApplyBoxScoreFormatBackfill();
 
   const [activeSport, setActiveSport] = useState<Sport>("MLB");
   const [scheduleFromDate, setScheduleFromDate] = useState("");
   const [boxscoreFromDate, setBoxscoreFromDate] = useState("");
   const [boxscoreGameLimit, setBoxscoreGameLimit] = useState("10");
+  const [backfillPreview, setBackfillPreview] = useState<any>(null);
+  const [backfillResult, setBackfillResult] = useState<any>(null);
   const additionalLeague = !["MLB", "NFL", "NBA", "WNBA"].includes(activeSport);
   const tennis = activeSport === "ATP" || activeSport === "WTA";
   const rosterAvailable = !["NCAABB", "NCAASB"].includes(activeSport);
@@ -640,7 +647,39 @@ function LiveImportTab() {
     }
   };
 
-  const anyLoading = loadingPlayers || loadingSchedule || loadingBoxScores || loadingAll;
+  const handlePreviewBoxScoreBackfill = async () => {
+    try {
+      const response = await refreshBoxScoreBackfillPreview();
+      if (response.data) {
+        setBackfillPreview(response.data);
+        setBackfillResult(null);
+      }
+    } catch (e: any) {
+      toast({ title: "Could not preview box-score updates", description: e?.message, variant: "destructive" });
+    }
+  };
+
+  const handleApplyBoxScoreBackfill = async () => {
+    const confirmed = window.confirm(
+      "Update existing box scores? Fractional points will be truncated toward zero. Free feeds will only fill missing NBA/WNBA stats; existing non-null and manually edited values will be preserved.",
+    );
+    if (!confirmed) return;
+    try {
+      const response = await applyBoxScoreBackfill();
+      setBackfillResult(response);
+      const preview = await refreshBoxScoreBackfillPreview();
+      if (preview.data) setBackfillPreview(preview.data);
+      await queryClient.invalidateQueries();
+      toast({
+        title: `Box-score update finished: ${response.fractionalPointsNormalized} point totals normalized`,
+        description: `${response.remainingFractionalPointRows} fractional point rows and ${response.remainingLogsWithMissingStats} supported-league logs with missing stats remain.`,
+      });
+    } catch (e: any) {
+      toast({ title: "Box-score update failed", description: e?.data?.error ?? e?.message, variant: "destructive" });
+    }
+  };
+
+  const anyLoading = loadingPlayers || loadingSchedule || loadingBoxScores || loadingAll || loadingBackfill;
 
   return (
     <div className="space-y-6">
@@ -671,6 +710,67 @@ function LiveImportTab() {
           <span>• <strong>WNBA</strong> — Sleeper players + ESPN schedule</span>
           <span>• <strong>NBA</strong> — ESPN rosters + ESPN schedule</span>
         </div>
+      </div>
+
+      {/* Historical box-score format backfill */}
+      <div className="bg-card border border-border rounded-xl p-4 space-y-4">
+        <div>
+          <h4 className="text-sm font-semibold text-foreground">Update Existing Box Scores</h4>
+          <p className="text-xs text-muted-foreground mt-1">
+            Truncate old fractional point totals (for example, 9.1 → 9), then fetch missing stats for completed MLB, NFL, NBA, and WNBA box scores.
+            Existing non-null and manually edited stats are protected; unsupported leagues and unavailable feed data are left unchanged.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handlePreviewBoxScoreBackfill}
+            disabled={anyLoading || loadingBackfillPreview}
+            className="gap-2"
+          >
+            {loadingBackfillPreview ? <Loader2 className="w-3 h-3 animate-spin" /> : <Search className="w-3 h-3" />}
+            {loadingBackfillPreview ? "Checking…" : "Preview updates"}
+          </Button>
+          <Button
+            size="sm"
+            onClick={handleApplyBoxScoreBackfill}
+            disabled={anyLoading || loadingBackfillPreview || !backfillPreview ||
+              (backfillPreview.fractionalPointRows === 0 && backfillPreview.gamesNeedingRefresh === 0)}
+            className="gap-2"
+          >
+            {loadingBackfill ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+            {loadingBackfill ? "Updating box scores…" : "Apply updates"}
+          </Button>
+        </div>
+        {backfillPreview && (
+          <div className="rounded-lg bg-background/50 border border-border p-3 space-y-2 text-xs">
+            <p className="text-foreground">
+              <strong>{backfillPreview.fractionalPointRows}</strong> logs have fractional points.
+              {" "}<strong>{backfillPreview.logsWithMissingStats}</strong> player logs from supported leagues have missing current-format stats
+              {" "}across <strong>{backfillPreview.gamesNeedingRefresh}</strong> games.
+            </p>
+            {backfillPreview.bySport.map((sport: any) => (
+              <p key={sport.sport} className="text-muted-foreground">
+                {sport.sport}: {sport.games} games · {sport.logRows} player logs · {sport.missingValues} missing values
+              </p>
+            ))}
+          </div>
+        )}
+        {backfillResult && (
+          <div className="rounded-lg bg-background/50 border border-border p-3 space-y-2 text-xs">
+            <p className="text-foreground">{backfillResult.message}</p>
+            <p className="text-muted-foreground">
+              {backfillResult.fractionalPointsNormalized} point totals normalized · {backfillResult.remainingFractionalPointRows} fractional points remain · {backfillResult.remainingLogsWithMissingStats} supported-league logs still have missing stats
+            </p>
+            {backfillResult.providerResults.map((result: LiveImportResult) => (
+              <p key={result.sport} className="text-muted-foreground">
+                {result.sport}: {result.synced} logs refreshed · {result.errors} feed errors
+                {result.message ? ` — ${result.message}` : ""}
+              </p>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Per-sport controls */}
