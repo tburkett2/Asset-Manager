@@ -66,7 +66,7 @@ export function planRoster(sport: string, team: string, roster: RosterPlayer[], 
 /** Re-read under a transaction lock so repeated/concurrent roster syncs reuse IDs. */
 export async function syncRoster(
   sport: string, team: string, roster: RosterPlayer[], moveRemovedToFreeAgent: boolean,
-  database: typeof db = db, updateExistingOnly = true, previewedUpdates = 0,
+  database: typeof db = db, updateExistingOnly = false, previewedUpdates = 0,
 ) {
   return database.transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"roster-sync:" + sport}))`);
@@ -75,14 +75,14 @@ export async function syncRoster(
     let added = 0, updated = 0, skipped = 0, alreadyCurrent = 0, duplicateSkipped = 0;
     for (const { incoming, player, action } of plan.entries) {
       if (action === "duplicate") { duplicateSkipped++; continue; }
-      if (!player) {
+      if (action === "add") {
         if (updateExistingOnly) { skipped++; continue; }
         await tx.insert(playersTable).values({
           name: incoming.name.trim(), sport, team, position: incoming.position || "N/A",
           jerseyNumber: incoming.jersey || null, activeStatus: true,
         });
         added++;
-      } else if (action !== "none") {
+      } else if (action === "update_team" && player) {
         // Only roster fields are writable here. Preserve stats, injuries and provider IDs.
         await tx.update(playersTable).set({
           team, activeStatus: true,
@@ -90,7 +90,7 @@ export async function syncRoster(
           ...(incoming.jersey ? { jerseyNumber: incoming.jersey } : {}),
         }).where(eq(playersTable.id, player.id));
         updated++;
-      } else {
+      } else if (action === "none") {
         alreadyCurrent++;
       }
     }

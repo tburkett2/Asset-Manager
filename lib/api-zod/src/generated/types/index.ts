@@ -57,6 +57,7 @@ export * from './espnRosterCommitInput';
 export * from './espnRosterCommitResult';
 export * from './espnRosterCounts';
 export * from './espnRosterDeactivateEntry';
+export * from './espnRosterDuplicateCandidate';
 export * from './espnRosterEntry';
 export * from './espnRosterEntryAction';
 export * from './espnRosterPreviewData';

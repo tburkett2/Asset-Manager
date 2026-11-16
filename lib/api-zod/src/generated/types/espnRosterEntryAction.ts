@@ -13,4 +13,5 @@ export const EspnRosterEntryAction = {
   add: 'add',
   update_team: 'update_team',
   none: 'none',
+  duplicate: 'duplicate',
 } as const;

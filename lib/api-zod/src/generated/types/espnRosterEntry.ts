@@ -5,6 +5,7 @@
  * UrbanProps sports analytics and player props API
  * OpenAPI spec version: 0.2.0
  */
+import type { EspnRosterDuplicateCandidate } from './espnRosterDuplicateCandidate';
 import type { EspnRosterEntryAction } from './espnRosterEntryAction';
 
 export interface EspnRosterEntry {
@@ -14,4 +15,5 @@ export interface EspnRosterEntry {
   action: EspnRosterEntryAction;
   existingId?: number | null;
   existingTeam?: string | null;
+  duplicateCandidates?: EspnRosterDuplicateCandidate[];
 }

@@ -1534,6 +1534,19 @@ const ACTION_META = {
   duplicate:   { label: "Review duplicate", icon: GitMerge, cls: "text-amber-300 bg-amber-500/10" },
 } as const;
 
+function getRosterDuplicateGroups(entries: EspnRosterEntry[]) {
+  const groups = new Map<string, { key: string; names: string[]; candidates: NonNullable<EspnRosterEntry["duplicateCandidates"]> }>();
+  for (const entry of entries.filter(p => p.action === "duplicate")) {
+    const candidates = entry.duplicateCandidates ?? [];
+    const key = candidates.map(p => p.id).sort((a, b) => a - b).join(",");
+    if (!key) continue;
+    const group = groups.get(key) ?? { key, names: [], candidates };
+    if (!group.names.includes(entry.name)) group.names.push(entry.name);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
 function EspnRosterTab({ onReviewDuplicates }: { onReviewDuplicates: () => void }) {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -1543,10 +1556,12 @@ function EspnRosterTab({ onReviewDuplicates }: { onReviewDuplicates: () => void 
   const [moveRemovedToFreeAgent, setMoveRemovedToFreeAgent] = useState(true);
   const [updateExistingOnly, setUpdateExistingOnly] = useState(false);
   const [preview, setPreview] = useState<EspnRosterPreviewData | null>(null);
+  const [duplicateKeepers, setDuplicateKeepers] = useState<Record<string, number>>({});
   const [filter, setFilter] = useState<"all" | "add" | "update_team" | "none" | "duplicate" | "deactivate">("all");
 
   const { mutateAsync: fetchPreview, isPending: previewing } = useAdminEspnRosterPreview();
   const { mutateAsync: commit, isPending: committing } = useAdminEspnRosterCommit();
+  const { mutateAsync: mergePlayers } = useAdminMergePlayers();
 
   const handlePreview = async () => {
     if (!url.trim()) return;
@@ -1556,25 +1571,71 @@ function EspnRosterTab({ onReviewDuplicates }: { onReviewDuplicates: () => void 
     try {
       const data = await fetchPreview({ data: { url: url.trim() } }) as EspnRosterPreviewData;
       setPreview(data);
+      setDuplicateKeepers({});
       setDbTeamName(data.teamName);
     } catch (e: any) {
       toast({ title: "Preview failed", description: e?.message ?? String(e), variant: "destructive" });
     }
   };
 
-  const handleCommit = async () => {
-    if (!preview) return;
-    if (moveRemovedToFreeAgent && preview.counts.deactivate > 0 && !window.confirm(`Move ${preview.counts.deactivate} players missing from ${preview.teamName}'s roster to Free Agent? Their stats and history will be preserved. Only continue if this is the complete roster.`)) return;
+  const handleCommit = async (skipRemovalConfirm = false) => {
+    if (!preview) return false;
+    if (!skipRemovalConfirm && moveRemovedToFreeAgent && preview.counts.deactivate > 0 && !window.confirm(`Move ${preview.counts.deactivate} players missing from ${preview.teamName}'s roster to Free Agent? Their stats and history will be preserved. Only continue if this is the complete roster.`)) return false;
     try {
-      const result = await commit({ data: { url: url.trim(), dbTeamName: dbTeamName || null, moveRemovedToFreeAgent, updateExistingOnly, previewedUpdates: preview.counts.updateTeam } });
+      const result = await commit({ data: {
+        url: url.trim(), dbTeamName: dbTeamName || null, moveRemovedToFreeAgent, updateExistingOnly,
+        previewedUpdates: preview.counts.updateTeam + preview.counts.alreadyCorrect,
+      } });
       toast({
         title: `Roster synced — ${preview.teamName}`,
         description: `${result.added} added · ${result.updated} updated · ${result.movedToFreeAgent} moved to Free Agent · ${result.alreadyCurrent} already current${result.duplicateSkipped ? ` · ${result.duplicateSkipped} duplicate matches skipped for review in Dedup` : ""}${result.previewedUpdates !== result.updated + result.alreadyCurrent ? ` · Preview showed ${result.previewedUpdates} updates; refresh the preview if this differs` : ""}`,
       });
       qc.invalidateQueries();
       if (!result.duplicateSkipped) setPreview(null);
+      return true;
     } catch (e: any) {
       toast({ title: "Commit failed", description: e?.message ?? String(e), variant: "destructive" });
+      return false;
+    }
+  };
+
+  const handleMergeAndCommit = async () => {
+    if (!preview) return;
+    const groups = getRosterDuplicateGroups(preview.rosterPlayers).filter(group => group.candidates.length > 1);
+    if (!groups.length) return;
+    if (groups.some(group => !duplicateKeepers[group.key] || !group.candidates.some(p => p.id === duplicateKeepers[group.key]))) {
+      toast({ title: "Choose a keeper for each duplicate group", description: "Review the candidate records in the table before approving merges.", variant: "destructive" });
+      return;
+    }
+    const summary = groups.map(group => {
+      const keeper = group.candidates.find(p => p.id === duplicateKeepers[group.key])!;
+      const merged = group.candidates.filter(p => p.id !== keeper.id).map(p => `${p.name} (ID ${p.id})`).join(", ");
+      return `${group.names.join("/")} → keep ${keeper.name} (ID ${keeper.id}); merge ${merged}`;
+    }).join("\n");
+    const freeAgentNote = moveRemovedToFreeAgent && preview.counts.deactivate > 0
+      ? `\n\nAlso move ${preview.counts.deactivate} players missing from the roster to Free Agent? Only continue if this is the complete roster.`
+      : "";
+    if (!window.confirm(`Review these roster identity merges:\n\n${summary}\n\nGame logs, props, saved-player references, and missing player stats will be preserved where possible. Duplicate player records will be removed.${freeAgentNote}\n\nContinue?`)) return;
+    try {
+      for (const group of groups) {
+        const keepPlayerId = duplicateKeepers[group.key];
+        await mergePlayers({
+          data: {
+            keepPlayerId,
+            mergePlayerIds: group.candidates.map(p => p.id).filter(id => id !== keepPlayerId),
+            teamOverride: dbTeamName || preview.teamName,
+          },
+        });
+      }
+      const committed = await handleCommit(true);
+      if (!committed) {
+        setPreview(null);
+        qc.invalidateQueries();
+      }
+    } catch (e: any) {
+      setPreview(null);
+      qc.invalidateQueries();
+      toast({ title: "Merge needs a fresh preview", description: e?.message ?? String(e), variant: "destructive" });
     }
   };
 
@@ -1586,6 +1647,9 @@ function EspnRosterTab({ onReviewDuplicates }: { onReviewDuplicates: () => void 
   const visibleDeactivate: EspnRosterDeactivateEntry[] = preview && (filter === "all" || filter === "deactivate")
     ? preview.toDeactivate
     : [];
+  const mergeableDuplicateGroups = preview ? getRosterDuplicateGroups(preview.rosterPlayers).filter(group => group.candidates.length > 1) : [];
+  const allDuplicateKeepersSelected = mergeableDuplicateGroups.length > 0 &&
+    mergeableDuplicateGroups.every(group => !!duplicateKeepers[group.key] && group.candidates.some(p => p.id === duplicateKeepers[group.key]));
 
   return (
     <div className="space-y-4">
@@ -1699,7 +1763,7 @@ function EspnRosterTab({ onReviewDuplicates }: { onReviewDuplicates: () => void 
             </div>
 
             <Button
-              onClick={handleCommit}
+              onClick={() => handleCommit()}
               disabled={committing}
               className="gap-2 bg-emerald-700 hover:bg-emerald-600 text-white"
             >
@@ -1707,6 +1771,16 @@ function EspnRosterTab({ onReviewDuplicates }: { onReviewDuplicates: () => void 
                 ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Syncing…</>
                 : <><LinkIcon className="w-4 h-4" />Apply Roster Updates</>}
             </Button>
+            {mergeableDuplicateGroups.length > 0 && (
+              <Button
+                onClick={handleMergeAndCommit}
+                disabled={committing || !allDuplicateKeepersSelected}
+                className="ml-2 gap-2 bg-amber-600 hover:bg-amber-700 text-white"
+              >
+                <GitMerge className="w-4 h-4" />
+                Review and merge selected duplicates
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -1750,6 +1824,25 @@ function EspnRosterTab({ onReviewDuplicates }: { onReviewDuplicates: () => void 
                               {p.duplicateCandidates.map(candidate => (
                                 <div key={candidate.id}>Saved: {candidate.name} · {candidate.team} · ID {candidate.id}</div>
                               ))}
+                              {p.duplicateCandidates.length > 1 && (
+                                <label className="mt-1 flex items-center gap-2 text-foreground">
+                                  Keeper:
+                                  <select
+                                    value={duplicateKeepers[p.duplicateCandidates.map(c => c.id).sort((a, b) => a - b).join(",")] ?? ""}
+                                    onChange={e => setDuplicateKeepers(current => ({
+                                      ...current,
+                                      [p.duplicateCandidates!.map(c => c.id).sort((a, b) => a - b).join(",")]: Number(e.target.value),
+                                    }))}
+                                    disabled={committing}
+                                    className="rounded border border-border bg-background px-2 py-1 text-xs"
+                                  >
+                                    <option value="">Choose record to keep</option>
+                                    {p.duplicateCandidates.map(candidate => (
+                                      <option key={candidate.id} value={candidate.id}>{candidate.name} · {candidate.team} · ID {candidate.id}</option>
+                                    ))}
+                                  </select>
+                                </label>
+                              )}
                             </div>
                           )}
                         </td>
@@ -1843,21 +1936,25 @@ function DedupTab() {
   const [merging, setMerging] = useState<Record<string, boolean>>({});
 
   const handleMerge = async (group: DuplicatePlayerGroup) => {
-    const keepId = keepers[group.name] ?? group.players[0]?.id;
+    const groupKey = `${group.players[0]?.sport ?? ""}:${group.name}`;
+    const keepId = keepers[groupKey] ?? group.players[0]?.id;
     if (!keepId) return;
     const mergeIds = group.players.map(p => p.id).filter(id => id !== keepId);
     if (!mergeIds.length) { toast({ title: "Nothing to merge", description: "Select a different keeper", variant: "destructive" }); return; }
+    const keeperName = group.players.find(p => p.id === keepId)?.name ?? group.name;
+    const mergingNames = group.players.filter(p => p.id !== keepId).map(p => p.name).join(", ");
+    if (!window.confirm(`Merge ${mergingNames} into ${keeperName}? Their game logs, props, and saved-player references will be reassigned, and the duplicate player records will be removed.`)) return;
 
-    setMerging(m => ({ ...m, [group.name]: true }));
+    setMerging(m => ({ ...m, [groupKey]: true }));
     try {
-      const res = await merge({ data: { keepPlayerId: keepId, mergePlayerIds: mergeIds, teamOverride: teamOverrides[group.name] || null } }) as any;
+      const res = await merge({ data: { keepPlayerId: keepId, mergePlayerIds: mergeIds, teamOverride: teamOverrides[groupKey] || null } }) as any;
       toast({ title: `Merged "${group.name}"`, description: `${res.deleted} duplicate(s) removed · ${res.logsReassigned} logs · ${res.propsReassigned} props reassigned` });
       qc.invalidateQueries();
       refetch();
     } catch (e: any) {
       toast({ title: "Merge failed", description: e?.message, variant: "destructive" });
     } finally {
-      setMerging(m => ({ ...m, [group.name]: false }));
+      setMerging(m => ({ ...m, [groupKey]: false }));
     }
   };
 
@@ -1892,10 +1989,11 @@ function DedupTab() {
       )}
 
       {groups.map(group => {
-        const keepId = keepers[group.name] ?? group.players[0]?.id;
-        const isBusy = merging[group.name] ?? false;
+        const groupKey = `${group.players[0]?.sport ?? ""}:${group.name}`;
+        const keepId = keepers[groupKey] ?? group.players[0]?.id;
+        const isBusy = merging[groupKey] ?? false;
         return (
-          <div key={group.name} className="bg-card border border-border rounded-xl overflow-hidden">
+          <div key={groupKey} className="bg-card border border-border rounded-xl overflow-hidden">
             <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/20 flex-wrap gap-2">
               <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <GitMerge className="w-4 h-4 text-amber-400" />
@@ -1906,8 +2004,8 @@ function DedupTab() {
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs text-muted-foreground">Override team:</span>
                   <Input
-                    value={teamOverrides[group.name] ?? ""}
-                    onChange={e => setTeamOverrides(o => ({ ...o, [group.name]: e.target.value }))}
+                    value={teamOverrides[groupKey] ?? ""}
+                    onChange={e => setTeamOverrides(o => ({ ...o, [groupKey]: e.target.value }))}
                     placeholder={group.players.find(p => p.id === keepId)?.team ?? "Same as keeper"}
                     className="h-7 w-44 text-xs bg-muted/30 border-border/50"
                   />
@@ -1946,7 +2044,7 @@ function DedupTab() {
                       <tr
                         key={p.id}
                         className={`border-b border-border/30 cursor-pointer transition-colors ${isKeeper ? "bg-emerald-500/10" : "hover:bg-muted/10"}`}
-                        onClick={() => setKeepers(k => ({ ...k, [group.name]: p.id }))}
+                        onClick={() => setKeepers(k => ({ ...k, [groupKey]: p.id }))}
                       >
                         <td className="px-3 py-2 text-center">
                           <div className={`w-4 h-4 rounded-full border-2 mx-auto flex items-center justify-center ${isKeeper ? "border-emerald-500 bg-emerald-500" : "border-border"}`}>
@@ -2183,7 +2281,7 @@ export default function AdminPanel() {
           {activeTab === "live-import" && <LiveImportTab />}
           {activeTab === "schedule"    && <ScheduleTab />}
           {activeTab === "ai-seed" && <AiSeedTab />}
-          {activeTab === "espn-roster" && <EspnRosterTab />}
+          {activeTab === "espn-roster" && <EspnRosterTab onReviewDuplicates={() => setActiveTab("dedup")} />}
           {activeTab === "dedup" && <DedupTab />}
           {activeTab === "users" && <UsersTab />}
           {activeTab === "players" && <PlayersTab />}

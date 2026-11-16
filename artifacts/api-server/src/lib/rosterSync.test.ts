@@ -19,11 +19,13 @@ test("matches accents, punctuation, suffix variants, and transfers within a leag
   assert.equal(planRoster("NBA", "Boston Celtics", [incoming("Sam Jones")], [player(2, "Sam Jones", "NFL")]).entries[0].action, "add");
 });
 
-test("rejects ambiguous saved names, empty rosters and repeated provider names", () => {
-  assert.throws(() => planRoster("NBA", "Boston Celtics", [incoming("Sam Jones")], [player(1, "Sam Jones"), player(2, "Sam Jones")]), /Multiple saved players/);
+test("flags ambiguous saved names, rejects empty rosters, and collapses repeated provider rows", () => {
+  const ambiguous = planRoster("NBA", "Boston Celtics", [incoming("Sam Jones")], [player(1, "Sam Jones"), player(2, "Sam Jones")]);
+  assert.equal(ambiguous.entries[0].action, "duplicate");
+  assert.deepEqual(ambiguous.entries[0].duplicateCandidates?.map(p => p.id), [1, 2]);
   assert.throws(() => planRoster("NBA", "Boston Celtics", [], []), /empty roster/);
-  assert.throws(() => planRoster("NBA", "Boston Celtics", [incoming("Sam Jones Jr.")], [player(1, "Sam Jones Sr.")]), /Conflicting name suffixes/);
-  assert.throws(() => planRoster("NBA", "Boston Celtics", [incoming("Sam Jones"), incoming("Sam Jones")], []), /more than once/);
+  assert.equal(planRoster("NBA", "Boston Celtics", [incoming("Sam Jones Jr.")], [player(1, "Sam Jones Sr.")]).entries[0].action, "duplicate");
+  assert.equal(planRoster("NBA", "Boston Celtics", [incoming("Sam Jones"), incoming("Sam Jones")], []).entries.length, 1);
 });
 
 test("updates jersey and inactive status; team aliases identify players moved to Free Agent", () => {
@@ -46,18 +48,24 @@ test("roster sync adds newcomers, moves absent players to Free Agent, and preser
         externalId: `test-roster-${randomUUID()}`,
       }).returning();
       const [absent] = await tx.insert(playersTable).values({ sport, name: "Absent Fixture", team: "New Team", position: "F" }).returning();
+      await tx.insert(playersTable).values([
+        { sport, name: "Shared Fixture", team: "New Team", position: "F" },
+        { sport, name: "Shared Fixture", team: "New Team", position: "G" },
+      ]);
       const [log] = await tx.insert(playerGameLogsTable).values({ playerId: original.id, gameId: -original.id, gameDate: "1900-01-01", opponent: "Fixture", points: 31 }).returning();
-      const roster = [incoming("Jose Fixture"), incoming("New Fixture")];
+      const roster = [incoming("Jose Fixture"), incoming("New Fixture"), incoming("Shared Fixture")];
       const first = await syncRoster(sport, "New Team", roster, true, tx as any, false);
       assert.equal(first.added, 1);
       assert.equal(first.updated, 1);
+      assert.equal(first.duplicateSkipped, 1);
       assert.equal(first.movedToFreeAgent, 1);
       const second = await syncRoster(sport, "New Team", roster, true, tx as any, false);
       assert.equal(second.added, 0);
       assert.equal(second.updated, 0);
       assert.equal(second.alreadyCurrent, 2);
+      assert.equal(second.duplicateSkipped, 1);
       const rows = await tx.select().from(playersTable).where(eq(playersTable.sport, sport));
-      assert.equal(rows.length, 3);
+      assert.equal(rows.length, 5);
       const saved = rows.find(p => p.id === original.id)!;
       assert.equal(saved.avgPoints, 27);
       assert.equal(saved.gamesPlayed, 12);
@@ -67,8 +75,9 @@ test("roster sync adds newcomers, moves absent players to Free Agent, and preser
       assert.equal(saved.activeStatus, true);
       assert.equal((await tx.select().from(playerGameLogsTable).where(eq(playerGameLogsTable.id, log.id)))[0].points, 31);
       assert.equal((await tx.select().from(playersTable).where(eq(playersTable.id, absent.id)))[0].team, "Free Agent");
-      await assert.rejects(syncRoster(sport, "New Team", [incoming("Another Fixture"), ...roster, incoming("New Fixture")], true, tx as any, false), /more than once/);
-      assert.equal((await tx.select().from(playersTable).where(eq(playersTable.sport, sport))).length, 3);
+      assert.equal(rows.filter(p => p.name === "Shared Fixture").every(p => p.team === "New Team"), true);
+      await syncRoster(sport, "New Team", [incoming("Another Fixture"), ...roster, incoming("New Fixture")], true, tx as any, false);
+      assert.equal((await tx.select().from(playersTable).where(eq(playersTable.sport, sport))).length, 6);
       throw rollback;
     });
   } catch (error) { if (error !== rollback) throw error; }

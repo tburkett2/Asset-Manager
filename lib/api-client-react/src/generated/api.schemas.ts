@@ -728,7 +728,17 @@ export const EspnRosterEntryAction = {
   add: 'add',
   update_team: 'update_team',
   none: 'none',
+  duplicate: 'duplicate',
 } as const;
+
+export interface EspnRosterDuplicateCandidate {
+  id: number;
+  name: string;
+  team: string;
+  position: string;
+  /** @nullable */
+  jerseyNumber?: string | null;
+}
 
 export interface EspnRosterEntry {
   name: string;
@@ -737,6 +747,7 @@ export interface EspnRosterEntry {
   action: EspnRosterEntryAction;
   existingId?: number | null;
   existingTeam?: string | null;
+  duplicateCandidates?: EspnRosterDuplicateCandidate[];
 }
 
 export interface EspnRosterDeactivateEntry {
@@ -751,6 +762,7 @@ export interface EspnRosterCounts {
   updateTeam: number;
   alreadyCorrect: number;
   deactivate: number;
+  duplicateSkipped: number;
 }
 
 export interface EspnRosterPreviewData {
@@ -784,6 +796,7 @@ export interface EspnRosterCommitInput {
 export interface EspnRosterCommitResult {
   added: number;
   skipped: number;
+  duplicateSkipped: number;
   alreadyCurrent: number;
   previewedUpdates: number;
   updated: number;

@@ -9,6 +9,7 @@
 export interface EspnRosterCommitResult {
   added: number;
   skipped: number;
+  duplicateSkipped: number;
   alreadyCurrent: number;
   previewedUpdates: number;
   updated: number;

@@ -11,4 +11,5 @@ export interface EspnRosterCounts {
   updateTeam: number;
   alreadyCorrect: number;
   deactivate: number;
+  duplicateSkipped: number;
 }

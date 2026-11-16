@@ -1,10 +1,10 @@
 import { Router, type IRouter } from "express";
-import { eq, inArray, sql } from "drizzle-orm";
-import { db, playersTable, playerGameLogsTable, propLinesTable, savedPlayersTable } from "@workspace/db";
+import { db, playersTable } from "@workspace/db";
 import { requireAdmin } from "../lib/roleAuth";
 import { AdminMergePlayersBody } from "@workspace/api-zod";
 import { recalcPlayerProps } from "./playerAdmin";
 import { rosterNameKey } from "../lib/rosterSync";
+import { mergePlayerRecords, PlayerMergeError } from "../lib/playerMerge";
 
 const router: IRouter = Router();
 
@@ -35,73 +35,21 @@ router.post("/admin/players/merge", requireAdmin, async (req, res): Promise<void
     return;
   }
 
-  const { keepPlayerId, mergePlayerIds, teamOverride } = parsed.data;
-
-  // Verify keeper exists
-  const [keeper] = await db.select().from(playersTable).where(eq(playersTable.id, keepPlayerId));
-  if (!keeper) {
-    res.status(404).json({ error: "Keeper player not found" });
-    return;
+  const { keepPlayerId } = parsed.data;
+  let result: Awaited<ReturnType<typeof mergePlayerRecords>>;
+  try {
+    result = await mergePlayerRecords(keepPlayerId, parsed.data.mergePlayerIds, parsed.data.teamOverride);
+  } catch (error) {
+    if (error instanceof PlayerMergeError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    throw error;
   }
 
-  // Apply team override if provided
-  if (teamOverride?.trim()) {
-    await db.update(playersTable)
-      .set({ team: teamOverride.trim() })
-      .where(eq(playersTable.id, keepPlayerId));
-  }
-
-  // Reassign game logs
-  const logsResult = await db.update(playerGameLogsTable)
-    .set({ playerId: keepPlayerId })
-    .where(inArray(playerGameLogsTable.playerId, mergePlayerIds))
-    .returning();
-
-  // Reassign prop lines
-  const propsResult = await db.update(propLinesTable)
-    .set({ playerId: keepPlayerId })
-    .where(inArray(propLinesTable.playerId, mergePlayerIds))
-    .returning();
-
-  // For saved players: delete any savedPlayers for merge dupes where the user already
-  // has the keeper saved (to avoid unique constraint violations), then reassign the rest
-  const existingSaved = await db.select()
-    .from(savedPlayersTable)
-    .where(eq(savedPlayersTable.playerId, keepPlayerId));
-  const userIdsWithKeeper = new Set(existingSaved.map(s => s.userId));
-
-  // Delete saved records for dupes where user already has keeper saved
-  if (userIdsWithKeeper.size > 0 && mergePlayerIds.length > 0) {
-    await db.execute(
-      sql`DELETE FROM saved_players
-          WHERE player_id = ANY(${mergePlayerIds}::int[])
-          AND user_id = ANY(${[...userIdsWithKeeper]}::text[])`
-    );
-  }
-
-  // Reassign remaining saved records
-  let savedReassigned = 0;
-  if (mergePlayerIds.length > 0) {
-    const savedResult = await db.update(savedPlayersTable)
-      .set({ playerId: keepPlayerId })
-      .where(inArray(savedPlayersTable.playerId, mergePlayerIds))
-      .returning();
-    savedReassigned = savedResult.length;
-  }
-
-  // Delete the duplicate player records
-  await db.delete(playersTable).where(inArray(playersTable.id, mergePlayerIds));
-
-  // Recalculate props for the keeper now that all logs are merged in
+  // Recalculate props after all merged game logs are committed.
   await recalcPlayerProps(keepPlayerId);
-
-  res.json({
-    kept: keepPlayerId,
-    deleted: mergePlayerIds.length,
-    logsReassigned: logsResult.length,
-    propsReassigned: propsResult.length,
-    savedReassigned,
-  });
+  res.json(result);
 });
 
 export default router;

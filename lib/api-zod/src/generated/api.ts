@@ -1623,9 +1623,16 @@ export const AdminEspnRosterPreviewResponse = zod.object({
   "name": zod.string(),
   "jersey": zod.string(),
   "position": zod.string(),
-  "action": zod.enum(['add', 'update_team', 'none']),
+  "action": zod.enum(['add', 'update_team', 'none', 'duplicate']),
   "existingId": zod.number().nullish(),
-  "existingTeam": zod.string().nullish()
+  "existingTeam": zod.string().nullish(),
+  "duplicateCandidates": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "team": zod.string(),
+  "position": zod.string(),
+  "jerseyNumber": zod.string().nullish()
+})).optional()
 })),
   "toDeactivate": zod.array(zod.object({
   "id": zod.number(),
@@ -1637,7 +1644,8 @@ export const AdminEspnRosterPreviewResponse = zod.object({
   "add": zod.number(),
   "updateTeam": zod.number(),
   "alreadyCorrect": zod.number(),
-  "deactivate": zod.number()
+  "deactivate": zod.number(),
+  "duplicateSkipped": zod.number()
 })
 })
 
@@ -1663,6 +1671,7 @@ export const AdminEspnRosterCommitBody = zod.object({
 export const AdminEspnRosterCommitResponse = zod.object({
   "added": zod.number(),
   "skipped": zod.number(),
+  "duplicateSkipped": zod.number(),
   "alreadyCurrent": zod.number(),
   "previewedUpdates": zod.number(),
   "updated": zod.number(),
