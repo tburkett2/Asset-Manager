@@ -28,6 +28,8 @@ import type {
   AiSeedInput,
   AiSeedPreviewData,
   AiSeedResult,
+  AutoSelectParlayInput,
+  AutoSelectParlayResult,
   BetRecord,
   BetSummary,
   BoxScoreImportOptions,
@@ -2413,6 +2415,77 @@ export const useBuildParlay = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getBuildParlayMutationOptions(options));
+    }
+
+export const getAutoSelectParlayUrl = () => {
+
+
+
+
+  return `/api/ai/parlay/auto-select`
+}
+
+/**
+ * @summary Choose same-day prop lines for a parlay (premium)
+ */
+export const autoSelectParlay = async (autoSelectParlayInput: AutoSelectParlayInput, options?: RequestInit): Promise<AutoSelectParlayResult> => {
+
+  return customFetch<AutoSelectParlayResult>(getAutoSelectParlayUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      autoSelectParlayInput,)
+  }
+);}
+
+
+
+
+export const getAutoSelectParlayMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof autoSelectParlay>>, TError,{data: BodyType<AutoSelectParlayInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof autoSelectParlay>>, TError,{data: BodyType<AutoSelectParlayInput>}, TContext> => {
+
+const mutationKey = ['autoSelectParlay'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof autoSelectParlay>>, {data: BodyType<AutoSelectParlayInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  autoSelectParlay(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AutoSelectParlayMutationResult = NonNullable<Awaited<ReturnType<typeof autoSelectParlay>>>
+    export type AutoSelectParlayMutationBody = BodyType<AutoSelectParlayInput>
+    export type AutoSelectParlayMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Choose same-day prop lines for a parlay (premium)
+ */
+export const useAutoSelectParlay = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof autoSelectParlay>>, TError,{data: BodyType<AutoSelectParlayInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof autoSelectParlay>>,
+        TError,
+        {data: BodyType<AutoSelectParlayInput>},
+        TContext
+      > => {
+      return useMutation(getAutoSelectParlayMutationOptions(options));
     }
 
 export const getPredictMatchupUrl = () => {

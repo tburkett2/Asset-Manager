@@ -1011,6 +1011,11 @@ export const RefreshOddsResponse = zod.object({
 /**
  * @summary AI parlay builder (premium)
  */
+export const buildParlayBodyLegsMin = 2;
+export const buildParlayBodyLegsMax = 6;
+
+
+
 export const BuildParlayBody = zod.object({
   "legs": zod.array(zod.object({
   "playerId": zod.number(),
@@ -1018,11 +1023,13 @@ export const BuildParlayBody = zod.object({
   "statType": zod.string(),
   "lineNumber": zod.number(),
   "pick": zod.string().describe('over or under')
-}))
+})).min(buildParlayBodyLegsMin).max(buildParlayBodyLegsMax)
 })
 
 export const BuildParlayResponse = zod.object({
   "overallConfidence": zod.number(),
+  "estimatedSuccessProbability": zod.number().describe('Product of selected-leg model probabilities, assuming independence.'),
+  "probabilityMethod": zod.string(),
   "recommendation": zod.string(),
   "legs": zod.array(zod.object({
   "playerId": zod.number(),
@@ -1030,12 +1037,43 @@ export const BuildParlayResponse = zod.object({
   "statType": zod.string(),
   "lineNumber": zod.number(),
   "pick": zod.string(),
-  "confidence": zod.number(),
+  "estimatedHitProbability": zod.number().describe('Model-estimated probability for the selected side.'),
+  "confidence": zod.string().describe('Model confidence band.'),
   "hitRate": zod.number(),
   "insight": zod.string().optional()
 })),
   "analysis": zod.string(),
   "warnings": zod.array(zod.string()).optional()
+})
+
+
+/**
+ * @summary Choose same-day prop lines for a parlay (premium)
+ */
+export const autoSelectParlayBodyLegCountMin = 2;
+export const autoSelectParlayBodyLegCountMax = 6;
+
+
+
+export const AutoSelectParlayBody = zod.object({
+  "gameDate": zod.string(),
+  "sport": zod.string().describe('Use ALL to search every sport with same-day prop lines.'),
+  "legCount": zod.number().min(autoSelectParlayBodyLegCountMin).max(autoSelectParlayBodyLegCountMax)
+})
+
+export const AutoSelectParlayResponse = zod.object({
+  "selections": zod.array(zod.object({
+  "propLineId": zod.number(),
+  "playerId": zod.number(),
+  "playerName": zod.string(),
+  "team": zod.string(),
+  "sport": zod.string(),
+  "statType": zod.string(),
+  "lineNumber": zod.number(),
+  "pick": zod.string(),
+  "reason": zod.string()
+})),
+  "explanation": zod.string()
 })
 
 

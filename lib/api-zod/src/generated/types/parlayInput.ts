@@ -8,5 +8,9 @@
 import type { ParlayLeg } from './parlayLeg';
 
 export interface ParlayInput {
+  /**
+     * @minItems 2
+     * @maxItems 6
+     */
   legs: ParlayLeg[];
 }

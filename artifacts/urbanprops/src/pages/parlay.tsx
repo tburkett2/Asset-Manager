@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { trackEvent } from "@/lib/analytics";
-import { useBuildParlay, useListPropLines } from "@workspace/api-client-react";
+import { useAutoSelectParlay, useBuildParlay, useListPropLines } from "@workspace/api-client-react";
 import { useMyRole } from "@/hooks/useMyRole";
 import { TierGate } from "@/components/tier-gate";
-import { Zap, Plus, Trash2, ChevronDown, AlertTriangle, CheckCircle, XCircle, MinusCircle } from "lucide-react";
+import { Zap, Plus, Trash2, AlertTriangle, CheckCircle, XCircle, MinusCircle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { LEAGUES, leagueLabel } from "@/lib/leagues";
 
 const RECS: Record<string, { icon: any; color: string; bg: string }> = {
   "STRONG PLAY": { icon: CheckCircle, color: "text-emerald-400", bg: "bg-emerald-400/10 border-emerald-400/20" },
@@ -21,6 +22,8 @@ interface Leg {
   pick: "over" | "under";
 }
 
+type PickedProp = { prop: any; pick: "over" | "under" };
+
 function localDateKey(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -32,15 +35,20 @@ export default function ParlayBuilder() {
   const { tier, isLoading: roleLoading } = useMyRole();
   const { toast } = useToast();
   const [gameDate, setGameDate] = useState(() => localDateKey(new Date()));
+  const [sport, setSport] = useState("ALL");
+  const [mode, setMode] = useState<"manual" | "ai">("manual");
+  const [legCount, setLegCount] = useState("2");
   const [legs, setLegs] = useState<Leg[]>([
     { propLineId: "", pick: "over" },
     { propLineId: "", pick: "over" },
   ]);
   const [result, setResult] = useState<any>(null);
+  const [aiSelection, setAiSelection] = useState<any>(null);
 
   const { data: propLines = [], isLoading: propLinesLoading, isError: propLinesError } =
-    useListPropLines({ gameDate, limit: 1000 });
+    useListPropLines({ gameDate, limit: 1000, ...(sport === "ALL" ? {} : { sport }) });
   const { mutateAsync: buildParlay, isPending } = useBuildParlay();
+  const { mutateAsync: autoSelectParlay, isPending: isAutoSelecting } = useAutoSelectParlay();
 
   useEffect(() => {
     const refreshDay = () => setGameDate(localDateKey(new Date()));
@@ -48,18 +56,54 @@ export default function ParlayBuilder() {
     return () => window.clearInterval(timer);
   }, []);
 
+  const resetResults = () => {
+    setResult(null);
+    setAiSelection(null);
+  };
+
+  const handleSportChange = (value: string) => {
+    setSport(value);
+    setLegs([{ propLineId: "", pick: "over" }, { propLineId: "", pick: "over" }]);
+    resetResults();
+  };
+
   const addLeg = () => {
-    if (legs.length < 8) {
+    if (legs.length < 6) {
       setLegs([...legs, { propLineId: "", pick: "over" }]);
+      resetResults();
     }
   };
 
   const removeLeg = (i: number) => {
-    if (legs.length > 2) setLegs(legs.filter((_, idx) => idx !== i));
+    if (legs.length > 2) {
+      setLegs(legs.filter((_, idx) => idx !== i));
+      resetResults();
+    }
   };
 
   const updateLeg = (i: number, field: keyof Leg, value: string) => {
     setLegs(legs.map((l, idx) => idx === i ? { ...l, [field]: value } : l));
+    resetResults();
+  };
+
+  const analyzePickedProps = async (validLegs: PickedProp[]) => {
+    try {
+      const data = await buildParlay({
+        data: {
+          legs: validLegs.map(({ prop, pick }) => ({
+            playerId: prop.playerId,
+            playerName: prop.player?.name,
+            statType: prop.statType,
+            lineNumber: prop.lineNumber,
+            pick,
+          })),
+        },
+      });
+      setResult(data);
+      trackEvent("parlay_analysis_completed", { leg_count: validLegs.length, mode });
+    } catch (e: any) {
+      toast({ title: "Analysis failed", description: e?.data?.error ?? e?.message, variant: "destructive" });
+    }
   };
 
   const handleAnalyze = async () => {
@@ -72,21 +116,31 @@ export default function ParlayBuilder() {
       toast({ title: "Choose at least 2 same-day prop lines", variant: "destructive" });
       return;
     }
+    await analyzePickedProps(validLegs);
+  };
+
+  const handleAutoSelect = async () => {
+    resetResults();
     try {
-      const data = await buildParlay({
-        data: {
-          legs: validLegs.map(({ prop, pick }) => ({
-            playerId: prop.playerId,
-            statType: prop.statType,
-            lineNumber: prop.lineNumber,
-            pick,
-          })),
-        },
+      const selection = await autoSelectParlay({
+        data: { gameDate, sport, legCount: Number(legCount) },
       });
-      setResult(data);
-      trackEvent("parlay_analysis_completed", { leg_count: validLegs.length });
+      const linesById = new Map(propLines.map((line: any) => [String(line.id), line]));
+      const picked = selection.selections.map((selected: any) => {
+        const prop = linesById.get(String(selected.propLineId));
+        if (!prop) throw new Error("An AI-selected prop line is no longer available. Refresh and try again.");
+        return { prop, pick: selected.pick as "over" | "under" };
+      });
+      setLegs(picked.map(({ prop, pick }: PickedProp) => ({ propLineId: String(prop.id), pick })));
+      setAiSelection(selection);
+      trackEvent("parlay_auto_selection_completed", { sport, leg_count: picked.length });
+      await analyzePickedProps(picked);
     } catch (e: any) {
-      toast({ title: "Analysis failed", description: e?.message, variant: "destructive" });
+      toast({
+        title: "Could not build an AI parlay",
+        description: e?.data?.error ?? e?.message,
+        variant: "destructive",
+      });
     }
   };
 
@@ -100,91 +154,183 @@ export default function ParlayBuilder() {
             <Zap className="w-8 h-8 text-primary" />
             AI Parlay Builder
           </h1>
-          <p className="text-muted-foreground mt-1">Build a parlay and get AI-powered analysis on correlation risk and confidence</p>
+          <p className="text-muted-foreground mt-1">Choose 2–6 same-day props yourself or let AI find and analyze a set.</p>
           <p className="text-xs text-muted-foreground mt-2" data-testid="parlay-game-date">
             Showing prop lines only for unfinished games today ({gameDate})
           </p>
         </div>
 
-        {/* Legs */}
-        <div className="space-y-3">
-          {legs.map((leg, i) => {
-            return (
-              <div key={i} className="bg-card border border-border rounded-xl p-4 flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono text-muted-foreground w-6">#{i + 1}</span>
-                </div>
+        <div className="bg-card border border-border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex-1">
+            <p className="text-sm font-medium text-foreground">Sport</p>
+            <p className="text-xs text-muted-foreground">Filter today’s available prop lines.</p>
+          </div>
+          <Select value={sport} onValueChange={handleSportChange}>
+            <SelectTrigger className="w-full sm:w-64" data-testid="select-parlay-sport">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All sports</SelectItem>
+              {LEAGUES.map(league => (
+                <SelectItem key={league.code} value={league.code}>{leagueLabel(league.code)}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
-                <Select value={leg.propLineId} onValueChange={(v) => updateLeg(i, "propLineId", v)}>
-                  <SelectTrigger
-                    className="flex-1 min-w-[220px]"
-                    data-testid={`select-prop-line-${i}`}
-                    disabled={propLinesLoading || propLines.length === 0}
-                  >
-                    <SelectValue placeholder={propLinesLoading ? "Loading today's props..." : "Select today's prop line..."} />
-                  </SelectTrigger>
+        <div className="inline-flex rounded-lg bg-muted p-1" role="group" aria-label="Parlay building mode">
+          <button
+            type="button"
+            aria-pressed={mode === "manual"}
+            onClick={() => { setMode("manual"); resetResults(); }}
+            className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${mode === "manual" ? "bg-background text-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}
+          >
+            Choose lines myself
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === "ai"}
+            onClick={() => { setMode("ai"); resetResults(); }}
+            className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${mode === "ai" ? "bg-background text-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}
+          >
+            Let AI choose
+          </button>
+        </div>
+
+        {propLinesLoading ? (
+          <p className="text-sm text-muted-foreground" data-testid="parlay-prop-lines-status">Loading today’s prop lines…</p>
+        ) : (
+          <p className="text-sm text-muted-foreground" data-testid="parlay-prop-lines-status">
+            {propLinesError
+              ? "Could not load today's prop lines."
+              : propLines.length === 0
+                ? `No prop lines are available for unfinished ${sport === "ALL" ? "games" : leagueLabel(sport)} today.`
+                : `${propLines.length} prop lines available for today's ${sport === "ALL" ? "games" : leagueLabel(sport)}.`}
+          </p>
+        )}
+
+        {mode === "manual" ? (
+          <>
+            <div className="space-y-3">
+              {legs.map((leg, i) => {
+                const usedByOtherLegs = new Set(legs
+                  .filter((_, index) => index !== i)
+                  .map(other => other.propLineId));
+                return (
+                  <div key={i} className="bg-card border border-border rounded-xl p-4 flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+                    <span className="text-xs font-mono text-muted-foreground w-6">#{i + 1}</span>
+                    <Select value={leg.propLineId} onValueChange={(v) => updateLeg(i, "propLineId", v)}>
+                      <SelectTrigger
+                        className="flex-1 min-w-[220px]"
+                        data-testid={`select-prop-line-${i}`}
+                        disabled={propLinesLoading || propLines.length === 0}
+                      >
+                        <SelectValue placeholder={propLinesLoading ? "Loading today's props..." : "Select today's prop line..."} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {propLines.filter((line: any) => !usedByOtherLegs.has(String(line.id))).map((line: any) => (
+                          <SelectItem key={line.id} value={String(line.id)}>
+                            {line.player.name} ({line.player.team}) · {line.statType.replace(/_/g, " ")} {line.lineNumber}
+                            {" · "}O {Math.round(Number(line.calculatedOverProb ?? 50))}% / U {Math.round(Number(line.calculatedUnderProb ?? 50))}%
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Select value={leg.pick} onValueChange={(v) => updateLeg(i, "pick", v as "over" | "under")}>
+                      <SelectTrigger className="w-28" data-testid={`select-pick-${i}`}><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="over">Over</SelectItem>
+                        <SelectItem value="under">Under</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <button
+                      onClick={() => removeLeg(i)}
+                      disabled={legs.length <= 2}
+                      aria-label={`Remove leg ${i + 1}`}
+                      className="text-muted-foreground hover:text-rose-400 transition-colors disabled:opacity-30 shrink-0"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Button variant="outline" onClick={addLeg} disabled={legs.length >= 6} className="gap-2">
+                <Plus className="w-4 h-4" />
+                Add Leg ({legs.length}/6)
+              </Button>
+              <Button
+                onClick={handleAnalyze}
+                disabled={isPending || propLinesLoading || propLines.length === 0}
+                className="gap-2 sm:ml-auto"
+              >
+                {isPending ? (
+                  <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />Analyzing...</>
+                ) : (
+                  <><Zap className="w-4 h-4" />Analyze Parlay</>
+                )}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+            <div className="flex items-start gap-3">
+              <Sparkles className="w-5 h-5 text-primary mt-0.5 shrink-0" />
+              <div>
+                <h3 className="font-semibold text-foreground">Have AI select today’s props</h3>
+                <p className="text-sm text-muted-foreground mt-1">
+                  AI compares the model probabilities, recent hit rates, and confidence, then chooses different players and analyzes the full parlay.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+              <div className="w-full sm:w-40">
+                <label className="text-sm font-medium text-foreground">Number of lines</label>
+                <Select value={legCount} onValueChange={(value) => { setLegCount(value); resetResults(); }}>
+                  <SelectTrigger className="mt-1" data-testid="select-parlay-leg-count"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {propLines.map((line: any) => (
-                      <SelectItem key={line.id} value={String(line.id)}>
-                        {line.player.name} ({line.player.team}) · {line.statType.replace(/_/g, " ")} {line.lineNumber}
-                      </SelectItem>
+                    {[2, 3, 4, 5, 6].map(count => (
+                      <SelectItem key={count} value={String(count)}>{count} lines</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-
-                <Select value={leg.pick} onValueChange={(v) => updateLeg(i, "pick", v as "over" | "under")}>
-                  <SelectTrigger className="w-28" data-testid={`select-pick-${i}`}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="over">Over</SelectItem>
-                    <SelectItem value="under">Under</SelectItem>
-                  </SelectContent>
-                </Select>
-
-                <button
-                  onClick={() => removeLeg(i)}
-                  disabled={legs.length <= 2}
-                  className="text-muted-foreground hover:text-rose-400 transition-colors disabled:opacity-30 shrink-0"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
               </div>
-            );
-          })}
-          {propLinesLoading ? (
-            <p className="text-sm text-muted-foreground" data-testid="parlay-prop-lines-status">Loading today’s prop lines…</p>
-          ) : (
-            <p className="text-sm text-muted-foreground" data-testid="parlay-prop-lines-status">
-              {propLinesError
-                ? "Could not load today's prop lines."
-                : propLines.length === 0
-                  ? "No prop lines are available for unfinished games today."
-                  : `${propLines.length} prop lines available for today's games.`}
-            </p>
-          )}
-        </div>
-
-        <div className="flex gap-3">
-          <Button variant="outline" onClick={addLeg} disabled={legs.length >= 8} className="gap-2">
-            <Plus className="w-4 h-4" />
-            Add Leg ({legs.length}/8)
-          </Button>
-          <Button onClick={handleAnalyze} disabled={isPending || propLinesLoading || propLines.length === 0} className="gap-2 ml-auto">
-            {isPending ? (
-              <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />Analyzing...</>
-            ) : (
-              <><Zap className="w-4 h-4" />Analyze Parlay</>
-            )}
-          </Button>
-        </div>
+              <Button
+                onClick={handleAutoSelect}
+                disabled={isAutoSelecting || isPending || propLinesLoading || propLines.length === 0}
+                className="gap-2 sm:ml-auto"
+                data-testid="button-auto-select-parlay"
+              >
+                {isAutoSelecting || isPending ? (
+                  <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />Finding and analyzing...</>
+                ) : (
+                  <><Sparkles className="w-4 h-4" />Choose {legCount} lines and analyze</>
+                )}
+              </Button>
+            </div>
+          </div>
+        )}
 
         {/* Result */}
         {result && (
           <div className="space-y-4">
+            {aiSelection?.explanation && (
+              <div className="bg-primary/5 border border-primary/20 rounded-xl p-4">
+                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-primary" />Why AI chose these lines
+                </h3>
+                <p className="text-sm text-muted-foreground mt-2">{aiSelection.explanation}</p>
+              </div>
+            )}
             <div className={`border rounded-xl p-5 ${RECS[result.recommendation]?.bg ?? "bg-card border-border"}`}>
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-3">
+              <div className="grid sm:grid-cols-2 gap-4 mb-4">
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">Estimated chance all legs hit</p>
+                  <p className="text-3xl font-bold text-foreground">{Number(result.estimatedSuccessProbability).toFixed(1)}%</p>
+                  <p className="text-xs text-muted-foreground mt-1">{result.probabilityMethod}</p>
+                </div>
+                <div className="flex items-center gap-3 sm:justify-end">
                   {(() => {
                     const rec = RECS[result.recommendation] ?? RECS.SKIP;
                     const Icon = rec.icon;
@@ -192,10 +338,8 @@ export default function ParlayBuilder() {
                   })()}
                   <div>
                     <h3 className="font-bold text-foreground text-lg">{result.recommendation}</h3>
-                    <p className="text-xs text-muted-foreground">AI Confidence: {result.overallConfidence}%</p>
+                    <p className="text-xs text-muted-foreground">AI recommendation confidence: {result.overallConfidence}%</p>
                   </div>
-                </div>
-                <div className="text-right">
                   <div className="w-14 h-14 rounded-full border-4 border-current flex items-center justify-center"
                     style={{ borderColor: result.overallConfidence > 60 ? "#34d399" : result.overallConfidence > 40 ? "#facc15" : "#f87171" }}>
                     <span className="text-sm font-bold text-foreground">{result.overallConfidence}%</span>
@@ -226,11 +370,15 @@ export default function ParlayBuilder() {
                     <div className="flex items-center gap-2 mb-1">
                       <span className="text-sm font-medium text-foreground">{leg.playerName}</span>
                       <Badge variant="outline" className="text-xs capitalize">{leg.pick} {leg.lineNumber} {leg.statType?.replace(/_/g, " ")}</Badge>
+                      <Badge variant="secondary" className="text-xs">{leg.confidence} confidence</Badge>
                     </div>
                     <p className="text-xs text-muted-foreground">{leg.insight}</p>
+                    {aiSelection?.selections?.[i]?.reason && (
+                      <p className="text-xs text-primary mt-1">AI pick: {aiSelection.selections[i].reason}</p>
+                    )}
                     <div className="flex gap-3 mt-1">
-                      <span className="text-xs text-muted-foreground">Prob: <span className="text-foreground">{leg.confidence}%</span></span>
-                      <span className="text-xs text-muted-foreground">Hit Rate L10: <span className="text-foreground">{Math.round((leg.hitRate ?? 0) * 100)}%</span></span>
+                      <span className="text-xs text-muted-foreground">Selected-side model estimate: <span className="text-foreground">{Number(leg.estimatedHitProbability).toFixed(1)}%</span></span>
+                      <span className="text-xs text-muted-foreground">Recent hit rate: <span className="text-foreground">{Math.round((leg.hitRate ?? 0) * 100)}%</span></span>
                     </div>
                   </div>
                 </div>

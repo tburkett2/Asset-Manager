@@ -3,6 +3,11 @@ import { db, propLinesTable, playerGameLogsTable, playersTable, gamesTable, team
 import { eq, and, or } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { getStatValue } from "./probEngine";
+import {
+  estimateCombinedSuccessProbability,
+  selectedSideHitRate,
+  selectedSideProbability,
+} from "./parlayMath";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY ?? process.env.OPENAI_API_KEY,
@@ -20,7 +25,11 @@ export async function buildParlayAnalysis(legs: Array<{
   const legData = await Promise.all(legs.map(async (leg) => {
     const [player] = await db.select().from(playersTable).where(eq(playersTable.id, leg.playerId));
     const [propLine] = await db.select().from(propLinesTable)
-      .where(and(eq(propLinesTable.playerId, leg.playerId), eq(propLinesTable.statType, leg.statType)));
+      .where(and(
+        eq(propLinesTable.playerId, leg.playerId),
+        eq(propLinesTable.statType, leg.statType),
+        eq(propLinesTable.lineNumber, leg.lineNumber),
+      ));
 
     const logs = await db.select().from(playerGameLogsTable)
       .where(eq(playerGameLogsTable.playerId, leg.playerId))
@@ -36,7 +45,11 @@ export async function buildParlayAnalysis(legs: Array<{
 
     const recentVals = logs.map((l) => getStatValue(l, statKey)).filter((v): v is number => v !== null);
     const avg = recentVals.length > 0 ? recentVals.reduce((a, b) => a + b, 0) / recentVals.length : 0;
-    const hitRate = propLine?.hitRateLast10 ?? 0.5;
+    const overProb = Number(propLine?.calculatedOverProb ?? 50);
+    const underProb = Number(propLine?.calculatedUnderProb ?? 50);
+    const selectedProbability = selectedSideProbability(overProb, underProb, leg.pick);
+    const fallbackOverHitRate = Number(propLine?.hitRateLast10 ?? 0.5);
+    const selectedHitRate = selectedSideHitRate(recentVals, leg.lineNumber, leg.pick, fallbackOverHitRate);
 
     return {
       player: player?.name ?? leg.playerName ?? `Player ${leg.playerId}`,
@@ -46,14 +59,17 @@ export async function buildParlayAnalysis(legs: Array<{
       lineNumber: leg.lineNumber,
       pick: leg.pick,
       avg: Math.round(avg * 10) / 10,
-      hitRate,
+      hitRate: selectedHitRate,
       confidence: propLine?.confidence ?? "MEDIUM",
-      overProb: propLine?.calculatedOverProb ?? 50,
+      overProb,
+      underProb,
+      selectedProbability,
       recentValues: recentVals.slice(0, 5),
     };
   }));
 
   const prompt = `You are an expert sports analytics AI for UrbanProps. Analyze this parlay and provide detailed insights.
+Do not promise a win. The overallConfidence field is your confidence in the recommendation, not the estimated probability that the whole parlay succeeds.
 
 Parlay Legs:
 ${legData.map((l, i) => `
@@ -61,14 +77,15 @@ Leg ${i + 1}: ${l.player} (${l.team} - ${l.sport})
   - Stat: ${l.statType} ${l.pick.toUpperCase()} ${l.lineNumber}
   - Season avg (L10): ${l.avg}
   - Hit rate L10: ${Math.round(l.hitRate * 100)}%
-  - Over probability: ${l.overProb}%
+  - Over probability: ${l.overProb}%; under probability: ${l.underProb}%
+  - Model probability for this pick: ${l.selectedProbability}%
   - Recent games: [${l.recentValues.join(", ")}]
   - Confidence: ${l.confidence}
 `).join("")}
 
 Respond with a JSON object:
 {
-  "overallConfidence": <0-100 number>,
+  "overallConfidence": <0-100 number measuring confidence in your recommendation, not probability of winning>,
   "recommendation": "<STRONG PLAY | LEAN | SKIP | FADE>",
   "analysis": "<2-3 sentence overall parlay analysis>",
   "warnings": ["<any correlation risks or red flags>"],
@@ -83,9 +100,10 @@ Respond with a JSON object:
   });
 
   const parsed = JSON.parse(response.choices[0]?.message?.content || "{}");
-
   return {
-    overallConfidence: parsed.overallConfidence ?? 50,
+    overallConfidence: Math.max(0, Math.min(100, Number(parsed.overallConfidence ?? 50))),
+    estimatedSuccessProbability: estimateCombinedSuccessProbability(legData.map(leg => leg.selectedProbability)),
+    probabilityMethod: "Product of each selected-side model probability; assumes independent legs and may not reflect correlation.",
     recommendation: parsed.recommendation ?? "SKIP",
     analysis: parsed.analysis ?? "",
     warnings: parsed.warnings ?? [],
@@ -95,10 +113,103 @@ Respond with a JSON object:
       statType: l.statType,
       lineNumber: l.lineNumber,
       pick: l.pick,
-      confidence: l.overProb,
+      estimatedHitProbability: l.selectedProbability,
+      confidence: l.confidence,
       hitRate: l.hitRate,
       insight: parsed.legInsights?.[i] ?? "",
     })),
+  };
+}
+
+export interface AutoParlayCandidate {
+  id: number;
+  playerId: number;
+  playerName: string;
+  team: string;
+  sport: string;
+  statType: string;
+  lineNumber: number;
+  calculatedOverProb: number;
+  calculatedUnderProb: number;
+  hitRateLast10: number;
+  confidence: string;
+  avgStatValue: number | null;
+}
+
+export async function selectAutoParlayLegs(
+  candidates: AutoParlayCandidate[],
+  legCount: number,
+) {
+  const candidateById = new Map(candidates.map(candidate => [candidate.id, candidate]));
+  const candidateSummary = candidates.map(candidate => ({
+    propLineId: candidate.id,
+    playerId: candidate.playerId,
+    player: candidate.playerName,
+    team: candidate.team,
+    sport: candidate.sport,
+    stat: candidate.statType,
+    line: candidate.lineNumber,
+    overProbability: candidate.calculatedOverProb,
+    underProbability: candidate.calculatedUnderProb,
+    recentOverHitRate: candidate.hitRateLast10,
+    confidence: candidate.confidence,
+    recentAverage: candidate.avgStatValue,
+  }));
+
+  const response = await openai.chat.completions.create({
+    model: "gpt-5",
+    messages: [{
+      role: "user",
+      content: `Choose exactly ${legCount} player prop lines for a same-day parlay from the JSON candidates below.
+
+Selection rules:
+- Use only propLineId values in the candidate list and only choose over or under.
+- Favor stronger selected-side model probabilities, supported by recent hit rates and confidence.
+- Prefer different players and avoid obvious correlated picks.
+- Do not invent facts or promise a successful result. Return concise reasons tied to the supplied data.
+
+Return JSON only in this shape:
+{"selections":[{"propLineId":123,"pick":"over","reason":"short evidence-based reason"}],"explanation":"brief summary"}
+
+Candidates:
+${JSON.stringify(candidateSummary)}`,
+    }],
+    response_format: { type: "json_object" },
+    max_completion_tokens: 8192,
+  });
+  const parsed = JSON.parse(response.choices[0]?.message?.content || "{}");
+  if (!Array.isArray(parsed.selections) || parsed.selections.length !== legCount) {
+    throw new Error("AI returned an invalid number of parlay selections");
+  }
+
+  const seenLines = new Set<number>();
+  const seenPlayers = new Set<number>();
+  const selections = parsed.selections.map((selection: any) => {
+    const propLineId = Number(selection.propLineId);
+    const pick = String(selection.pick).toLowerCase();
+    const candidate = candidateById.get(propLineId);
+    if (!candidate || (pick !== "over" && pick !== "under") ||
+        seenLines.has(propLineId) || seenPlayers.has(candidate.playerId)) {
+      throw new Error("AI returned an invalid or repeated parlay selection");
+    }
+    seenLines.add(propLineId);
+    seenPlayers.add(candidate.playerId);
+    return {
+      propLineId,
+      playerId: candidate.playerId,
+      playerName: candidate.playerName,
+      team: candidate.team,
+      sport: candidate.sport,
+      statType: candidate.statType,
+      lineNumber: candidate.lineNumber,
+      pick,
+      reason: String(selection.reason ?? ""),
+    };
+  });
+
+  return {
+    selections,
+    explanation: String(parsed.explanation ?? ""),
   };
 }
 

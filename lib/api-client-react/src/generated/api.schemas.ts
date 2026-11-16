@@ -454,7 +454,39 @@ export interface ParlayLeg {
 }
 
 export interface ParlayInput {
+  /**
+     * @minItems 2
+     * @maxItems 6
+     */
   legs: ParlayLeg[];
+}
+
+export interface AutoSelectParlayInput {
+  gameDate: string;
+  /** Use ALL to search every sport with same-day prop lines. */
+  sport: string;
+  /**
+     * @minimum 2
+     * @maximum 6
+     */
+  legCount: number;
+}
+
+export interface AutoSelectedParlayLeg {
+  propLineId: number;
+  playerId: number;
+  playerName: string;
+  team: string;
+  sport: string;
+  statType: string;
+  lineNumber: number;
+  pick: string;
+  reason: string;
+}
+
+export interface AutoSelectParlayResult {
+  selections: AutoSelectedParlayLeg[];
+  explanation: string;
 }
 
 export interface ParlayLegResult {
@@ -463,13 +495,19 @@ export interface ParlayLegResult {
   statType: string;
   lineNumber: number;
   pick: string;
-  confidence: number;
+  /** Model-estimated probability for the selected side. */
+  estimatedHitProbability: number;
+  /** Model confidence band. */
+  confidence: string;
   hitRate: number;
   insight?: string;
 }
 
 export interface ParlayResult {
   overallConfidence: number;
+  /** Product of selected-leg model probabilities, assuming independence. */
+  estimatedSuccessProbability: number;
+  probabilityMethod: string;
   recommendation: string;
   legs: ParlayLegResult[];
   analysis: string;

@@ -12,7 +12,10 @@ export interface ParlayLegResult {
   statType: string;
   lineNumber: number;
   pick: string;
-  confidence: number;
+  /** Model-estimated probability for the selected side. */
+  estimatedHitProbability: number;
+  /** Model confidence band. */
+  confidence: string;
   hitRate: number;
   insight?: string;
 }

@@ -1,9 +1,9 @@
 import { Router, type IRouter } from "express";
-import { eq, and, gte, inArray, ne, sql } from "drizzle-orm";
-import { db, propLinesTable, playersTable, gamesTable } from "@workspace/db";
+import { eq, and, gte, inArray, sql } from "drizzle-orm";
+import { db, propLinesTable, playersTable } from "@workspace/db";
 import { ListPropLinesQueryParams } from "@workspace/api-zod";
 import { teamFilter } from "../lib/teamNames";
-import { scheduledPlayerIdsForGames } from "../lib/propLineSchedule";
+import { getPlayerIdsWithGamesOnDate } from "../lib/propLineSchedule";
 
 const router: IRouter = Router();
 
@@ -31,26 +31,7 @@ router.get("/prop-lines", async (req, res): Promise<void> => {
       res.status(400).json({ error: "gameDate must use YYYY-MM-DD format" });
       return;
     }
-    const games = await db.select({
-      sport: gamesTable.sport,
-      homeTeam: gamesTable.homeTeam,
-      awayTeam: gamesTable.awayTeam,
-    }).from(gamesTable).where(and(
-      eq(gamesTable.date, gameDate),
-      eq(gamesTable.isCompleted, false),
-      ne(gamesTable.status, "final"),
-    ));
-    const sports = [...new Set(games.map(game => game.sport))];
-    if (!sports.length) {
-      res.json([]);
-      return;
-    }
-    const playerTeams = await db.select({
-      id: playersTable.id,
-      sport: playersTable.sport,
-      team: playersTable.team,
-    }).from(playersTable).where(inArray(playersTable.sport, sports));
-    const eligiblePlayerIds = scheduledPlayerIdsForGames(games, playerTeams);
+    const eligiblePlayerIds = await getPlayerIdsWithGamesOnDate(gameDate, sport);
     if (!eligiblePlayerIds.length) {
       res.json([]);
       return;

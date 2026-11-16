@@ -9,6 +9,9 @@ import type { ParlayLegResult } from './parlayLegResult';
 
 export interface ParlayResult {
   overallConfidence: number;
+  /** Product of selected-leg model probabilities, assuming independence. */
+  estimatedSuccessProbability: number;
+  probabilityMethod: string;
   recommendation: string;
   legs: ParlayLegResult[];
   analysis: string;

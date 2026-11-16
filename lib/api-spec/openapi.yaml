@@ -633,6 +633,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/ParlayResult"
 
+  /ai/parlay/auto-select:
+    post:
+      operationId: autoSelectParlay
+      tags: [ai]
+      summary: Choose same-day prop lines for a parlay (premium)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AutoSelectParlayInput"
+      responses:
+        "200":
+          description: AI-selected prop lines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoSelectParlayResult"
+
   /ai/predict:
     post:
       operationId: predictMatchup
@@ -2475,8 +2494,58 @@ components:
       properties:
         legs:
           type: array
+          minItems: 2
+          maxItems: 6
           items:
             $ref: "#/components/schemas/ParlayLeg"
+
+    AutoSelectParlayInput:
+      type: object
+      required: [gameDate, sport, legCount]
+      properties:
+        gameDate:
+          type: string
+        sport:
+          type: string
+          description: Use ALL to search every sport with same-day prop lines.
+        legCount:
+          type: integer
+          minimum: 2
+          maximum: 6
+
+    AutoSelectParlayResult:
+      type: object
+      required: [selections, explanation]
+      properties:
+        selections:
+          type: array
+          items:
+            $ref: "#/components/schemas/AutoSelectedParlayLeg"
+        explanation:
+          type: string
+
+    AutoSelectedParlayLeg:
+      type: object
+      required: [propLineId, playerId, playerName, team, sport, statType, lineNumber, pick, reason]
+      properties:
+        propLineId:
+          type: integer
+        playerId:
+          type: integer
+        playerName:
+          type: string
+        team:
+          type: string
+        sport:
+          type: string
+        statType:
+          type: string
+        lineNumber:
+          type: number
+        pick:
+          type: string
+        reason:
+          type: string
 
     ParlayLeg:
       type: object
@@ -2496,10 +2565,15 @@ components:
 
     ParlayResult:
       type: object
-      required: [overallConfidence, recommendation, legs, analysis]
+      required: [overallConfidence, estimatedSuccessProbability, probabilityMethod, recommendation, legs, analysis]
       properties:
         overallConfidence:
           type: number
+        estimatedSuccessProbability:
+          type: number
+          description: Product of selected-leg model probabilities, assuming independence.
+        probabilityMethod:
+          type: string
         recommendation:
           type: string
         legs:
@@ -2515,7 +2589,7 @@ components:
 
     ParlayLegResult:
       type: object
-      required: [playerId, statType, lineNumber, pick, confidence, hitRate]
+      required: [playerId, statType, lineNumber, pick, estimatedHitProbability, confidence, hitRate]
       properties:
         playerId:
           type: integer
@@ -2527,8 +2601,12 @@ components:
           type: number
         pick:
           type: string
-        confidence:
+        estimatedHitProbability:
           type: number
+          description: Model-estimated probability for the selected side.
+        confidence:
+          type: string
+          description: Model confidence band.
         hitRate:
           type: number
         insight:
