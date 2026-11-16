@@ -1093,7 +1093,8 @@ paths:
     post:
       operationId: adminImportLivePlayers
       tags: [admin]
-      summary: Import live players from external APIs for a sport (admin)
+      summary: Import professional or college basketball rosters, or ATP/WTA singles participants (admin)
+      description: "NCAABB/NCAASB current rosters are unverified and return an explicit unsupported result. Tennis covers participants in the next seven days, not the whole tour."
       parameters:
         - name: sport
           in: path
@@ -1113,6 +1114,7 @@ paths:
       operationId: adminImportLiveSchedule
       tags: [admin]
       summary: Import live schedule from external APIs for a sport (admin)
+      description: "NCAAM, NCAAW, NCAABB, NCAASB, ATP and WTA use seven-day ESPN windows from fromDate (today by default). Coverage is partial. Tennis imports singles matches and participants only. Manual data is preserved."
       parameters:
         - name: sport
           in: path

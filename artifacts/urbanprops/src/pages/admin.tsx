@@ -546,7 +546,7 @@ function TeamsTab() {
 }
 
 // ─── Live Import Tab ──────────────────────────────────────────────────────────
-const SPORTS = ["MLB", "NFL", "NBA", "WNBA"] as const;
+const SPORTS = ["MLB", "NFL", "NBA", "WNBA", "NCAAM", "NCAAW", "NCAABB", "NCAASB", "ATP", "WTA"] as const;
 type Sport = typeof SPORTS[number];
 
 function ResultBadge({ result }: { result: LiveImportResult }) {
@@ -572,6 +572,7 @@ function ResultBadge({ result }: { result: LiveImportResult }) {
 
 function LiveImportTab() {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [results, setResults] = useState<LiveImportResult[]>([]);
 
   const { mutateAsync: importPlayers, isPending: loadingPlayers } = useAdminImportLivePlayers();
@@ -583,10 +584,14 @@ function LiveImportTab() {
   const [scheduleFromDate, setScheduleFromDate] = useState("");
   const [boxscoreFromDate, setBoxscoreFromDate] = useState("");
   const [boxscoreGameLimit, setBoxscoreGameLimit] = useState("10");
+  const additionalLeague = !["MLB", "NFL", "NBA", "WNBA"].includes(activeSport);
+  const tennis = activeSport === "ATP" || activeSport === "WTA";
+  const rosterAvailable = !["NCAABB", "NCAASB"].includes(activeSport);
 
   const handleImportPlayers = async (sport: Sport) => {
     try {
       const r = await importPlayers({ sport }) as LiveImportResult;
+      await queryClient.invalidateQueries();
       setResults(prev => [r, ...prev.filter(x => !(x.sport === r.sport && x.type === r.type))]);
       toast({ title: `${sport} players: ${r.synced} synced${r.errors ? `, ${r.errors} errors` : ""}` });
     } catch (e: any) {
@@ -600,6 +605,7 @@ function LiveImportTab() {
         sport,
         data: scheduleFromDate ? { fromDate: scheduleFromDate } : undefined,
       }) as LiveImportResult;
+      await queryClient.invalidateQueries();
       setResults(prev => [r, ...prev.filter(x => !(x.sport === r.sport && x.type === r.type))]);
       const dateNote = scheduleFromDate ? ` from ${scheduleFromDate}` : "";
       toast({ title: `${sport} schedule${dateNote}: ${r.synced} synced${r.errors ? `, ${r.errors} errors` : ""}` });
@@ -644,7 +650,7 @@ function LiveImportTab() {
           <div>
             <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <CloudDownload className="w-4 h-4 text-primary" />
-              Import Everything
+              Import Professional Leagues
             </h4>
             <p className="text-xs text-muted-foreground mt-0.5">
               Pulls all players + full season schedules from MLB API, Sleeper (NFL/WNBA), and ESPN (NBA). Data is cached in your DB so the app works even if APIs go down.
@@ -656,7 +662,7 @@ function LiveImportTab() {
             className="gap-2 shrink-0"
           >
             {loadingAll ? <Loader2 className="w-4 h-4 animate-spin" /> : <CloudDownload className="w-4 h-4" />}
-            {loadingAll ? "Importing…" : "Import All"}
+            {loadingAll ? "Importing…" : "Import Pro Leagues"}
           </Button>
         </div>
         <div className="text-xs text-muted-foreground bg-background/40 rounded-lg p-3 grid grid-cols-2 gap-1">
@@ -670,7 +676,7 @@ function LiveImportTab() {
       {/* Per-sport controls */}
       <div className="bg-card border border-border rounded-xl p-4 space-y-4">
         <h4 className="text-sm font-semibold text-foreground">Import by Sport</h4>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {SPORTS.map(s => (
             <button
               key={s}
@@ -681,6 +687,17 @@ function LiveImportTab() {
             </button>
           ))}
         </div>
+        {additionalLeague && (
+          <div className="text-xs text-muted-foreground space-y-2 rounded-lg border border-border p-3" role="status">
+            <p>ESPN free feed · partial coverage · may be blocked in production. Schedules load seven days from the selected date (today by default), not a full season.</p>
+            {tennis
+              ? <p>Singles matches only. Schedule import also adds participants in that window. Players imports participants for the next seven days, not the entire tour. Doubles, match statistics and rankings are not imported.</p>
+              : rosterAvailable
+                ? <p>Players imports current college basketball rosters from ESPN’s team directory. Missing teams are reported; no players are automatically removed.</p>
+                : <p>Current rosters are unsupported: ESPN returns mixed historical baseball/softball players. Use Players or CSV Import to manage rosters.</p>}
+            <p>Manual edits and legacy records are protected. Identity and same-day matchup conflicts are skipped and reported, not merged. Standings are unavailable until official season calendars are verified; tennis rankings are not team standings.</p>
+          </div>
+        )}
         {/* Schedule from-date filter */}
         <div className="flex items-center gap-3 py-2 border-t border-border">
           <label className="text-xs text-muted-foreground whitespace-nowrap">Schedule from date</label>
@@ -701,7 +718,7 @@ function LiveImportTab() {
         </div>
 
         <div className="flex gap-3 flex-wrap">
-          <Button
+          {rosterAvailable && <Button
             size="sm"
             variant="outline"
             onClick={() => handleImportPlayers(activeSport)}
@@ -710,7 +727,7 @@ function LiveImportTab() {
           >
             {loadingPlayers ? <Loader2 className="w-3 h-3 animate-spin" /> : <Users className="w-3 h-3" />}
             {loadingPlayers ? "Importing…" : `${activeSport} Players`}
-          </Button>
+          </Button>}
           <Button
             size="sm"
             variant="outline"
@@ -724,7 +741,7 @@ function LiveImportTab() {
         </div>
 
         {/* Box score import controls */}
-        <div className="border-t border-border pt-4 space-y-3">
+        {!additionalLeague && <div className="border-t border-border pt-4 space-y-3">
           <div className="flex items-center gap-2">
             <BarChart2 className="w-3.5 h-3.5 text-muted-foreground" />
             <span className="text-xs font-medium text-foreground">Box Scores</span>
@@ -777,7 +794,7 @@ function LiveImportTab() {
             {(activeSport === "NBA" || activeSport === "WNBA") && "⚠ Fetches from ESPN — works from dev environment. May be blocked in production."}
             {activeSport === "NFL" && "⚠ Fetches from ESPN — matches players by name (Sleeper IDs ≠ ESPN IDs). Works from dev."}
           </p>
-        </div>
+        </div>}
 
         {activeSport === "NBA" && (
           <p className="text-xs text-amber-400/80">

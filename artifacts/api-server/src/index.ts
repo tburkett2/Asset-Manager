@@ -4,6 +4,7 @@ import { startCronJobs } from "./lib/cron";
 import { normalizePlayerTeams } from "./lib/migrations";
 import { ensureBoxScoreImportSchema } from "./lib/boxScoreStore";
 import { ensureAdditionalLeagues } from "./lib/additionalLeagues";
+import { ensureLeagueFeedSchema } from "./lib/leagueFeedStore";
 
 const rawPort = process.env["PORT"];
 
@@ -19,7 +20,7 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-ensureBoxScoreImportSchema().then(ensureAdditionalLeagues).then(() => app.listen(port, (err) => {
+ensureBoxScoreImportSchema().then(() => ensureLeagueFeedSchema()).then(ensureAdditionalLeagues).then(() => app.listen(port, (err) => {
   if (err) {
     logger.error({ err }, "Error listening on port");
     process.exit(1);

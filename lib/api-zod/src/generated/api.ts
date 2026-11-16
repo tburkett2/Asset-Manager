@@ -1665,7 +1665,8 @@ export const AdminEspnRosterCommitResponse = zod.object({
 
 
 /**
- * @summary Import live players from external APIs for a sport (admin)
+ * NCAABB/NCAASB current rosters are unverified and return an explicit unsupported result. Tennis covers participants in the next seven days, not the whole tour.
+ * @summary Import professional or college basketball rosters, or ATP/WTA singles participants (admin)
  */
 export const AdminImportLivePlayersParams = zod.object({
   "sport": zod.coerce.string()
@@ -1681,6 +1682,7 @@ export const AdminImportLivePlayersResponse = zod.object({
 
 
 /**
+ * NCAAM, NCAAW, NCAABB, NCAASB, ATP and WTA use seven-day ESPN windows from fromDate (today by default). Coverage is partial. Tennis imports singles matches and participants only. Manual data is preserved.
  * @summary Import live schedule from external APIs for a sport (admin)
  */
 export const AdminImportLiveScheduleParams = zod.object({

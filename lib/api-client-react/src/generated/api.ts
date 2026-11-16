@@ -4233,7 +4233,8 @@ export const getAdminImportLivePlayersUrl = (sport: string,) => {
 }
 
 /**
- * @summary Import live players from external APIs for a sport (admin)
+ * NCAABB/NCAASB current rosters are unverified and return an explicit unsupported result. Tennis covers participants in the next seven days, not the whole tour.
+ * @summary Import professional or college basketball rosters, or ATP/WTA singles participants (admin)
  */
 export const adminImportLivePlayers = async (sport: string, options?: RequestInit): Promise<LiveImportResult> => {
 
@@ -4281,7 +4282,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AdminImportLivePlayersMutationError = ErrorType<unknown>
 
     /**
- * @summary Import live players from external APIs for a sport (admin)
+ * @summary Import professional or college basketball rosters, or ATP/WTA singles participants (admin)
  */
 export const useAdminImportLivePlayers = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminImportLivePlayers>>, TError,{sport: string}, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -4303,6 +4304,7 @@ export const getAdminImportLiveScheduleUrl = (sport: string,) => {
 }
 
 /**
+ * NCAAM, NCAAW, NCAABB, NCAASB, ATP and WTA use seven-day ESPN windows from fromDate (today by default). Coverage is partial. Tennis imports singles matches and participants only. Manual data is preserved.
  * @summary Import live schedule from external APIs for a sport (admin)
  */
 export const adminImportLiveSchedule = async (sport: string,
