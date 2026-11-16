@@ -20,29 +20,41 @@ export function planRoster(sport: string, team: string, roster: RosterPlayer[], 
   const scoped = existing.filter(p => p.sport === sport);
   const seen = new Set<string>();
   const matched = new Set<number>();
-  const entries = roster.map(incoming => {
+  const uniqueRoster = roster.filter(incoming => {
     const key = rosterNameKey(incoming.name);
     if (!key) throw new RosterConflict("The roster contains a player without a name. No changes were made.");
-    // Exact duplicate provider rows are harmless; conflicting rows need review.
-    if (seen.has(key)) throw new RosterConflict(`The provider listed ${incoming.name} more than once. No changes were made.`);
+    // Providers sometimes repeat a row. Keep the first copy rather than aborting
+    // every other safe roster update.
+    if (seen.has(key)) return false;
     seen.add(key);
+    return true;
+  });
+  const entries = uniqueRoster.map(incoming => {
+    const key = rosterNameKey(incoming.name);
     const exact = scoped.filter(p => rosterNameKey(p.name) === key);
     const candidates = exact.length ? exact : scoped.filter(p => baseNameKey(p.name) === baseNameKey(incoming.name));
+    const duplicateCandidates = (players: Player[]) => players.map(p => ({
+      id: p.id, name: p.name, team: p.team, position: p.position, jerseyNumber: p.jerseyNumber,
+    }));
     if (candidates.length > 1) {
-      throw new RosterConflict(`Multiple saved players match "${incoming.name}" in ${sport}. Review them in Player Dedup before syncing. No changes were made.`);
+      candidates.forEach(p => matched.add(p.id));
+      return { incoming, player: undefined, action: "duplicate" as const, duplicateCandidates: duplicateCandidates(candidates) };
     }
     const player = candidates[0];
     const incomingSuffix = incoming.name.match(/\s+(jr\.?|sr\.?|ii|iii|iv|v)\s*$/i)?.[1]?.replace(".", "").toLowerCase();
     const savedSuffix = player?.name.match(/\s+(jr\.?|sr\.?|ii|iii|iv|v)\s*$/i)?.[1]?.replace(".", "").toLowerCase();
     if (incomingSuffix && savedSuffix && incomingSuffix !== savedSuffix) {
-      throw new RosterConflict(`Conflicting name suffixes for "${incoming.name}" and "${player!.name}". Review this match before syncing. No changes were made.`);
+      matched.add(player!.id);
+      return { incoming, player: undefined, action: "duplicate" as const, duplicateCandidates: duplicateCandidates([player!]) };
     }
-    if (player && matched.has(player.id)) throw new RosterConflict(`More than one roster entry matches "${player.name}". No changes were made.`);
+    if (player && matched.has(player.id)) {
+      return { incoming, player: undefined, action: "duplicate" as const, duplicateCandidates: duplicateCandidates([player]) };
+    }
     if (player) matched.add(player.id);
     const changed = player && (player.team !== team || !player.activeStatus ||
       (incoming.position && incoming.position !== player.position) ||
       (incoming.jersey && incoming.jersey !== player.jerseyNumber));
-    return { incoming, player, action: !player ? "add" as const : changed ? "update_team" as const : "none" as const };
+    return { incoming, player, duplicateCandidates: [], action: !player ? "add" as const : changed ? "update_team" as const : "none" as const };
   });
   return {
     entries,
@@ -60,8 +72,9 @@ export async function syncRoster(
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"roster-sync:" + sport}))`);
     const existing = await tx.select().from(playersTable).where(eq(playersTable.sport, sport)).for("update");
     const plan = planRoster(sport, team, roster, existing);
-    let added = 0, updated = 0, skipped = 0, alreadyCurrent = 0;
+    let added = 0, updated = 0, skipped = 0, alreadyCurrent = 0, duplicateSkipped = 0;
     for (const { incoming, player, action } of plan.entries) {
+      if (action === "duplicate") { duplicateSkipped++; continue; }
       if (!player) {
         if (updateExistingOnly) { skipped++; continue; }
         await tx.insert(playersTable).values({
@@ -83,6 +96,6 @@ export async function syncRoster(
     }
     const ids = moveRemovedToFreeAgent ? plan.toFreeAgent.map(p => p.id) : [];
     if (ids.length) await tx.update(playersTable).set({ team: "Free Agent" }).where(inArray(playersTable.id, ids));
-    return { added, updated, alreadyCurrent, skipped, previewedUpdates, movedToFreeAgent: ids.length, teamName: team, sport };
+    return { added, updated, alreadyCurrent, skipped, duplicateSkipped, previewedUpdates, movedToFreeAgent: ids.length, teamName: team, sport };
   });
 }

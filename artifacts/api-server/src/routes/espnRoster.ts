@@ -290,12 +290,13 @@ router.post("/admin/espn-roster/preview", requireAdmin, async (req, res): Promis
     if (!(error instanceof RosterConflict)) throw error;
     res.status(409).json({ error: error.message }); return;
   }
-  const rosterPlayers = plan.entries.map(({ incoming: ep, player: existing, action }) => {
+  const rosterPlayers = plan.entries.map(({ incoming: ep, player: existing, action, duplicateCandidates }) => {
     return {
       name: ep.name, jersey: ep.jersey, position: ep.position,
       action,
       existingId:   existing?.id   ?? null,
       existingTeam: existing?.team ?? null,
+      duplicateCandidates,
     };
   });
 
@@ -309,6 +310,7 @@ router.post("/admin/espn-roster/preview", requireAdmin, async (req, res): Promis
       updateTeam:     rosterPlayers.filter(p => p.action === "update_team").length,
       alreadyCorrect: rosterPlayers.filter(p => p.action === "none").length,
       deactivate:     toDeactivate.length,
+      duplicateSkipped: rosterPlayers.filter(p => p.action === "duplicate").length,
     },
   });
 });

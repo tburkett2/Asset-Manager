@@ -1531,9 +1531,10 @@ const ACTION_META = {
   add:         { label: "Add",          icon: UserPlus,  cls: "text-emerald-400 bg-emerald-500/10" },
   update_team: { label: "Update player", icon: UserCheck, cls: "text-sky-400 bg-sky-500/10" },
   none:        { label: "Already correct", icon: CheckCircle2, cls: "text-muted-foreground bg-muted/20" },
+  duplicate:   { label: "Review duplicate", icon: GitMerge, cls: "text-amber-300 bg-amber-500/10" },
 } as const;
 
-function EspnRosterTab() {
+function EspnRosterTab({ onReviewDuplicates }: { onReviewDuplicates: () => void }) {
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -1542,7 +1543,7 @@ function EspnRosterTab() {
   const [moveRemovedToFreeAgent, setMoveRemovedToFreeAgent] = useState(true);
   const [updateExistingOnly, setUpdateExistingOnly] = useState(false);
   const [preview, setPreview] = useState<EspnRosterPreviewData | null>(null);
-  const [filter, setFilter] = useState<"all" | "add" | "update_team" | "none" | "deactivate">("all");
+  const [filter, setFilter] = useState<"all" | "add" | "update_team" | "none" | "duplicate" | "deactivate">("all");
 
   const { mutateAsync: fetchPreview, isPending: previewing } = useAdminEspnRosterPreview();
   const { mutateAsync: commit, isPending: committing } = useAdminEspnRosterCommit();
@@ -1568,10 +1569,10 @@ function EspnRosterTab() {
       const result = await commit({ data: { url: url.trim(), dbTeamName: dbTeamName || null, moveRemovedToFreeAgent, updateExistingOnly, previewedUpdates: preview.counts.updateTeam } });
       toast({
         title: `Roster synced — ${preview.teamName}`,
-        description: `${result.added} added · ${result.updated} updated · ${result.movedToFreeAgent} moved to Free Agent · ${result.alreadyCurrent} already current${result.previewedUpdates !== result.updated + result.alreadyCurrent ? ` · Preview showed ${result.previewedUpdates} updates; refresh the preview if this differs` : ""}`,
+        description: `${result.added} added · ${result.updated} updated · ${result.movedToFreeAgent} moved to Free Agent · ${result.alreadyCurrent} already current${result.duplicateSkipped ? ` · ${result.duplicateSkipped} duplicate matches skipped for review in Dedup` : ""}${result.previewedUpdates !== result.updated + result.alreadyCurrent ? ` · Preview showed ${result.previewedUpdates} updates; refresh the preview if this differs` : ""}`,
       });
       qc.invalidateQueries();
-      setPreview(null);
+      if (!result.duplicateSkipped) setPreview(null);
     } catch (e: any) {
       toast({ title: "Commit failed", description: e?.message ?? String(e), variant: "destructive" });
     }
@@ -1596,7 +1597,7 @@ function EspnRosterTab() {
           </div>
           <div>
             <h3 className="text-base font-semibold text-foreground">Update Team Rosters</h3>
-            <p className="text-xs text-muted-foreground">Add new players, update existing matches in place, and move players no longer on this team to Free Agent. Player IDs, stats, and game history are preserved. Ambiguous matches stop the sync for review.</p>
+            <p className="text-xs text-muted-foreground">Add new players, update existing matches in place, and move players no longer on this team to Free Agent. Duplicate matches are skipped safely while other roster updates continue.</p>
           </div>
         </div>
 
@@ -1642,6 +1643,11 @@ function EspnRosterTab() {
               <button onClick={() => setFilter("none")} className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${filter === "none" ? "bg-muted border-border text-foreground" : "border-border/50 text-muted-foreground hover:text-foreground"}`}>
                 <CheckCircle2 className="w-3 h-3" /> Correct ({preview.counts.alreadyCorrect})
               </button>
+              {preview.counts.duplicateSkipped > 0 && (
+                <button onClick={() => setFilter("duplicate")} className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${filter === "duplicate" ? "bg-amber-500/20 border-amber-500/40 text-amber-300" : "border-amber-500/30 text-amber-300 hover:text-amber-200"}`}>
+                  <GitMerge className="w-3 h-3" /> Review duplicate ({preview.counts.duplicateSkipped})
+                </button>
+              )}
               {preview.counts.deactivate > 0 && (
                 <button onClick={() => setFilter("deactivate")} className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${filter === "deactivate" ? "bg-red-500/20 border-red-500/40 text-red-400" : "border-border/50 text-muted-foreground hover:text-foreground"}`}>
                   <UserMinus className="w-3 h-3" /> Move to Free Agent ({preview.counts.deactivate})
@@ -1655,7 +1661,17 @@ function EspnRosterTab() {
                 onChange={e => setUpdateExistingOnly(!e.target.checked)} />
               Add players missing from the database
             </label>
-            <p className="text-xs text-amber-400">Review the Add and Move lists before applying; ambiguous player names are blocked rather than guessed.</p>
+            <p className="text-xs text-amber-400">Review the Add, duplicate, and Move lists before applying. Duplicate rows are left unchanged and protected from being moved to Free Agent.</p>
+            {preview.counts.duplicateSkipped > 0 && (
+              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 flex items-center justify-between gap-3 flex-wrap">
+                <p className="text-xs text-amber-200">
+                  {preview.counts.duplicateSkipped} roster name{preview.counts.duplicateSkipped === 1 ? "" : "s"} match multiple saved records or need identity review. These names will be skipped; other safe changes can still apply.
+                </p>
+                <Button variant="outline" size="sm" onClick={onReviewDuplicates} className="gap-2 shrink-0">
+                  <GitMerge className="w-3.5 h-3.5" /> Review in Dedup
+                </Button>
+              </div>
+            )}
             <div className="flex items-center gap-4 flex-wrap">
               <div className="flex items-center gap-1.5">
                 <span className="text-xs text-muted-foreground">Store as team name:</span>
@@ -1700,7 +1716,7 @@ function EspnRosterTab() {
         <div className="bg-card border border-border rounded-xl overflow-hidden">
           <div className="px-4 py-3 border-b border-border bg-muted/20">
             <h4 className="text-sm font-semibold text-foreground">
-              {filter === "deactivate" ? `Players to deactivate (${preview.toDeactivate.length})` : `Roster (${visiblePlayers.length} players${filter !== "all" ? ` · filtered` : ""})`}
+              {filter === "deactivate" ? `Players to move to Free Agent (${preview.toDeactivate.length})` : filter === "duplicate" ? `Duplicate matches (${visiblePlayers.length})` : `Roster (${visiblePlayers.length} players${filter !== "all" ? ` · filtered` : ""})`}
             </h4>
           </div>
 
@@ -1727,7 +1743,16 @@ function EspnRosterTab() {
                             <Icon className="w-3 h-3" />{meta.label}
                           </span>
                         </td>
-                        <td className="px-3 py-2 font-medium text-foreground">{p.name}</td>
+                        <td className="px-3 py-2 font-medium text-foreground">
+                          {p.name}
+                          {!!p.duplicateCandidates?.length && (
+                            <div className="mt-1 space-y-0.5 text-[11px] font-normal text-amber-300">
+                              {p.duplicateCandidates.map(candidate => (
+                                <div key={candidate.id}>Saved: {candidate.name} · {candidate.team} · ID {candidate.id}</div>
+                              ))}
+                            </div>
+                          )}
+                        </td>
                         <td className="px-3 py-2 text-muted-foreground">{p.jersey || "—"}</td>
                         <td className="px-3 py-2 text-muted-foreground">{p.position || "—"}</td>
                         <td className="px-3 py-2 text-muted-foreground">
@@ -1745,7 +1770,7 @@ function EspnRosterTab() {
 
           {(filter === "deactivate" || filter === "all") && visibleDeactivate.length > 0 && (
             <div>
-              {filter === "all" && <div className="px-4 py-2 bg-red-500/5 border-t border-red-500/20 text-xs font-semibold text-red-400 flex items-center gap-2"><UserMinus className="w-3.5 h-3.5" />Players to deactivate ({visibleDeactivate.length})</div>}
+              {filter === "all" && <div className="px-4 py-2 bg-red-500/5 border-t border-red-500/20 text-xs font-semibold text-red-400 flex items-center gap-2"><UserMinus className="w-3.5 h-3.5" />Players to move to Free Agent ({visibleDeactivate.length})</div>}
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   {filter === "deactivate" && (

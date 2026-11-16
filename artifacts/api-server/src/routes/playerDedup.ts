@@ -4,6 +4,7 @@ import { db, playersTable, playerGameLogsTable, propLinesTable, savedPlayersTabl
 import { requireAdmin } from "../lib/roleAuth";
 import { AdminMergePlayersBody } from "@workspace/api-zod";
 import { recalcPlayerProps } from "./playerAdmin";
+import { rosterNameKey } from "../lib/rosterSync";
 
 const router: IRouter = Router();
 
@@ -14,7 +15,7 @@ router.get("/admin/players/duplicates", requireAdmin, async (_req, res): Promise
   const groups = new Map<string, typeof all>();
   for (const p of all) {
     // Scope duplicates to the same sport — same name in NFL vs MLB are NOT duplicates
-    const key = `${p.sport}:${p.name.trim().toLowerCase()}`;
+    const key = `${p.sport}:${rosterNameKey(p.name)}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(p);
   }

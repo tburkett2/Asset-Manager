@@ -2877,13 +2877,17 @@ components:
           type: string
         action:
           type: string
-          enum: ["add", "update_team", "none"]
+          enum: ["add", "update_team", "none", "duplicate"]
         existingId:
           type: integer
           nullable: true
         existingTeam:
           type: string
           nullable: true
+        duplicateCandidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/EspnRosterDuplicateCandidate"
 
     EspnRosterDeactivateEntry:
       type: object
@@ -2898,9 +2902,24 @@ components:
         position:
           type: string
 
+    EspnRosterDuplicateCandidate:
+      type: object
+      required: [id, name, team, position]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        team:
+          type: string
+        position:
+          type: string
+        jerseyNumber:
+          type: ["string", "null"]
+
     EspnRosterCounts:
       type: object
-      required: [add, updateTeam, alreadyCorrect, deactivate]
+      required: [add, updateTeam, alreadyCorrect, deactivate, duplicateSkipped]
       properties:
         add:
           type: integer
@@ -2909,6 +2928,8 @@ components:
         alreadyCorrect:
           type: integer
         deactivate:
+          type: integer
+        duplicateSkipped:
           type: integer
 
     EspnRosterPreviewData:
@@ -2960,11 +2981,13 @@ components:
 
     EspnRosterCommitResult:
       type: object
-      required: [added, updated, alreadyCurrent, skipped, movedToFreeAgent, previewedUpdates, teamName, sport]
+      required: [added, updated, alreadyCurrent, skipped, duplicateSkipped, movedToFreeAgent, previewedUpdates, teamName, sport]
       properties:
         added:
           type: integer
         skipped:
+          type: integer
+        duplicateSkipped:
           type: integer
         alreadyCurrent:
           type: integer
