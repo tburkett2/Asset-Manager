@@ -2947,14 +2947,22 @@ components:
           type: boolean
           default: true
           description: Skip unmatched names rather than creating new player records.
+        previewedUpdates:
+          type: integer
+          minimum: 0
+          description: Number of update candidates shown in the preview.
 
     EspnRosterCommitResult:
       type: object
-      required: [added, updated, deactivated, teamName, sport]
+      required: [added, updated, alreadyCurrent, skipped, deactivated, previewedUpdates, teamName, sport]
       properties:
         added:
           type: integer
         skipped:
+          type: integer
+        alreadyCurrent:
+          type: integer
+        previewedUpdates:
           type: integer
         updated:
           type: integer

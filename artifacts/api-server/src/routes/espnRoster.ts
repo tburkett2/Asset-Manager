@@ -316,7 +316,7 @@ router.post("/admin/espn-roster/preview", requireAdmin, async (req, res): Promis
 router.post("/admin/espn-roster/commit", requireAdmin, async (req, res): Promise<void> => {
   const parsed = AdminEspnRosterCommitBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: "Invalid roster update options." }); return; }
-  const { url, dbTeamName, confirmDeactivate, updateExistingOnly } = parsed.data;
+  const { url, dbTeamName, confirmDeactivate, updateExistingOnly, previewedUpdates } = parsed.data;
   if (!url?.trim()) { res.status(400).json({ error: "url is required" }); return; }
 
   let fetched: Awaited<ReturnType<typeof fetchRosterForUrl>>;
@@ -330,7 +330,7 @@ router.post("/admin/espn-roster/commit", requireAdmin, async (req, res): Promise
   const { teamName: espnTeamName, dbSport, players: espnPlayers } = fetched;
   const finalTeamName = fullTeamName(dbSport, dbTeamName?.trim() || espnTeamName);
   try {
-    res.json(await syncRoster(dbSport, finalTeamName, espnPlayers, confirmDeactivate === true, db, updateExistingOnly !== false));
+    res.json(await syncRoster(dbSport, finalTeamName, espnPlayers, confirmDeactivate === true, db, updateExistingOnly !== false, previewedUpdates ?? 0));
   } catch (error) {
     if (!(error instanceof RosterConflict)) throw error;
     res.status(409).json({ error: error.message });

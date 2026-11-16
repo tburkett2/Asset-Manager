@@ -58,6 +58,7 @@ export default function Players() {
   const [team, setTeam] = useState<string>("ALL");
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
+  const [sortBy, setSortBy] = useState<"name" | "team">("name");
 
   const { data: teams = [] } = useListPlayerTeams(
     sport === "ALL" ? undefined : { sport },
@@ -67,7 +68,7 @@ export default function Players() {
     sport: sport === "ALL" ? undefined : sport,
     team: team === "ALL" ? undefined : team,
     search: search || undefined,
-    limit: 100,
+    limit: 1000,
     offset: 0,
   });
 
@@ -78,6 +79,7 @@ export default function Players() {
   }
 
   function toggleSort(key: SortKey) {
+    if (key === "name" || key === "team") setSortBy(key);
     if (sortKey === key) {
       setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     } else {
@@ -142,6 +144,25 @@ export default function Players() {
             ))}
           </SelectContent>
         </Select>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <label htmlFor="players-sort" className="text-sm text-muted-foreground">Sort players by</label>
+        <Select value={sortBy} onValueChange={value => {
+          const key = value as "name" | "team";
+          setSortBy(key);
+          setSortKey(key);
+          setSortDir("asc");
+        }}>
+          <SelectTrigger id="players-sort" className="w-44 bg-card border-border">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="name">Player name</SelectItem>
+            <SelectItem value="team">Team</SelectItem>
+          </SelectContent>
+        </Select>
+        <span className="text-xs text-muted-foreground">Click the Team column to reverse the team order.</span>
       </div>
 
       {/* Table */}

@@ -1564,10 +1564,10 @@ function EspnRosterTab() {
     if (!preview) return;
     if (confirmDeactivate && !window.confirm("Deactivate saved players absent from the fetched roster? Their stats and history will remain saved. Only continue if this is a complete roster.")) return;
     try {
-      const result = await commit({ data: { url: url.trim(), dbTeamName: dbTeamName || null, confirmDeactivate, updateExistingOnly } });
+      const result = await commit({ data: { url: url.trim(), dbTeamName: dbTeamName || null, confirmDeactivate, updateExistingOnly, previewedUpdates: preview.counts.updateTeam } });
       toast({
         title: `Roster synced — ${preview.teamName}`,
-        description: `${result.updated} updated · ${result.skipped ?? 0} unmatched skipped · ${result.added} added · ${result.deactivated} deactivated`,
+        description: `${result.updated} updated · ${result.alreadyCurrent} already current · ${result.skipped} unmatched skipped${result.previewedUpdates !== result.updated + result.alreadyCurrent ? ` · Preview showed ${result.previewedUpdates} updates; roster changed since preview, so check a fresh preview` : ""}`,
       });
       qc.invalidateQueries();
       setPreview(null);

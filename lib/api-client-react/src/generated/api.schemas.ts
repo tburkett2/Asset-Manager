@@ -768,11 +768,18 @@ export interface EspnRosterCommitInput {
   confirmDeactivate?: boolean;
   /** Skip unmatched names rather than creating new player records. */
   updateExistingOnly?: boolean;
+  /**
+     * Number of update candidates shown in the preview.
+     * @minimum 0
+     */
+  previewedUpdates?: number;
 }
 
 export interface EspnRosterCommitResult {
   added: number;
-  skipped?: number;
+  skipped: number;
+  alreadyCurrent: number;
+  previewedUpdates: number;
   updated: number;
   deactivated: number;
   teamName: string;

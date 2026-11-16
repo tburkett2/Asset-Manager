@@ -53,13 +53,13 @@ export function planRoster(sport: string, team: string, roster: RosterPlayer[], 
 /** Re-read under a transaction lock so repeated/concurrent roster syncs reuse IDs. */
 export async function syncRoster(
   sport: string, team: string, roster: RosterPlayer[], deactivate: boolean,
-  database: typeof db = db, updateExistingOnly = true,
+  database: typeof db = db, updateExistingOnly = true, previewedUpdates = 0,
 ) {
   return database.transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"roster-sync:" + sport}))`);
     const existing = await tx.select().from(playersTable).where(eq(playersTable.sport, sport)).for("update");
     const plan = planRoster(sport, team, roster, existing);
-    let added = 0, updated = 0, skipped = 0;
+    let added = 0, updated = 0, skipped = 0, alreadyCurrent = 0;
     for (const { incoming, player, action } of plan.entries) {
       if (!player) {
         if (updateExistingOnly) { skipped++; continue; }
@@ -76,10 +76,12 @@ export async function syncRoster(
           ...(incoming.jersey ? { jerseyNumber: incoming.jersey } : {}),
         }).where(eq(playersTable.id, player.id));
         updated++;
+      } else {
+        alreadyCurrent++;
       }
     }
     const ids = deactivate ? plan.toDeactivate.map(p => p.id) : [];
     if (ids.length) await tx.update(playersTable).set({ activeStatus: false }).where(inArray(playersTable.id, ids));
-    return { added, updated, skipped, deactivated: ids.length, teamName: team, sport };
+    return { added, updated, alreadyCurrent, skipped, previewedUpdates, deactivated: ids.length, teamName: team, sport };
   });
 }

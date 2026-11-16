@@ -12,4 +12,9 @@ export interface EspnRosterCommitInput {
   confirmDeactivate?: boolean;
   /** Skip unmatched names rather than creating new player records. */
   updateExistingOnly?: boolean;
+  /**
+     * Number of update candidates shown in the preview.
+     * @minimum 0
+     */
+  previewedUpdates?: number;
 }
