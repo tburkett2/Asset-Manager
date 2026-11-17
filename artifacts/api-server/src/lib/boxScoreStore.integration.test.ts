@@ -22,6 +22,7 @@ test("repeat imports preserve row IDs and manual corrections; rejected games lea
       const original = logs.find(l => l.playerId === -1000)!;
       const clearedManually = logs.find(l => l.playerId === -1001)!;
       assert.equal(original.points, 10, "fractional provider points are truncated before they are stored");
+      await tx.update(playerGameLogsTable).set({ points: 10.7 }).where(eq(playerGameLogsTable.id, original.id));
       await tx.update(playerGameLogsTable).set({ threePointAttempts: 9 }).where(eq(playerGameLogsTable.id, original.id));
       await tx.update(playerGameLogsTable).set({ threePointAttempts: null }).where(eq(playerGameLogsTable.id, clearedManually.id));
       const secondImport = await saveImportedBoxScores(rows.map((r, index) => ({
@@ -39,6 +40,7 @@ test("repeat imports preserve row IDs and manual corrections; rejected games lea
       logs = await tx.select().from(playerGameLogsTable).where(eq(playerGameLogsTable.gameId, game.id));
       assert.equal(logs.length, 10);
       assert.equal(logs.find(l => l.id === original.id)?.threePointAttempts, 9);
+      assert.equal(logs.find(l => l.id === original.id)?.points, 10, "reimport normalizes existing fractional points while preserving other manual fields");
       assert.equal(logs.find(l => l.id === original.id)?.offensiveRebounds, 0, "a real zero stat is counted and saved");
       assert.equal(logs.find(l => l.playerId === -1001)?.threePointAttempts, null, "a manually cleared stat is not restored by the feed");
       assert.equal(logs.find(l => l.playerId === -1002)?.threePointAttempts, 6);

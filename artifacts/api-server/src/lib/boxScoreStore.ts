@@ -47,7 +47,16 @@ export async function saveImportedBoxScores(rows: any[], rejectedGames = new Map
         for (const row of logs) {
           const [existing] = await tx.select().from(playerGameLogsTable).where(and(
             eq(playerGameLogsTable.gameId, game.id), eq(playerGameLogsTable.playerId, row.playerId))).for("update");
-          const stats = mergeImportedStats(existing, row, source, checkedAt);
+          const normalizedExisting = existing?.points == null
+            ? existing
+            : { ...existing, points: wholeNumber(existing.points) };
+          const stats = mergeImportedStats(normalizedExisting, row, source, checkedAt);
+          // Fractional legacy/manual point values are invalid for a single-game box score.
+          // Normalize them even when the import-baseline rules protect other manual fields.
+          const normalizedPoints = existing?.points == null ? null : wholeNumber(existing.points);
+          if (normalizedPoints !== null && existing?.points !== normalizedPoints) {
+            stats.points = normalizedPoints;
+          }
           protectedInGame += stats.importBaseline.protectedFields.length;
           if (existing) {
             const [saved] = await tx.update(playerGameLogsTable).set(stats)
