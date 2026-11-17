@@ -1205,6 +1205,12 @@ paths:
       operationId: adminApplyBoxScoreFormatBackfill
       tags: [admin]
       summary: Start a background historical box score update (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+                $ref: "#/components/schemas/BoxScoreFormatBackfillScope"
       responses:
         "200":
           description: Background update job
@@ -3340,6 +3346,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BoxScoreFormatBackfillSport"
+
+    BoxScoreFormatBackfillScope:
+      type: object
+      required: [sport]
+      properties:
+        sport:
+          type: string
+          enum: [all, NBA, WNBA, NFL, MLB]
 
     BoxScoreFormatBackfillResult:
       type: object

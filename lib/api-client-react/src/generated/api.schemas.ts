@@ -933,6 +933,21 @@ export interface BoxScoreFormatBackfillPreview {
   bySport: BoxScoreFormatBackfillSport[];
 }
 
+export type BoxScoreFormatBackfillScopeSport = typeof BoxScoreFormatBackfillScopeSport[keyof typeof BoxScoreFormatBackfillScopeSport];
+
+
+export const BoxScoreFormatBackfillScopeSport = {
+  all: 'all',
+  NBA: 'NBA',
+  WNBA: 'WNBA',
+  NFL: 'NFL',
+  MLB: 'MLB',
+} as const;
+
+export interface BoxScoreFormatBackfillScope {
+  sport: BoxScoreFormatBackfillScopeSport;
+}
+
 export interface BoxScoreFormatBackfillResult {
   fractionalPointsNormalized: number;
   providerResults: LiveImportResult[];

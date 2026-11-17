@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   getPendingGameBatches,
   mergeProviderResult,
+  scopeBackfillTargets,
   toBoxScoreBackfillJobView,
 } from "./boxScoreBackfillJobUtils";
 
@@ -14,6 +15,13 @@ test("resumed batches skip game IDs already saved in the job checkpoint", () => 
   );
   assert.deepEqual(getPendingGameBatches(targetIds, targetIds, 5), []);
   assert.throws(() => getPendingGameBatches(targetIds, [], 0), /positive integer/);
+});
+
+test("sport-specific updates keep other leagues out of the job", () => {
+  const targets = { MLB: [1, 2], NBA: [3], NFL: [4] };
+  assert.deepEqual(scopeBackfillTargets(targets, "NBA"), { NBA: [3] });
+  assert.deepEqual(scopeBackfillTargets(targets, "all"), targets);
+  assert.deepEqual(scopeBackfillTargets(targets, "WNBA"), {});
 });
 
 test("job view reports saved game progress by sport for a returning admin", () => {

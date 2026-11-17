@@ -21,6 +21,7 @@ import { logger } from "./logger";
 import {
   getPendingGameBatches,
   mergeProviderResult,
+  scopeBackfillTargets,
   SPORT_ORDER,
   toBoxScoreBackfillJobView,
   type BoxScoreBackfillJobView,
@@ -71,13 +72,19 @@ export async function getLatestBoxScoreBackfillJob(): Promise<BoxScoreBackfillJo
   return job ? toBoxScoreBackfillJobView(job) : null;
 }
 
-export async function startBoxScoreBackfillJob(): Promise<{ job: BoxScoreBackfillJobView; alreadyRunning: boolean }> {
+export async function startBoxScoreBackfillJob(
+  scopeSport: BoxScoreBackfillSport | "all" = "all",
+): Promise<{ job: BoxScoreBackfillJobView; alreadyRunning: boolean }> {
   const snapshot = await getBackfillSnapshot();
-  const targetGameIds: BoxScoreBackfillTargetMap = {};
+  const allTargetGameIds: BoxScoreBackfillTargetMap = {};
   for (const [sport, data] of snapshot.targets) {
-    if (data.gameIds.size) targetGameIds[sport] = [...data.gameIds];
+    if (data.gameIds.size) allTargetGameIds[sport] = [...data.gameIds];
   }
+  const targetGameIds = scopeBackfillTargets(allTargetGameIds, scopeSport);
   const totalGames = Object.values(targetGameIds).reduce((total, ids) => total + (ids?.length ?? 0), 0);
+  const selectedSportWork = scopeSport === "all"
+    ? snapshot.fractionalPointRows
+    : (snapshot.targets.get(scopeSport)?.gameIds.size ?? 0);
 
   const started = await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(${WORKER_LOCK_CLASS}, ${START_LOCK_ID})`);
@@ -86,16 +93,20 @@ export async function startBoxScoreBackfillJob(): Promise<{ job: BoxScoreBackfil
       .orderBy(asc(boxScoreBackfillJobsTable.id))
       .limit(1);
     if (active) return { job: active, alreadyRunning: true };
-    if (!totalGames && !snapshot.fractionalPointRows) throw new NoBoxScoreBackfillWorkError();
+    if (!totalGames && !selectedSportWork) throw new NoBoxScoreBackfillWorkError();
 
     const [job] = await tx.insert(boxScoreBackfillJobsTable).values({
       status: "queued",
       targetGameIds,
       completedGameIds: {},
       initialFractionalPointRows: snapshot.fractionalPointRows,
-      initialLogsWithMissingStats: snapshot.logsWithMissingStats,
-      initialMissingValues: snapshot.bySport.reduce((sum, item) => sum + item.missingValues, 0),
-      initialBySport: snapshot.bySport,
+      initialLogsWithMissingStats: snapshot.bySport
+        .filter((item) => scopeSport === "all" || item.sport === scopeSport)
+        .reduce((sum, item) => sum + item.logRows, 0),
+      initialMissingValues: snapshot.bySport
+        .filter((item) => scopeSport === "all" || item.sport === scopeSport)
+        .reduce((sum, item) => sum + item.missingValues, 0),
+      initialBySport: snapshot.bySport.filter((item) => scopeSport === "all" || item.sport === scopeSport),
       totalGames,
       processedGames: 0,
       currentSport: null,
@@ -139,12 +150,10 @@ export async function retryBoxScoreBackfillJob(id: number): Promise<BoxScoreBack
   return job ? toBoxScoreBackfillJobView(job) : null;
 }
 
-async function updateJob(id: number, values: Partial<typeof boxScoreBackfillJobsTable.$inferInsert>): Promise<BoxScoreBackfillJob | undefined> {
-  const [job] = await db.update(boxScoreBackfillJobsTable)
+async function updateJob(id: number, values: Partial<typeof boxScoreBackfillJobsTable.$inferInsert>): Promise<void> {
+  await db.update(boxScoreBackfillJobsTable)
     .set({ ...values, updatedAt: new Date() })
-    .where(eq(boxScoreBackfillJobsTable.id, id))
-    .returning();
-  return job;
+    .where(eq(boxScoreBackfillJobsTable.id, id));
 }
 
 async function reloadJob(id: number): Promise<BoxScoreBackfillJob | undefined> {
@@ -165,13 +174,18 @@ async function normalizePoints(job: BoxScoreBackfillJob): Promise<BoxScoreBackfi
       ))
       .returning({ playerId: playerGameLogsTable.playerId });
     const playerIds = uniqueNumbers(normalizedRows.map((row) => row.playerId));
-    const [updated] = await tx.update(boxScoreBackfillJobsTable).set({
+    await tx.update(boxScoreBackfillJobsTable).set({
       normalizationDone: true,
       normalizationPlayerIds: playerIds,
       fractionalPointsNormalized: normalizedRows.length,
       updatedAt: new Date(),
-    }).where(eq(boxScoreBackfillJobsTable.id, job.id)).returning();
-    return updated;
+    }).where(eq(boxScoreBackfillJobsTable.id, job.id));
+    return {
+      ...job,
+      normalizationDone: true,
+      normalizationPlayerIds: playerIds,
+      fractionalPointsNormalized: normalizedRows.length,
+    };
   });
 }
 
@@ -179,25 +193,34 @@ async function processJob(jobId: number): Promise<void> {
   let job = await reloadJob(jobId);
   if (!job) return;
   if (job.status !== "running") {
-    job = await updateJob(jobId, {
+    await updateJob(jobId, {
       status: "running",
       startedAt: job.startedAt ?? new Date(),
       failureMessage: null,
       completedAt: null,
-    }) ?? job;
+    });
+    job = {
+      ...job,
+      status: "running",
+      startedAt: job.startedAt ?? new Date(),
+      failureMessage: null,
+      completedAt: null,
+    };
   }
 
   try {
     job = await normalizePoints(job);
     if (!job.propsRecalculated) {
       for (const playerId of job.normalizationPlayerIds ?? []) await recalcPlayerProps(playerId);
-      job = await updateJob(jobId, { propsRecalculated: true }) ?? job;
+      await updateJob(jobId, { propsRecalculated: true });
+      job = { ...job, propsRecalculated: true };
     }
 
     for (const sport of SPORT_ORDER) {
       const targetIds = job.targetGameIds[sport] ?? [];
       if (!targetIds.length) continue;
-      job = await updateJob(jobId, { currentSport: sport }) ?? job;
+      await updateJob(jobId, { currentSport: sport });
+      job = { ...job, currentSport: sport };
 
       let completed = new Set(job.completedGameIds[sport] ?? []);
       const pendingBatches = getPendingGameBatches(targetIds, [...completed], GAME_BATCH_SIZE);
@@ -209,11 +232,17 @@ async function processJob(jobId: number): Promise<void> {
           [sport]: nextCompletedIds,
         };
         const nextProviderResults = mergeProviderResult(job.providerResults ?? [], result);
-        job = await updateJob(jobId, {
+        await updateJob(jobId, {
           completedGameIds: nextCompletedMap,
           processedGames: countCompleted(nextCompletedMap),
           providerResults: nextProviderResults,
-        }) ?? job;
+        });
+        job = {
+          ...job,
+          completedGameIds: nextCompletedMap,
+          processedGames: countCompleted(nextCompletedMap),
+          providerResults: nextProviderResults,
+        };
         completed = new Set(nextCompletedIds);
         logger.info({
           jobId,
@@ -239,7 +268,8 @@ async function processJob(jobId: number): Promise<void> {
     });
     logger.info({ jobId }, "Box-score backfill completed");
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Box-score backfill failed unexpectedly.";
+    const rootError = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+    const message = rootError instanceof Error ? rootError.message : "Box-score backfill failed unexpectedly.";
     await updateJob(jobId, {
       status: "failed",
       failureMessage: message.slice(0, MESSAGE_LIMIT),

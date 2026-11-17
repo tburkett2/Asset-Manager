@@ -35,6 +35,8 @@ export * from './boxScoreFormatBackfillPreview';
 export * from './boxScoreFormatBackfillProviderResult';
 export * from './boxScoreFormatBackfillProviderResultAddedByStat';
 export * from './boxScoreFormatBackfillResult';
+export * from './boxScoreFormatBackfillScope';
+export * from './boxScoreFormatBackfillScopeSport';
 export * from './boxScoreFormatBackfillSport';
 export * from './boxScoreFormatBackfillSportProgress';
 export * from './boxScoreFormatBackfillStartResult';

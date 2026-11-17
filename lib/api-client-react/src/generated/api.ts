@@ -35,6 +35,7 @@ import type {
   BoxScoreFormatBackfillJob,
   BoxScoreFormatBackfillLatestJob,
   BoxScoreFormatBackfillPreview,
+  BoxScoreFormatBackfillScope,
   BoxScoreFormatBackfillStartResult,
   BoxScoreImportOptions,
   BoxScoreInput,
@@ -4609,14 +4610,15 @@ export const getAdminApplyBoxScoreFormatBackfillUrl = () => {
 /**
  * @summary Start a background historical box score update (admin)
  */
-export const adminApplyBoxScoreFormatBackfill = async ( options?: RequestInit): Promise<BoxScoreFormatBackfillStartResult> => {
+export const adminApplyBoxScoreFormatBackfill = async (boxScoreFormatBackfillScope: BoxScoreFormatBackfillScope, options?: RequestInit): Promise<BoxScoreFormatBackfillStartResult> => {
 
   return customFetch<BoxScoreFormatBackfillStartResult>(getAdminApplyBoxScoreFormatBackfillUrl(),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      boxScoreFormatBackfillScope,)
   }
 );}
 
@@ -4624,8 +4626,8 @@ export const adminApplyBoxScoreFormatBackfill = async ( options?: RequestInit): 
 
 
 export const getAdminApplyBoxScoreFormatBackfillMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminApplyBoxScoreFormatBackfill>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof adminApplyBoxScoreFormatBackfill>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminApplyBoxScoreFormatBackfill>>, TError,{data: BodyType<BoxScoreFormatBackfillScope>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminApplyBoxScoreFormatBackfill>>, TError,{data: BodyType<BoxScoreFormatBackfillScope>}, TContext> => {
 
 const mutationKey = ['adminApplyBoxScoreFormatBackfill'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -4637,10 +4639,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminApplyBoxScoreFormatBackfill>>, void> = () => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminApplyBoxScoreFormatBackfill>>, {data: BodyType<BoxScoreFormatBackfillScope>}> = (props) => {
+          const {data} = props ?? {};
 
-
-          return  adminApplyBoxScoreFormatBackfill(requestOptions)
+          return  adminApplyBoxScoreFormatBackfill(data,requestOptions)
         }
 
 
@@ -4651,18 +4653,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type AdminApplyBoxScoreFormatBackfillMutationResult = NonNullable<Awaited<ReturnType<typeof adminApplyBoxScoreFormatBackfill>>>
-
+    export type AdminApplyBoxScoreFormatBackfillMutationBody = BodyType<BoxScoreFormatBackfillScope>
     export type AdminApplyBoxScoreFormatBackfillMutationError = ErrorType<unknown>
 
     /**
  * @summary Start a background historical box score update (admin)
  */
 export const useAdminApplyBoxScoreFormatBackfill = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminApplyBoxScoreFormatBackfill>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminApplyBoxScoreFormatBackfill>>, TError,{data: BodyType<BoxScoreFormatBackfillScope>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof adminApplyBoxScoreFormatBackfill>>,
         TError,
-        void,
+        {data: BodyType<BoxScoreFormatBackfillScope>},
         TContext
       > => {
       return useMutation(getAdminApplyBoxScoreFormatBackfillMutationOptions(options));

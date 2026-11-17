@@ -7,6 +7,7 @@ import {
   importAll,
 } from "../lib/dataImport";
 import {
+  AdminApplyBoxScoreFormatBackfillBody,
   AdminApplyBoxScoreFormatBackfillResponse,
   AdminGetLatestBoxScoreFormatBackfillJobResponse,
   AdminImportLiveScheduleBody,
@@ -32,9 +33,14 @@ router.get("/admin/box-scores/format-backfill/preview", requireAdmin, async (_re
   res.json(AdminPreviewBoxScoreFormatBackfillResponse.parse(preview));
 });
 
-router.post("/admin/box-scores/format-backfill", requireAdmin, async (_req, res): Promise<void> => {
+router.post("/admin/box-scores/format-backfill", requireAdmin, async (req, res): Promise<void> => {
+  const body = AdminApplyBoxScoreFormatBackfillBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: "Choose all supported sports, NBA, WNBA, NFL, or MLB." });
+    return;
+  }
   try {
-    const result = await startBoxScoreBackfillJob();
+    const result = await startBoxScoreBackfillJob(body.data.sport);
     res.status(200).json(AdminApplyBoxScoreFormatBackfillResponse.parse(result));
   } catch (error) {
     if (error instanceof NoBoxScoreBackfillWorkError) {

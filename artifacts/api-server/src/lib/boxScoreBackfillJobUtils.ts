@@ -37,6 +37,14 @@ export type BoxScoreBackfillJobView = {
   sportProgress: Array<{ sport: BoxScoreBackfillSport; games: number; processedGames: number }>;
 };
 
+export function scopeBackfillTargets(
+  targets: BoxScoreBackfillTargetMap,
+  scopeSport: BoxScoreBackfillSport | "all",
+): BoxScoreBackfillTargetMap {
+  if (scopeSport === "all") return { ...targets };
+  return Object.hasOwn(targets, scopeSport) ? { [scopeSport]: targets[scopeSport] } : {};
+}
+
 export function toBoxScoreBackfillJobView(job: BoxScoreBackfillJob): BoxScoreBackfillJobView {
   const targets = job.targetGameIds ?? {};
   const completed = job.completedGameIds ?? {};

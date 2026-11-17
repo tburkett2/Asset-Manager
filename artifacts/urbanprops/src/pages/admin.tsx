@@ -606,6 +606,7 @@ function LiveImportTab() {
   const [boxscoreFromDate, setBoxscoreFromDate] = useState("");
   const [boxscoreGameLimit, setBoxscoreGameLimit] = useState("10");
   const [backfillPreview, setBackfillPreview] = useState<any>(null);
+  const [backfillSport, setBackfillSport] = useState("all");
   const backfillJob = backfillJobData?.job ?? null;
   const backfillJobActive = backfillJob?.status === "queued" || backfillJob?.status === "running";
   const lastNotifiedBackfillState = useRef<string | null>(null);
@@ -616,6 +617,12 @@ function LiveImportTab() {
     ? backfillJob?.providerResults.reduce((sum, result) => sum + (result.addedValues ?? 0), 0) ?? 0
     : null;
   const backfillRemainingValueTotal = backfillJob?.remainingBySport.reduce((sum, sport) => sum + sport.missingValues, 0) ?? 0;
+  const selectedSportGameCount = backfillPreview?.bySport.find(
+    (sport: any) => sport.sport === backfillSport,
+  )?.games ?? 0;
+  const selectedBackfillHasWork = backfillSport === "all"
+    ? Boolean(backfillPreview && (backfillPreview.fractionalPointRows > 0 || backfillPreview.gamesNeedingRefresh > 0))
+    : selectedSportGameCount > 0;
   const additionalLeague = !["MLB", "NFL", "NBA", "WNBA"].includes(activeSport);
   const tennis = activeSport === "ATP" || activeSport === "WTA";
   const rosterAvailable = !["NCAABB", "NCAASB"].includes(activeSport);
@@ -714,11 +721,11 @@ function LiveImportTab() {
 
   const handleStartBoxScoreBackfill = async () => {
     const confirmed = window.confirm(
-      "Start updating existing box scores in the background? Fractional points will be truncated toward zero. Available free feeds will fill missing MLB, NFL, NBA, and WNBA stats; existing non-null and manually edited values will be preserved.",
+      `Start updating ${backfillSport === "all" ? "all supported sports" : backfillSport} box scores in the background? Fractional points will be truncated toward zero across all leagues. Available free feeds will fill missing stats for the selected scope; existing non-null and manually edited values will be preserved.`,
     );
     if (!confirmed) return;
     try {
-      const response = await startBoxScoreBackfill();
+      const response = await startBoxScoreBackfill({ data: { sport: backfillSport as any } });
       queryClient.setQueryData(backfillJobQueryKey, { job: response.job });
       toast({
         title: response.alreadyRunning ? "Box-score update is already running" : "Box-score update started",
@@ -784,6 +791,18 @@ function LiveImportTab() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Select value={backfillSport} onValueChange={setBackfillSport}>
+            <SelectTrigger className="h-9 w-48 text-xs" aria-label="Choose leagues for box-score update">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All supported sports</SelectItem>
+              <SelectItem value="MLB">MLB only</SelectItem>
+              <SelectItem value="NBA">NBA only</SelectItem>
+              <SelectItem value="NFL">NFL only</SelectItem>
+              <SelectItem value="WNBA">WNBA only</SelectItem>
+            </SelectContent>
+          </Select>
           <Button
             size="sm"
             variant="outline"
@@ -808,8 +827,7 @@ function LiveImportTab() {
             <Button
               size="sm"
               onClick={handleStartBoxScoreBackfill}
-              disabled={anyLoading || loadingBackfillPreview || !backfillPreview ||
-                (backfillPreview.fractionalPointRows === 0 && backfillPreview.gamesNeedingRefresh === 0)}
+              disabled={anyLoading || loadingBackfillPreview || !selectedBackfillHasWork}
               className="gap-2"
             >
               {startingBackfill ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}

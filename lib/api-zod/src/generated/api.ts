@@ -1807,6 +1807,10 @@ export const AdminPreviewBoxScoreFormatBackfillResponse = zod.object({
 /**
  * @summary Start a background historical box score update (admin)
  */
+export const AdminApplyBoxScoreFormatBackfillBody = zod.object({
+  "sport": zod.enum(['all', 'NBA', 'WNBA', 'NFL', 'MLB'])
+})
+
 export const AdminApplyBoxScoreFormatBackfillResponse = zod.object({
   "job": zod.object({
   "id": zod.number(),
