@@ -927,6 +927,29 @@ export const GetLeaderboardResponse = zod.array(GetLeaderboardResponseItem)
 
 
 /**
+ * @summary Get current-season basketball team ratings
+ */
+export const GetTeamLeaderboardParams = zod.object({
+  "sport": zod.enum(['NBA', 'WNBA'])
+})
+
+export const GetTeamLeaderboardResponseItem = zod.object({
+  "sport": zod.string(),
+  "season": zod.number(),
+  "seasonLabel": zod.string(),
+  "team": zod.string(),
+  "gamesPlayed": zod.number(),
+  "offensiveRating": zod.number().nullable(),
+  "offensiveRank": zod.number().nullable(),
+  "defensiveRating": zod.number().nullable(),
+  "defensiveRank": zod.number().nullable(),
+  "grade": zod.string().nullable(),
+  "gradeScore": zod.number().nullable()
+})
+export const GetTeamLeaderboardResponse = zod.array(GetTeamLeaderboardResponseItem)
+
+
+/**
  * @summary Get latest odds (premium)
  */
 export const listOddsQueryLimitDefault = 50;

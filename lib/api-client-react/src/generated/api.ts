@@ -120,6 +120,7 @@ import type {
   TeamMatchupResult,
   TeamMetricInput,
   TeamMetricRow,
+  TeamRatingEntry,
   UpdateBetInput,
   UpdateUserTierInput,
   UpsertLeagueInput,
@@ -2108,6 +2109,83 @@ export function useGetLeaderboard<TData = Awaited<ReturnType<typeof getLeaderboa
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetLeaderboardQueryOptions(sport,statType,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetTeamLeaderboardUrl = (sport: 'NBA' | 'WNBA',) => {
+
+
+
+
+  return `/api/team-leaderboards/${sport}`
+}
+
+/**
+ * @summary Get current-season basketball team ratings
+ */
+export const getTeamLeaderboard = async (sport: 'NBA' | 'WNBA', options?: RequestInit): Promise<TeamRatingEntry[]> => {
+
+  return customFetch<TeamRatingEntry[]>(getGetTeamLeaderboardUrl(sport),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTeamLeaderboardQueryKey = (sport: 'NBA' | 'WNBA',) => {
+    return [
+    `/api/team-leaderboards/${sport}`
+    ] as const;
+    }
+
+
+export const getGetTeamLeaderboardQueryOptions = <TData = Awaited<ReturnType<typeof getTeamLeaderboard>>, TError = ErrorType<unknown>>(sport: 'NBA' | 'WNBA', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTeamLeaderboard>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTeamLeaderboardQueryKey(sport);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTeamLeaderboard>>> = ({ signal }) => getTeamLeaderboard(sport, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(sport), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTeamLeaderboard>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTeamLeaderboardQueryResult = NonNullable<Awaited<ReturnType<typeof getTeamLeaderboard>>>
+export type GetTeamLeaderboardQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get current-season basketball team ratings
+ */
+
+export function useGetTeamLeaderboard<TData = Awaited<ReturnType<typeof getTeamLeaderboard>>, TError = ErrorType<unknown>>(
+ sport: 'NBA' | 'WNBA', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTeamLeaderboard>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTeamLeaderboardQueryOptions(sport,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

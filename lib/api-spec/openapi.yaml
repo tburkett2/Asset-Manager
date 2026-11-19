@@ -561,6 +561,28 @@ paths:
                 items:
                   $ref: "#/components/schemas/LeaderboardEntry"
 
+  /team-leaderboards/{sport}:
+    get:
+      operationId: getTeamLeaderboard
+      tags: [leaderboards]
+      summary: Get current-season basketball team ratings
+      parameters:
+        - name: sport
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [NBA, WNBA]
+      responses:
+        "200":
+          description: Current-season team ratings, ranks, and combined grades
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TeamRatingEntry"
+
   /odds:
     get:
       operationId: listOdds
@@ -2509,6 +2531,33 @@ components:
           type: number
         gamesPlayed:
           type: ["integer", "null"]
+
+    TeamRatingEntry:
+      type: object
+      required: [sport, season, seasonLabel, team, gamesPlayed, offensiveRating, offensiveRank, defensiveRating, defensiveRank, grade, gradeScore]
+      properties:
+        sport:
+          type: string
+        season:
+          type: integer
+        seasonLabel:
+          type: string
+        team:
+          type: string
+        gamesPlayed:
+          type: integer
+        offensiveRating:
+          type: ["number", "null"]
+        offensiveRank:
+          type: ["integer", "null"]
+        defensiveRating:
+          type: ["number", "null"]
+        defensiveRank:
+          type: ["integer", "null"]
+        grade:
+          type: ["string", "null"]
+        gradeScore:
+          type: ["number", "null"]
 
     OddsEntry:
       type: object

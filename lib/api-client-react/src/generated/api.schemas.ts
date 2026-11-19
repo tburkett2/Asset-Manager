@@ -407,6 +407,26 @@ export interface LeaderboardEntry {
   gamesPlayed?: number | null;
 }
 
+export interface TeamRatingEntry {
+  sport: string;
+  season: number;
+  seasonLabel: string;
+  team: string;
+  gamesPlayed: number;
+  /** @nullable */
+  offensiveRating: number | null;
+  /** @nullable */
+  offensiveRank: number | null;
+  /** @nullable */
+  defensiveRating: number | null;
+  /** @nullable */
+  defensiveRank: number | null;
+  /** @nullable */
+  grade: string | null;
+  /** @nullable */
+  gradeScore: number | null;
+}
+
 export interface OddsEntry {
   id: number;
   sport: string;

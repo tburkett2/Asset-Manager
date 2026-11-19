@@ -1,7 +1,9 @@
 import { Router, type IRouter } from "express";
-import { eq, sql, and } from "drizzle-orm";
-import { db, playersTable, playerGameLogsTable } from "@workspace/db";
-import { GetLeaderboardParams } from "@workspace/api-zod";
+import { and, eq, gte, inArray, isNotNull, lt, lte, sql } from "drizzle-orm";
+import { db, gamesTable, playersTable, playerGameLogsTable } from "@workspace/db";
+import { GetLeaderboardParams, GetTeamLeaderboardParams, GetTeamLeaderboardResponse } from "@workspace/api-zod";
+import { currentSeason } from "../lib/seasons";
+import { calculateTeamRatings } from "../lib/teamRatings";
 
 const router: IRouter = Router();
 
@@ -111,7 +113,6 @@ router.get("/leaderboards/:sport/:statType", async (req, res): Promise<void> => 
         GROUP BY p.id, p.name, p.team, p.sport, p.position
         HAVING COUNT(*) >= 3
         ORDER BY AVG(pp.pie) DESC NULLS LAST
-        LIMIT 25
       `));
 
       res.json(result.rows);
@@ -139,13 +140,71 @@ router.get("/leaderboards/:sport/:statType", async (req, res): Promise<void> => 
       GROUP BY p.id, p.name, p.team, p.sport, p.position
       HAVING COUNT(gl.id) >= 3
       ORDER BY AVG(gl.${sql.identifier(col)}) DESC NULLS LAST
-      LIMIT 25
     `);
 
     res.json(rows.rows);
   } catch (e: any) {
     res.status(400).json({ error: `Invalid stat: ${statType} — ${e?.message}` });
   }
+});
+
+router.get("/team-leaderboards/:sport", async (req, res): Promise<void> => {
+  const params = GetTeamLeaderboardParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const sport = params.data.sport.toUpperCase();
+  if (!["NBA", "WNBA"].includes(sport)) {
+    res.status(400).json({ error: "Team offensive and defensive ratings are available for NBA and WNBA." });
+    return;
+  }
+
+  let season;
+  try {
+    season = currentSeason(sport);
+  } catch (error) {
+    res.status(503).json({ error: (error as Error).message });
+    return;
+  }
+
+  const games = await db.select({
+    id: gamesTable.id,
+    sport: gamesTable.sport,
+    season: gamesTable.season,
+    phase: gamesTable.phase,
+    date: gamesTable.date,
+    status: gamesTable.status,
+    homeScore: gamesTable.homeScore,
+    awayScore: gamesTable.awayScore,
+    homeTeam: gamesTable.homeTeam,
+    awayTeam: gamesTable.awayTeam,
+  }).from(gamesTable).where(and(
+    eq(gamesTable.sport, sport),
+    gte(gamesTable.date, season.start),
+    lt(gamesTable.date, season.end),
+    lte(gamesTable.date, season.today),
+    eq(gamesTable.status, "final"),
+    isNotNull(gamesTable.homeScore),
+    isNotNull(gamesTable.awayScore),
+  ));
+
+  const logs = games.length
+    ? await db.select({
+        gameId: playerGameLogsTable.gameId,
+        homeAway: playerGameLogsTable.homeAway,
+        points: playerGameLogsTable.points,
+        fieldGoalAttempts: playerGameLogsTable.fieldGoalAttempts,
+        freeThrowAttempts: playerGameLogsTable.freeThrowAttempts,
+        offensiveRebounds: playerGameLogsTable.offensiveRebounds,
+        turnovers: playerGameLogsTable.turnovers,
+      }).from(playerGameLogsTable)
+        .where(inArray(playerGameLogsTable.gameId, games.map((game) => game.id)))
+    : [];
+
+  const ratings = calculateTeamRatings(sport, season, games, logs);
+  res.json(GetTeamLeaderboardResponse.parse(ratings));
 });
 
 export { SPORT_STATS };

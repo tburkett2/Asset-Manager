@@ -146,6 +146,7 @@ export * from './teamMatchupResultRecentFormAwayItem';
 export * from './teamMatchupResultRecentFormHomeItem';
 export * from './teamMetricInput';
 export * from './teamMetricRow';
+export * from './teamRatingEntry';
 export * from './teamRecord';
 export * from './topPerformerEntry';
 export * from './trendDataPoint';
