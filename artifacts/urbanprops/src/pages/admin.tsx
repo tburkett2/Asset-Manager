@@ -55,7 +55,7 @@ const TABS: { key: AdminTab; label: string; icon: any }[] = [
   { key: "players", label: "Players", icon: Activity },
   { key: "leagues", label: "Leagues", icon: Trophy },
   { key: "teams", label: "Teams", icon: Building2 },
-  { key: "import", label: "CSV Import", icon: Upload },
+  { key: "import", label: "Data Import", icon: Upload },
   { key: "tools", label: "Tools", icon: Database },
 ];
 
@@ -1107,6 +1107,8 @@ function GameBoxscoreImportSection() {
   const [gameId,     setGameId]     = useState<string>("");
   const [csvData,    setCsvData]    = useState("");
   const [importErrs, setImportErrs] = useState<string[]>([]);
+  const [fileBusy, setFileBusy] = useState(false);
+  const [fileStatus, setFileStatus] = useState<{ message: string; error?: boolean } | null>(null);
   const [dateFrom,   setDateFrom]   = useState("");
   const [dateTo,     setDateTo]     = useState("");
 
@@ -1132,6 +1134,33 @@ function GameBoxscoreImportSection() {
 
   const selectedGame = (games as any[]).find((g: any) => String(g.id) === gameId);
 
+  const handleBoxscoreFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+
+    setFileBusy(true);
+    setFileStatus(null);
+    try {
+      const { readBoxscoreSpreadsheet } = await import("@/lib/boxscoreSpreadsheet");
+      const parsed = await readBoxscoreSpreadsheet(file);
+      setCsvData(parsed.csvData);
+      setImportErrs([]);
+      setNotFoundList([]);
+      setQuickForms([]);
+      setFileStatus({
+        message: `Loaded ${parsed.rowCount} player rows from ${file.name}${parsed.worksheetName ? ` · sheet: ${parsed.worksheetName}` : ""}. Review the rows below before importing.`,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not read the selected file.";
+      setFileStatus({ message: `${message} The current pasted or loaded data was left unchanged.`, error: true });
+      toast({ title: "File could not be loaded", description: message, variant: "destructive" });
+    } finally {
+      setFileBusy(false);
+    }
+  };
+
   const runImport = async () => {
     const result = await importBoxscore({ gameId: parseInt(gameId, 10), data: { csvData } }) as any;
     toast({
@@ -1147,7 +1176,7 @@ function GameBoxscoreImportSection() {
 
   const handleImport = async () => {
     if (!gameId) { toast({ title: "Select a game first", variant: "destructive" }); return; }
-    if (!csvData.trim()) { toast({ title: "Paste CSV data first", variant: "destructive" }); return; }
+    if (!csvData.trim()) { toast({ title: "Upload a file or paste CSV data first", variant: "destructive" }); return; }
     setImportErrs([]);
     setNotFoundList([]);
     setQuickForms([]);
@@ -1239,19 +1268,37 @@ function GameBoxscoreImportSection() {
         )}
       </div>
 
-      {/* Step 3 — CSV */}
+      {/* Step 3 — spreadsheet or CSV */}
       <div className="space-y-1.5">
-        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Step 3 · Paste CSV</p>
+        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Step 3 · Upload or paste box score</p>
+        <label className="block text-xs text-muted-foreground" htmlFor="game-boxscore-file">
+          Upload a CSV, Excel 97–2003 (.xls), or OpenDocument (.ods) file. Only the first visible sheet is used; .xlsx is not supported.
+        </label>
+        <Input
+          id="game-boxscore-file"
+          type="file"
+          accept=".csv,.xls,.ods,text/csv,application/vnd.ms-excel,application/vnd.oasis.opendocument.spreadsheet"
+          onChange={handleBoxscoreFile}
+          disabled={fileBusy}
+          className="h-auto py-2 text-xs file:mr-3 file:rounded file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-foreground"
+        />
+        {fileBusy && <p className="text-xs text-muted-foreground">Reading spreadsheet…</p>}
+        {fileStatus && (
+          <p className={`text-xs ${fileStatus.error ? "text-destructive" : "text-emerald-500"}`} role={fileStatus.error ? "alert" : "status"}>
+            {fileStatus.message}
+          </p>
+        )}
         <p className="text-xs text-muted-foreground font-mono bg-muted/30 rounded px-2 py-1.5 break-all">{SPORT_CSV_HINTS[sport]}</p>
+        <p className="text-xs text-muted-foreground">Or paste CSV data directly:</p>
         <Textarea
           placeholder={`player_name,team,min,pts,reb,ast,stl,blk,tov,fgm,fga,tpm,tpa,ftm,fta,oreb,dreb,pf,plus_minus\nA. Wilson,Washington Mystics,32,28,8,4,2,1,2,10,18,2,5,6,8,1,7,3,12`}
           value={csvData}
-          onChange={e => setCsvData(e.target.value)}
+          onChange={e => { setCsvData(e.target.value); setFileStatus(null); }}
           className="font-mono text-xs h-36 resize-none"
         />
       </div>
 
-      <Button onClick={handleImport} disabled={importing || !gameId} size="sm" className="gap-2">
+      <Button onClick={handleImport} disabled={importing || fileBusy || !gameId} size="sm" className="gap-2">
         <Upload className="w-4 h-4" />{importing ? "Importing…" : "Import Box Scores"}
       </Button>
 
@@ -1314,7 +1361,7 @@ function GameBoxscoreImportSection() {
           ))}
           {quickForms.some(f => f.added) && (
             <Button size="sm" variant="outline" className="gap-2 text-xs" onClick={handleReimport} disabled={importing}>
-              <Upload className="w-3 h-3" />{importing ? "Re-importing…" : "Re-import CSV"}
+              <Upload className="w-3 h-3" />{importing ? "Re-importing…" : "Re-import Box Score"}
             </Button>
           )}
         </div>

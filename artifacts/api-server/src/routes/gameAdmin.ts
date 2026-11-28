@@ -12,6 +12,7 @@ import {
 import { recalcPlayerProps, autoCreatePropLines } from "./playerAdmin";
 import { GameMergeError, mergeGameRecords } from "../lib/gameMerge";
 import { wholeNumber } from "../lib/boxScoreQuality";
+import { parseCsvRows } from "../lib/parseCsvRows";
 
 const router: IRouter = Router();
 
@@ -259,12 +260,26 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
   const [game] = await db.select().from(gamesTable).where(eq(gamesTable.id, gameId));
   if (!game) { res.status(404).json({ error: "Game not found" }); return; }
 
-  const rawCsv = parsed.data.csvData.replace(/^\uFEFF/, "").trim();
-  const lines = rawCsv.split(/\r?\n/);
+  let csvRows: string[][];
+  try {
+    csvRows = parseCsvRows(parsed.data.csvData);
+  } catch (error) {
+    res.status(400).json({
+      error: `Invalid CSV: ${error instanceof Error ? error.message : String(error)}`,
+    });
+    return;
+  }
+  csvRows = csvRows.filter((row) => row.some((value) => value.trim() !== ""));
+  if (!csvRows.length) { res.status(400).json({ error: "CSV has no header row." }); return; }
   // Normalise headers: lowercase, strip spaces AND underscores so player_name → playername
-  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase().replace(/[\s_]+/g, ""));
+  const headers = csvRows[0].map((h) => h.trim().toLowerCase().replace(/[\s_]+/g, ""));
+  if (!headers.some((header) => ["playername", "name", "player"].includes(header))) {
+    res.status(400).json({ error: "CSV must include a player_name, name, or player column." });
+    return;
+  }
+  if (csvRows.length < 2) { res.status(400).json({ error: "CSV has headers but no player rows." }); return; }
 
-  req.log.info({ gameId, sport: game.sport, headers, rowCount: lines.length - 1 }, "boxscore import started");
+  req.log.info({ gameId, sport: game.sport, headers, rowCount: csvRows.length - 1 }, "boxscore import started");
 
   let inserted = 0, errors = 0;
   const messages: string[] = [];
@@ -334,11 +349,8 @@ router.post("/admin/games/:gameId/import-boxscore", requireAdmin, async (req, re
     return null;
   };
 
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line) continue;
-
-    const vals = line.split(",").map((v) => v.trim().replace(/^"|"$/g, ""));
+  for (let i = 1; i < csvRows.length; i++) {
+    const vals = csvRows[i];
     const row: Record<string, string> = {};
     headers.forEach((h, j) => { row[h] = vals[j] ?? ""; });
 
