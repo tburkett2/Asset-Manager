@@ -1,7 +1,7 @@
 import { LEAGUE_CODES, leagueLabel } from "@/lib/leagues";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { GameSeasonFields } from "@/components/game-season-fields";
-import type { GamePhase } from "@workspace/api-client-react";
+import type { GamePhase, GamePlayByPlayEvent, GamePlayByPlayInput } from "@workspace/api-client-react";
 import { trackEvent } from "@/lib/analytics";
 import {
   useAdminListGames, useAdminUpdateGame, useAdminDeleteGame,
@@ -10,6 +10,9 @@ import {
   useAdminCreateGame,
   getAdminListGamesQueryKey, getAdminGetGameLogsQueryKey,
   useGetGameEligiblePlayers, useUpsertGamePlayerLog,
+  useGetGamePlayByPlay, useAdminCreateGamePlayByPlayEvent,
+  useAdminUpdateGamePlayByPlayEvent, useAdminDeleteGamePlayByPlayEvent,
+  getGetGamePlayByPlayQueryKey,
   type Game, type AdminGameLog, type GameDuplicateCandidate,
 } from "@workspace/api-client-react";
 import { statCols, numStat, formatStatValue, statInputStep, type StatCol } from "@/lib/statCols";
@@ -17,10 +20,11 @@ import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import {
-  Pencil, Trash2, CalendarDays, RefreshCw, CheckCircle2, X, Loader2, ClipboardList, Plus, Search, AlertTriangle, GitMerge,
+  Pencil, Trash2, CalendarDays, RefreshCw, CheckCircle2, X, Loader2, ClipboardList, Plus, Search, AlertTriangle, GitMerge, ListOrdered,
 } from "lucide-react";
 
 const SPORTS = LEAGUE_CODES;
@@ -330,6 +334,238 @@ function AddPlayerLogForm({ game, onAdded }: { game: Game; onAdded: () => void }
           {upsert.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Plus className="w-4 h-4 mr-1" />}
           Add
         </Button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Game Play-by-Play Editor ─────────────────────────────────────────────────
+function PlayByPlayModal({ game, onClose }: { game: Game; onClose: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { data: events = [], isLoading, isError } = useGetGamePlayByPlay(game.id);
+  const { data: eligiblePlayers = [] } = useGetGameEligiblePlayers(game.id);
+  const createEvent = useAdminCreateGamePlayByPlayEvent();
+  const updateEvent = useAdminUpdateGamePlayByPlayEvent();
+  const deleteEvent = useAdminDeleteGamePlayByPlayEvent();
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [segment, setSegment] = useState("1st");
+  const [sequence, setSequence] = useState("1");
+  const [gameClock, setGameClock] = useState("");
+  const [description, setDescription] = useState("");
+  const [team, setTeam] = useState("none");
+  const [playerId, setPlayerId] = useState("none");
+  const busy = createEvent.isPending || updateEvent.isPending || deleteEvent.isPending;
+  const editingEvent = events.find(event => event.id === editingId);
+  const selectedHistoricalPlayer = editingEvent?.playerId != null &&
+    !eligiblePlayers.some(player => player.id === editingEvent.playerId)
+    ? editingEvent
+    : null;
+
+  useEffect(() => {
+    if (editingId === null) {
+      setSequence(String(Math.max(0, ...events.map(event => event.sequence)) + 1));
+    }
+  }, [events, editingId]);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setSegment("1st");
+    setGameClock("");
+    setDescription("");
+    setTeam("none");
+    setPlayerId("none");
+  };
+
+  const edit = (event: GamePlayByPlayEvent) => {
+    setEditingId(event.id);
+    setSegment(event.segment);
+    setSequence(String(event.sequence));
+    setGameClock(event.gameClock ?? "");
+    setDescription(event.description);
+    setTeam(event.team ?? "none");
+    setPlayerId(event.playerId == null ? "none" : String(event.playerId));
+  };
+
+  const save = async () => {
+    const parsedSequence = Number(sequence);
+    const data: GamePlayByPlayInput = {
+      segment: segment.trim(),
+      sequence: parsedSequence,
+      gameClock: gameClock.trim() || null,
+      description: description.trim(),
+      team: team === "none" ? null : team,
+      playerId: playerId === "none" ? null : Number(playerId),
+    };
+    if (!data.segment || !data.description || !Number.isInteger(parsedSequence) || parsedSequence < 1) {
+      toast({ title: "Check the play details", description: "Period, play order, and description are required.", variant: "destructive" });
+      return;
+    }
+
+    try {
+      if (editingId === null) {
+        await createEvent.mutateAsync({ gameId: game.id, data });
+        trackEvent("game_play_by_play_saved", { sport: game.sport, action: "created" });
+        toast({ title: "Play added" });
+      } else {
+        await updateEvent.mutateAsync({ gameId: game.id, eventId: editingId, data });
+        trackEvent("game_play_by_play_saved", { sport: game.sport, action: "updated" });
+        toast({ title: "Play updated" });
+      }
+      await qc.invalidateQueries({ queryKey: getGetGamePlayByPlayQueryKey(game.id) });
+      resetForm();
+    } catch (err: unknown) {
+      toast({
+        title: "Could not save play",
+        description: err instanceof Error ? err.message : "Please check the game, team, and player details.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const remove = async (event: GamePlayByPlayEvent) => {
+    if (!confirm(`Delete play ${event.sequence}: ${event.description}?`)) return;
+    try {
+      await deleteEvent.mutateAsync({ gameId: game.id, eventId: event.id });
+      trackEvent("game_play_by_play_saved", { sport: game.sport, action: "deleted" });
+      toast({ title: "Play deleted" });
+      if (editingId === event.id) resetForm();
+      await qc.invalidateQueries({ queryKey: getGetGamePlayByPlayQueryKey(game.id) });
+    } catch (err: unknown) {
+      toast({
+        title: "Could not delete play",
+        description: err instanceof Error ? err.message : "Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+      <div className="bg-card border border-border rounded-xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl">
+        <div className="flex items-start justify-between gap-3 border-b border-border p-5">
+          <div>
+            <h2 className="text-lg font-semibold">Play-by-Play</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {game.date} · {game.awayTeam} at {game.homeTeam}
+            </p>
+          </div>
+          <button onClick={onClose} className="rounded p-1 text-muted-foreground hover:text-foreground" aria-label="Close play-by-play editor">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="overflow-y-auto p-5 space-y-5">
+          <section className="rounded-lg border border-border p-4">
+            <h3 className="mb-3 text-sm font-semibold">{editingId === null ? "Add a play" : `Edit play ${sequence}`}</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground" htmlFor="play-segment">Period / segment</label>
+                <Input id="play-segment" value={segment} onChange={event => setSegment(event.target.value)} placeholder="Q1, 1st inning, Set 2" maxLength={40} />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground" htmlFor="play-sequence">Play order</label>
+                <Input id="play-sequence" type="number" min="1" step="1" value={sequence} onChange={event => setSequence(event.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground" htmlFor="play-clock">Game clock (optional)</label>
+                <Input id="play-clock" value={gameClock} onChange={event => setGameClock(event.target.value)} placeholder="10:32" maxLength={20} />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">Team (optional)</label>
+                <Select value={team} onValueChange={setTeam}>
+                  <SelectTrigger><SelectValue placeholder="No team" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No team</SelectItem>
+                    <SelectItem value={game.homeTeam}>{game.homeTeam}</SelectItem>
+                    <SelectItem value={game.awayTeam}>{game.awayTeam}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <label className="text-xs text-muted-foreground">Player (optional)</label>
+                <Select value={playerId} onValueChange={setPlayerId}>
+                  <SelectTrigger><SelectValue placeholder="No player" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No player</SelectItem>
+                    {selectedHistoricalPlayer?.playerId != null && (
+                      <SelectItem value={String(selectedHistoricalPlayer.playerId)}>
+                        {selectedHistoricalPlayer.playerName ?? "Previously attributed player"} · {selectedHistoricalPlayer.team ?? "previous team"}
+                      </SelectItem>
+                    )}
+                    {eligiblePlayers.map(player => (
+                      <SelectItem key={player.id} value={String(player.id)}>
+                        {player.name} · {player.team}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <label className="text-xs text-muted-foreground" htmlFor="play-description">What happened?</label>
+                <Textarea
+                  id="play-description"
+                  value={description}
+                  onChange={event => setDescription(event.target.value)}
+                  placeholder="Describe the play"
+                  maxLength={600}
+                  rows={3}
+                />
+                <p className="text-right text-[10px] text-muted-foreground">{description.length}/600</p>
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap justify-end gap-2">
+              {editingId !== null && <Button size="sm" variant="outline" onClick={resetForm}>Cancel edit</Button>}
+              <Button size="sm" onClick={() => void save()} disabled={busy}>
+                {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Plus className="mr-1.5 h-4 w-4" />}
+                {editingId === null ? "Add play" : "Save changes"}
+              </Button>
+            </div>
+          </section>
+
+          <section>
+            <h3 className="mb-3 text-sm font-semibold">Game events</h3>
+            {isLoading ? (
+              <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
+            ) : isError ? (
+              <p className="py-6 text-center text-sm text-destructive">Could not load this game’s events.</p>
+            ) : !events.length ? (
+              <p className="rounded-md border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+                No plays entered yet. Add the first event above.
+              </p>
+            ) : (
+              <ol className="space-y-2">
+                {events.map(event => (
+                  <li key={event.id} className="flex items-start gap-3 rounded-md border border-border p-3">
+                    <div className="min-w-16 text-xs text-muted-foreground">
+                      <div className="font-semibold text-foreground">{event.segment}</div>
+                      <div>Play {event.sequence}</div>
+                      {event.gameClock && <div>{event.gameClock}</div>}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm">{event.description}</p>
+                      {(event.team || event.playerName) && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {[event.playerName, event.team].filter(Boolean).join(" · ")}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => edit(event)} disabled={busy}>Edit</Button>
+                      <Button size="sm" variant="destructive" className="h-7 px-2 text-xs" onClick={() => void remove(event)} disabled={busy}>
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        </div>
+
+        <div className="flex justify-end border-t border-border p-4">
+          <Button variant="outline" onClick={onClose}>Close</Button>
+        </div>
       </div>
     </div>
   );
@@ -658,6 +894,7 @@ export function ScheduleTab() {
   const [addingGame,    setAddingGame]    = useState(false);
   const [editGame,      setEditGame]      = useState<Game | null>(null);
   const [boxscoreGame,  setBoxscoreGame]  = useState<Game | null>(null);
+  const [playByPlayGame, setPlayByPlayGame] = useState<Game | null>(null);
   const duplicateReview = duplicateCandidates as GameDuplicateCandidate[];
   const visibleDuplicateReview = showReviewedGames
     ? duplicateReview
@@ -929,6 +1166,14 @@ export function ScheduleTab() {
                           <ClipboardList className="w-3.5 h-3.5" />
                         </button>
                         <button
+                          onClick={() => setPlayByPlayGame(game)}
+                          className="p-1.5 rounded hover:bg-violet-500/20 text-violet-400"
+                          title="Manage Play-by-Play"
+                          aria-label={`Manage play-by-play for ${game.awayTeam} at ${game.homeTeam}`}
+                        >
+                          <ListOrdered className="w-3.5 h-3.5" />
+                        </button>
+                        <button
                           onClick={() => setEditGame(game)}
                           className="p-1.5 rounded hover:bg-primary/20 text-primary"
                           title="Edit Game"
@@ -959,6 +1204,7 @@ export function ScheduleTab() {
       {addingGame   && <AddGameModal                       onClose={() => setAddingGame(false)} />}
       {editGame     && <EditGameModal  game={editGame}     onClose={() => setEditGame(null)} />}
       {boxscoreGame && <BoxscoreModal  game={boxscoreGame} onClose={() => setBoxscoreGame(null)} />}
+      {playByPlayGame && <PlayByPlayModal game={playByPlayGame} onClose={() => setPlayByPlayGame(null)} />}
     </div>
   );
 }

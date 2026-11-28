@@ -1226,6 +1226,53 @@ export interface GameEditInput {
   venue?: string | null;
 }
 
+export interface GamePlayByPlayInput {
+  /**
+     * @minLength 1
+     * @maxLength 40
+     */
+  segment: string;
+  /** @minimum 1 */
+  sequence: number;
+  /**
+     * @maxLength 20
+     * @nullable
+     */
+  gameClock?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 600
+     */
+  description: string;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  team?: string | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  playerId?: number | null;
+}
+
+export interface GamePlayByPlayEvent {
+  id: number;
+  gameId: number;
+  segment: string;
+  sequence: number;
+  /** @nullable */
+  gameClock: string | null;
+  description: string;
+  /** @nullable */
+  team: string | null;
+  /** @nullable */
+  playerId: number | null;
+  /** @nullable */
+  playerName: string | null;
+  createdAt: string;
+}
+
 export interface AdminGameLog {
   id: number;
   playerId: number;

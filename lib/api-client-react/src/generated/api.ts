@@ -72,6 +72,8 @@ import type {
   GameLogEditInput,
   GameMergeInput,
   GameMergeResult,
+  GamePlayByPlayEvent,
+  GamePlayByPlayInput,
   GetHotPlayersParams,
   GetPaymentStatus200,
   GetTopPropsParams,
@@ -926,6 +928,83 @@ export function useGetGameBoxScore<TData = Awaited<ReturnType<typeof getGameBoxS
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetGameBoxScoreQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetGamePlayByPlayUrl = (gameId: number,) => {
+
+
+
+
+  return `/api/games/${gameId}/play-by-play`
+}
+
+/**
+ * @summary List play-by-play events for a specific game
+ */
+export const getGamePlayByPlay = async (gameId: number, options?: RequestInit): Promise<GamePlayByPlayEvent[]> => {
+
+  return customFetch<GamePlayByPlayEvent[]>(getGetGamePlayByPlayUrl(gameId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGamePlayByPlayQueryKey = (gameId: number,) => {
+    return [
+    `/api/games/${gameId}/play-by-play`
+    ] as const;
+    }
+
+
+export const getGetGamePlayByPlayQueryOptions = <TData = Awaited<ReturnType<typeof getGamePlayByPlay>>, TError = ErrorType<void>>(gameId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGamePlayByPlay>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGamePlayByPlayQueryKey(gameId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGamePlayByPlay>>> = ({ signal }) => getGamePlayByPlay(gameId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(gameId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGamePlayByPlay>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetGamePlayByPlayQueryResult = NonNullable<Awaited<ReturnType<typeof getGamePlayByPlay>>>
+export type GetGamePlayByPlayQueryError = ErrorType<void>
+
+
+/**
+ * @summary List play-by-play events for a specific game
+ */
+
+export function useGetGamePlayByPlay<TData = Awaited<ReturnType<typeof getGamePlayByPlay>>, TError = ErrorType<void>>(
+ gameId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGamePlayByPlay>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetGamePlayByPlayQueryOptions(gameId,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
@@ -5565,6 +5644,224 @@ export function useAdminGetGameLogs<TData = Awaited<ReturnType<typeof adminGetGa
 
 
 
+
+export const getAdminCreateGamePlayByPlayEventUrl = (gameId: number,) => {
+
+
+
+
+  return `/api/admin/games/${gameId}/play-by-play`
+}
+
+/**
+ * @summary Add a play-by-play event to a game (admin)
+ */
+export const adminCreateGamePlayByPlayEvent = async (gameId: number,
+    gamePlayByPlayInput: GamePlayByPlayInput, options?: RequestInit): Promise<GamePlayByPlayEvent> => {
+
+  return customFetch<GamePlayByPlayEvent>(getAdminCreateGamePlayByPlayEventUrl(gameId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      gamePlayByPlayInput,)
+  }
+);}
+
+
+
+
+export const getAdminCreateGamePlayByPlayEventMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminCreateGamePlayByPlayEvent>>, TError,{gameId: number;data: BodyType<GamePlayByPlayInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminCreateGamePlayByPlayEvent>>, TError,{gameId: number;data: BodyType<GamePlayByPlayInput>}, TContext> => {
+
+const mutationKey = ['adminCreateGamePlayByPlayEvent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminCreateGamePlayByPlayEvent>>, {gameId: number;data: BodyType<GamePlayByPlayInput>}> = (props) => {
+          const {gameId,data} = props ?? {};
+
+          return  adminCreateGamePlayByPlayEvent(gameId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminCreateGamePlayByPlayEventMutationResult = NonNullable<Awaited<ReturnType<typeof adminCreateGamePlayByPlayEvent>>>
+    export type AdminCreateGamePlayByPlayEventMutationBody = BodyType<GamePlayByPlayInput>
+    export type AdminCreateGamePlayByPlayEventMutationError = ErrorType<void>
+
+    /**
+ * @summary Add a play-by-play event to a game (admin)
+ */
+export const useAdminCreateGamePlayByPlayEvent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminCreateGamePlayByPlayEvent>>, TError,{gameId: number;data: BodyType<GamePlayByPlayInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminCreateGamePlayByPlayEvent>>,
+        TError,
+        {gameId: number;data: BodyType<GamePlayByPlayInput>},
+        TContext
+      > => {
+      return useMutation(getAdminCreateGamePlayByPlayEventMutationOptions(options));
+    }
+
+export const getAdminUpdateGamePlayByPlayEventUrl = (gameId: number,
+    eventId: number,) => {
+
+
+
+
+  return `/api/admin/games/${gameId}/play-by-play/${eventId}`
+}
+
+/**
+ * @summary Edit a game play-by-play event (admin)
+ */
+export const adminUpdateGamePlayByPlayEvent = async (gameId: number,
+    eventId: number,
+    gamePlayByPlayInput: GamePlayByPlayInput, options?: RequestInit): Promise<GamePlayByPlayEvent> => {
+
+  return customFetch<GamePlayByPlayEvent>(getAdminUpdateGamePlayByPlayEventUrl(gameId,eventId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      gamePlayByPlayInput,)
+  }
+);}
+
+
+
+
+export const getAdminUpdateGamePlayByPlayEventMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateGamePlayByPlayEvent>>, TError,{gameId: number;eventId: number;data: BodyType<GamePlayByPlayInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminUpdateGamePlayByPlayEvent>>, TError,{gameId: number;eventId: number;data: BodyType<GamePlayByPlayInput>}, TContext> => {
+
+const mutationKey = ['adminUpdateGamePlayByPlayEvent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminUpdateGamePlayByPlayEvent>>, {gameId: number;eventId: number;data: BodyType<GamePlayByPlayInput>}> = (props) => {
+          const {gameId,eventId,data} = props ?? {};
+
+          return  adminUpdateGamePlayByPlayEvent(gameId,eventId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminUpdateGamePlayByPlayEventMutationResult = NonNullable<Awaited<ReturnType<typeof adminUpdateGamePlayByPlayEvent>>>
+    export type AdminUpdateGamePlayByPlayEventMutationBody = BodyType<GamePlayByPlayInput>
+    export type AdminUpdateGamePlayByPlayEventMutationError = ErrorType<void>
+
+    /**
+ * @summary Edit a game play-by-play event (admin)
+ */
+export const useAdminUpdateGamePlayByPlayEvent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateGamePlayByPlayEvent>>, TError,{gameId: number;eventId: number;data: BodyType<GamePlayByPlayInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminUpdateGamePlayByPlayEvent>>,
+        TError,
+        {gameId: number;eventId: number;data: BodyType<GamePlayByPlayInput>},
+        TContext
+      > => {
+      return useMutation(getAdminUpdateGamePlayByPlayEventMutationOptions(options));
+    }
+
+export const getAdminDeleteGamePlayByPlayEventUrl = (gameId: number,
+    eventId: number,) => {
+
+
+
+
+  return `/api/admin/games/${gameId}/play-by-play/${eventId}`
+}
+
+/**
+ * @summary Delete a game play-by-play event (admin)
+ */
+export const adminDeleteGamePlayByPlayEvent = async (gameId: number,
+    eventId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getAdminDeleteGamePlayByPlayEventUrl(gameId,eventId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getAdminDeleteGamePlayByPlayEventMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteGamePlayByPlayEvent>>, TError,{gameId: number;eventId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminDeleteGamePlayByPlayEvent>>, TError,{gameId: number;eventId: number}, TContext> => {
+
+const mutationKey = ['adminDeleteGamePlayByPlayEvent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminDeleteGamePlayByPlayEvent>>, {gameId: number;eventId: number}> = (props) => {
+          const {gameId,eventId} = props ?? {};
+
+          return  adminDeleteGamePlayByPlayEvent(gameId,eventId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminDeleteGamePlayByPlayEventMutationResult = NonNullable<Awaited<ReturnType<typeof adminDeleteGamePlayByPlayEvent>>>
+
+    export type AdminDeleteGamePlayByPlayEventMutationError = ErrorType<void>
+
+    /**
+ * @summary Delete a game play-by-play event (admin)
+ */
+export const useAdminDeleteGamePlayByPlayEvent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteGamePlayByPlayEvent>>, TError,{gameId: number;eventId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminDeleteGamePlayByPlayEvent>>,
+        TError,
+        {gameId: number;eventId: number},
+        TContext
+      > => {
+      return useMutation(getAdminDeleteGamePlayByPlayEventMutationOptions(options));
+    }
 
 export const getAdminUpdateGameLogUrl = (logId: number,) => {
 

@@ -1,5 +1,6 @@
 export * from "./players";
 export * from "./games";
+export * from "./gamePlayByPlay";
 export * from "./mergedGameAliases";
 export * from "./playerGameLogs";
 export * from "./propLines";

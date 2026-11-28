@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import {
   useListGames,
   useGetGameBoxScore,
+  useGetGamePlayByPlay,
   useGetGameEligiblePlayers,
   useUpsertGamePlayerLog,
   getGetGameBoxScoreQueryKey,
@@ -41,7 +42,7 @@ import { toast } from "sonner";
 import {
   ChevronDown, ChevronUp, Calendar, MapPin, Clock,
   Users, ClipboardEdit, Loader2, CheckCircle, ChevronsUpDown, Check,
-  Search, X,
+  Search, X, ListOrdered,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { WeekCalendar } from "@/components/schedule/week-calendar";
@@ -191,6 +192,48 @@ function BoxScoreTable({ gameId, sport }: { gameId: number; sport: string }) {
         <div className="p-4 text-muted-foreground text-sm text-center">No player stats logged for this game yet.</div>
       )}
     </div>
+  );
+}
+
+function GamePlayByPlayTimeline({ gameId }: { gameId: number }) {
+  const { data: events, isLoading, isError } = useGetGamePlayByPlay(gameId);
+
+  return (
+    <section className="border-t border-border/50 p-4" aria-label="Game play-by-play">
+      <h3 className="mb-3 text-sm font-semibold text-foreground">Play-by-Play</h3>
+      {isLoading ? (
+        <div className="space-y-2">
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+      ) : isError ? (
+        <p className="text-sm text-destructive">Could not load play-by-play for this game.</p>
+      ) : !events?.length ? (
+        <p className="rounded-md border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+          No play-by-play has been entered for this game yet.
+        </p>
+      ) : (
+        <ol className="space-y-2">
+          {events.map((event) => (
+            <li key={event.id} className="flex gap-3 rounded-md bg-muted/30 p-3 text-sm">
+              <div className="w-20 shrink-0 text-xs text-muted-foreground">
+                <div className="font-semibold text-foreground">{event.segment}</div>
+                <div>Play {event.sequence}</div>
+                {event.gameClock && <div>{event.gameClock}</div>}
+              </div>
+              <div className="min-w-0">
+                <p className="text-foreground">{event.description}</p>
+                {(event.team || event.playerName) && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {[event.playerName, event.team].filter(Boolean).join(" · ")}
+                  </p>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }
 
@@ -489,6 +532,7 @@ function GameCard({ game }: {
   }
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [playByPlayExpanded, setPlayByPlayExpanded] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
 
   const homeWon = game.isCompleted && game.homeScore != null && game.awayScore != null && game.homeScore > game.awayScore;
@@ -573,6 +617,17 @@ function GameCard({ game }: {
             </button>
           )}
           <button
+            onClick={() => {
+              const nextOpen = !playByPlayExpanded;
+              setPlayByPlayExpanded(nextOpen);
+              if (nextOpen) trackEvent("game_play_by_play_viewed", { sport: game.sport, source: "schedule" });
+            }}
+            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors"
+          >
+            <ListOrdered className="w-3 h-3" />
+            {playByPlayExpanded ? "Hide Play-by-Play" : "View Play-by-Play"}
+          </button>
+          <button
             onClick={() => setModalOpen(true)}
             disabled={isTennisLeague(game.sport)}
             className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors"
@@ -584,6 +639,7 @@ function GameCard({ game }: {
       </div>
 
       {expanded && <BoxScoreTable gameId={game.id} sport={game.sport} />}
+      {playByPlayExpanded && <GamePlayByPlayTimeline gameId={game.id} />}
 
       <PlayerStatsModal
         game={game}

@@ -21,6 +21,7 @@ import dataImportRouter from "./dataImport";
 import standingsRouter from "./standings";
 import teamDetailRouter from "./teamDetail";
 import gameAdminRouter from "./gameAdmin";
+import gamePlayByPlayRouter from "./gamePlayByPlay";
 import wnbaTeamDiffRouter from "./wnbaTeamDiff";
 import businessRouter from "./business";
 import { fullTeamNamesInResponse } from "../lib/teamNames";
@@ -56,6 +57,7 @@ router.use(dataImportRouter);
 router.use(standingsRouter);
 router.use(teamDetailRouter);
 router.use(gameAdminRouter);
+router.use(gamePlayByPlayRouter);
 router.use(wnbaTeamDiffRouter);
 router.use(businessRouter);
 

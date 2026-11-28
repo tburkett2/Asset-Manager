@@ -235,6 +235,28 @@ paths:
               schema:
                 $ref: "#/components/schemas/BoxScoreResult"
 
+  /games/{gameId}/play-by-play:
+    get:
+      operationId: getGamePlayByPlay
+      tags: [games]
+      summary: List play-by-play events for a specific game
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Chronologically ordered game events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GamePlayByPlayEvent"
+        "404":
+          description: Game not found
+
   /games/{gameId}/eligible-players:
     get:
       operationId: getGameEligiblePlayers
@@ -1456,6 +1478,84 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/AdminGameLog"
+
+  /admin/games/{gameId}/play-by-play:
+    post:
+      operationId: adminCreateGamePlayByPlayEvent
+      tags: [admin]
+      summary: Add a play-by-play event to a game (admin)
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GamePlayByPlayInput"
+      responses:
+        "201":
+          description: Created game event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GamePlayByPlayEvent"
+        "400":
+          description: Invalid event or attribution
+        "404":
+          description: Game not found
+
+  /admin/games/{gameId}/play-by-play/{eventId}:
+    patch:
+      operationId: adminUpdateGamePlayByPlayEvent
+      tags: [admin]
+      summary: Edit a game play-by-play event (admin)
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: eventId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GamePlayByPlayInput"
+      responses:
+        "200":
+          description: Updated game event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GamePlayByPlayEvent"
+        "400":
+          description: Invalid event or attribution
+        "404":
+          description: Event not found for this game
+    delete:
+      operationId: adminDeleteGamePlayByPlayEvent
+      tags: [admin]
+      summary: Delete a game play-by-play event (admin)
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: eventId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Event deleted
+        "404":
+          description: Event not found for this game
 
   /admin/game-logs/{logId}:
     patch:
@@ -3836,6 +3936,59 @@ components:
           type: string
         venue:
           type: ["string", "null"]
+
+    GamePlayByPlayInput:
+      type: object
+      required: [segment, sequence, description]
+      properties:
+        segment:
+          type: string
+          minLength: 1
+          maxLength: 40
+        sequence:
+          type: integer
+          minimum: 1
+          multipleOf: 1
+        gameClock:
+          type: ["string", "null"]
+          maxLength: 20
+        description:
+          type: string
+          minLength: 1
+          maxLength: 600
+        team:
+          type: ["string", "null"]
+          maxLength: 120
+        playerId:
+          type: ["integer", "null"]
+          minimum: 1
+          multipleOf: 1
+
+    GamePlayByPlayEvent:
+      type: object
+      required: [id, gameId, segment, sequence, gameClock, description, team, playerId, playerName, createdAt]
+      properties:
+        id:
+          type: integer
+        gameId:
+          type: integer
+        segment:
+          type: string
+        sequence:
+          type: integer
+        gameClock:
+          type: ["string", "null"]
+        description:
+          type: string
+        team:
+          type: ["string", "null"]
+        playerId:
+          type: ["integer", "null"]
+        playerName:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
 
     AdminGameLog:
       type: object

@@ -87,6 +87,8 @@ export * from './gameLogEditInput';
 export * from './gameMergeInput';
 export * from './gameMergeResult';
 export * from './gamePhase';
+export * from './gamePlayByPlayEvent';
+export * from './gamePlayByPlayInput';
 export * from './getHotPlayersParams';
 export * from './getPaymentStatus200';
 export * from './getPaymentStatus200PaymentsItem';

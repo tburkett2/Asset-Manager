@@ -336,6 +336,28 @@ export const GetGameBoxScoreResponse = zod.object({
 
 
 /**
+ * @summary List play-by-play events for a specific game
+ */
+export const GetGamePlayByPlayParams = zod.object({
+  "gameId": zod.coerce.number()
+})
+
+export const GetGamePlayByPlayResponseItem = zod.object({
+  "id": zod.number(),
+  "gameId": zod.number(),
+  "segment": zod.string(),
+  "sequence": zod.number(),
+  "gameClock": zod.string().nullable(),
+  "description": zod.string(),
+  "team": zod.string().nullable(),
+  "playerId": zod.number().nullable(),
+  "playerName": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+})
+export const GetGamePlayByPlayResponse = zod.array(GetGamePlayByPlayResponseItem)
+
+
+/**
  * @summary List players from both teams in a game (for box score entry)
  */
 export const GetGameEligiblePlayersParams = zod.object({
@@ -2293,6 +2315,91 @@ export const AdminGetGameLogsResponseItem = zod.object({
   "plusMinus": zod.number().nullish()
 })
 export const AdminGetGameLogsResponse = zod.array(AdminGetGameLogsResponseItem)
+
+
+/**
+ * @summary Add a play-by-play event to a game (admin)
+ */
+export const AdminCreateGamePlayByPlayEventParams = zod.object({
+  "gameId": zod.coerce.number()
+})
+
+export const adminCreateGamePlayByPlayEventBodySegmentMax = 40;
+
+export const adminCreateGamePlayByPlayEventBodySequenceMultipleOf = 1;
+
+export const adminCreateGamePlayByPlayEventBodyGameClockMax = 20;
+
+export const adminCreateGamePlayByPlayEventBodyDescriptionMax = 600;
+
+export const adminCreateGamePlayByPlayEventBodyTeamMax = 120;
+
+export const adminCreateGamePlayByPlayEventBodyPlayerIdMultipleOf = 1;
+
+
+
+export const AdminCreateGamePlayByPlayEventBody = zod.object({
+  "segment": zod.string().min(1).max(adminCreateGamePlayByPlayEventBodySegmentMax),
+  "sequence": zod.number().min(1).multipleOf(adminCreateGamePlayByPlayEventBodySequenceMultipleOf),
+  "gameClock": zod.string().max(adminCreateGamePlayByPlayEventBodyGameClockMax).nullish(),
+  "description": zod.string().min(1).max(adminCreateGamePlayByPlayEventBodyDescriptionMax),
+  "team": zod.string().max(adminCreateGamePlayByPlayEventBodyTeamMax).nullish(),
+  "playerId": zod.number().min(1).multipleOf(adminCreateGamePlayByPlayEventBodyPlayerIdMultipleOf).nullish()
+})
+
+
+/**
+ * @summary Edit a game play-by-play event (admin)
+ */
+export const AdminUpdateGamePlayByPlayEventParams = zod.object({
+  "gameId": zod.coerce.number(),
+  "eventId": zod.coerce.number()
+})
+
+export const adminUpdateGamePlayByPlayEventBodySegmentMax = 40;
+
+export const adminUpdateGamePlayByPlayEventBodySequenceMultipleOf = 1;
+
+export const adminUpdateGamePlayByPlayEventBodyGameClockMax = 20;
+
+export const adminUpdateGamePlayByPlayEventBodyDescriptionMax = 600;
+
+export const adminUpdateGamePlayByPlayEventBodyTeamMax = 120;
+
+export const adminUpdateGamePlayByPlayEventBodyPlayerIdMultipleOf = 1;
+
+
+
+export const AdminUpdateGamePlayByPlayEventBody = zod.object({
+  "segment": zod.string().min(1).max(adminUpdateGamePlayByPlayEventBodySegmentMax),
+  "sequence": zod.number().min(1).multipleOf(adminUpdateGamePlayByPlayEventBodySequenceMultipleOf),
+  "gameClock": zod.string().max(adminUpdateGamePlayByPlayEventBodyGameClockMax).nullish(),
+  "description": zod.string().min(1).max(adminUpdateGamePlayByPlayEventBodyDescriptionMax),
+  "team": zod.string().max(adminUpdateGamePlayByPlayEventBodyTeamMax).nullish(),
+  "playerId": zod.number().min(1).multipleOf(adminUpdateGamePlayByPlayEventBodyPlayerIdMultipleOf).nullish()
+})
+
+export const AdminUpdateGamePlayByPlayEventResponse = zod.object({
+  "id": zod.number(),
+  "gameId": zod.number(),
+  "segment": zod.string(),
+  "sequence": zod.number(),
+  "gameClock": zod.string().nullable(),
+  "description": zod.string(),
+  "team": zod.string().nullable(),
+  "playerId": zod.number().nullable(),
+  "playerName": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Delete a game play-by-play event (admin)
+ */
+export const AdminDeleteGamePlayByPlayEventParams = zod.object({
+  "gameId": zod.coerce.number(),
+  "eventId": zod.coerce.number()
+})
 
 
 /**
